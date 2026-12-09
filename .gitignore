@@ -1,0 +1,28 @@
+# dependencies
+/node_modules
+
+# next.js
+/.next/
+/out/
+next-env.d.ts
+
+# production
+/build
+
+# local env files — NEVER commit secrets
+.env
+.env.local
+.env*.local
+
+# local database (contains your resume + persona — keep it private)
+/data/*.db
+/data/*.db-shm
+/data/*.db-wal
+
+# uploaded resume files
+/data/uploads/
+
+# misc
+.DS_Store
+*.pem
+npm-debug.log*
