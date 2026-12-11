@@ -201,18 +201,6 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
             <ScoreGauge compact value={score.mustHaveCoverage} title="Must-haves" subtitle={`${score.mustHaveCovered} of ${score.mustHaveTotal}`} />
           </div>
         </div>
-        {score.requirementFit !== undefined && (
-          <p className="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-500">
-            Fit = requirements met <b className="text-slate-700">{score.requirementFit}</b> (75%) + job keywords in your resume{" "}
-            <b className="text-slate-700">{score.keywordFit}</b> (25%)
-            {score.mustHaveCap !== undefined && (
-              <>
-                , capped at <b className="text-slate-700">{score.mustHaveCap}</b> because must-haves are missing
-              </>
-            )}
-            . Honest guidance, not a rule. The choice to apply is yours.
-          </p>
-        )}
       </div>
 
       {/* ── Actions ─────────────────────────────────────────────────────── */}
