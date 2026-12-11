@@ -7,7 +7,7 @@ Track your job applications and check how well your resume fits a job.
 - **Add job from anywhere**: the top bar has an Add job button. Paste a job link (LinkedIn, Indeed, Bayt, Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Workday or a company careers page) and it fills in the company, title, location and source. Or switch to **Type it in** and add it by hand.
 - **Company logos**: found from the company's site or LinkedIn, then saved in the `company_logos` table so each logo is only looked up once.
 - **Analyze & Tailor**: paste a job link or description to get a fit score, an **ATS score** (keywords + format checks), tips, a tailored resume and a cover letter, each shown as a PDF preview next to your tips and downloadable as a clean ATS-friendly PDF. Each requirement is rated 0 to 100 against a strict rubric, then the fit score mixes in the job's keyword match (25%) and is capped when must-haves are missing, so scores are realistic instead of always 100.
-- **Resume**: upload a PDF/DOCX or paste your resume. View it as a PDF (your original file, or a clean ATS version).
+- **Profile**: set your name (your CV downloads as `your_name_cv.pdf`) and upload a PDF/DOCX or paste your resume. View it as a PDF (your original file, or a clean ATS version).
 - **Login**: each user signs in with email and password and sees only their own data.
 
 Everything is free to run: Vercel (hosting), Supabase (login + database) and Google Gemini (AI) all have free plans.

@@ -17,7 +17,8 @@ import {
 import { Spinner, useToast } from "./ui";
 import { useAddJob } from "./JobForm";
 import { CompanyLogo } from "./CompanyLogo";
-import { classify, downloadBlob, letterToPdf, pdfName, plain, resumeToPdf, type LineKind } from "@/lib/resumePdf";
+import { classify, cvFileName, downloadBlob, letterToPdf, nameFromResume, plain, resumeToPdf, type LineKind } from "@/lib/resumePdf";
+import { useProfileName } from "@/lib/profile";
 import { ScoreGauge } from "./ScoreGauge";
 import { getResume, post, updateAnalysis } from "@/lib/db";
 import type { AtsResult } from "@/lib/ats";
@@ -304,7 +305,7 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
                       </button>
                     ))}
                   </div>
-                  <DocButtons text={docText} letter={docTab === "letter"} parts={[jobTitle, company]} />
+                  <DocButtons text={docText} letter={docTab === "letter"} resume={resume} />
                 </div>
 
                 {view === "pdf" && <PdfPreview text={docText} letter={docTab === "letter"} />}
@@ -353,17 +354,24 @@ function DocEmpty({ kind, busy, onMake }: { kind: DocTab; busy: boolean; onMake:
   );
 }
 
-function DocButtons({ text, letter, parts }: { text: string; letter: boolean; parts: string[] }) {
+function DocButtons({ text, letter, resume }: { text: string; letter: boolean; resume: string }) {
   const toast = useToast();
+  const { name } = useProfileName();
   const kind = letter ? "Cover letter" : "Resume";
+  const who = name || nameFromResume(resume) || nameFromResume(text);
+  const file = cvFileName(who, letter ? "cover_letter" : "cv");
   return (
-    <div className="ml-auto flex gap-2">
+    <div className="ml-auto flex items-center gap-2">
       <button className="btn-secondary px-3 py-1.5 text-xs" onClick={() => navigator.clipboard.writeText(text).then(() => toast("Copied"))}>
         <Copy className="h-3.5 w-3.5" /> Copy
       </button>
       <button
         className="btn-primary px-3 py-1.5 text-xs"
-        onClick={() => downloadBlob(letter ? letterToPdf(text, kind) : resumeToPdf(text, kind), pdfName(kind, ...parts))}
+        title={`Saves as ${file}`}
+        onClick={() => {
+          downloadBlob(letter ? letterToPdf(text, kind) : resumeToPdf(text, kind), file);
+          toast(`Downloaded ${file}`);
+        }}
       >
         <Download className="h-3.5 w-3.5" /> Download PDF
       </button>

@@ -1,5 +1,5 @@
 // Tests for the resume PDF layout. Run with:  npm run test:pdf
-import { classify, plain, resumeToPdf } from "./resumePdf";
+import { cvFileName, nameFromResume, classify, plain, resumeToPdf } from "./resumePdf";
 
 let passed = 0;
 let failed = 0;
@@ -39,6 +39,14 @@ assert("plain() fixes quotes and dashes", plain("“Led” – team’s **work**
 
 const blob = resumeToPdf(resume);
 assert("makes a PDF", blob.size > 1000 && blob.type === "application/pdf", `${blob.size} ${blob.type}`);
+
+
+assert("cv file name", cvFileName("Ali Nadeer") === "ali_nadeer_cv.pdf", cvFileName("Ali Nadeer"));
+assert("cv file name tidies spaces and accents", cvFileName("  José  O'Brien ") === "jose_o_brien_cv.pdf", cvFileName("  José  O'Brien "));
+assert("cover letter file name", cvFileName("ali nadeer", "cover_letter") === "ali_nadeer_cover_letter.pdf");
+assert("no name", cvFileName("") === "cv.pdf");
+assert("Arabic name kept", cvFileName("علي نادر") === "علي_نادر_cv.pdf", cvFileName("علي نادر"));
+assert("name from resume", nameFromResume("\nJane Doe\njane@x.com") === "Jane Doe" && nameFromResume("jane@x.com | 050") === "");
 
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

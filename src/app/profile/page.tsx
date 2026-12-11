@@ -2,9 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, Download, FileText, PencilLine, ScanSearch, UploadCloud } from "lucide-react";
+import { CheckCircle2, Download, FileText, PencilLine, ScanSearch, UploadCloud, UserRound } from "lucide-react";
 import { authHeaders, getResume, resumeFileUrl, saveResume, saveResumeFile } from "@/lib/db";
-import { downloadBlob, resumeToPdf } from "@/lib/resumePdf";
+import { cvFileName, downloadBlob, nameFromResume, resumeToPdf } from "@/lib/resumePdf";
+import { useProfileName } from "@/lib/profile";
+import { NameForm } from "@/components/ProfileName";
 import { LoadingBlock, PageHeader, PdfFrame, Segmented, Spinner, useToast } from "@/components/ui";
 
 type View = "pdf" | "text";
@@ -23,6 +25,7 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [drag, setDrag] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const { name, email } = useProfileName();
 
   useEffect(() => {
     getResume()
@@ -134,114 +137,150 @@ export default function ProfilePage() {
     </>
   );
 
+  const nameCard = (
+    <div className="card">
+      <div className="mb-4 flex items-center gap-3">
+        <span className="icon-chip h-11 w-11 text-sm font-bold uppercase">
+          {(name.trim() ? name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("") : email[0]) || "?"}
+        </span>
+        <div className="min-w-0">
+          <div className="truncate font-semibold text-slate-900">{name || "Add your name"}</div>
+          <div className="truncate text-xs text-slate-500">{email}</div>
+        </div>
+      </div>
+      <NameForm />
+    </div>
+  );
+
   if (!hasResume && !dirty) {
     return (
-      <div className="mx-auto max-w-xl">
-        <PageHeader title="Your resume" subtitle="Add it once. Every job check uses it." />
+      <div className="mx-auto max-w-2xl space-y-5">
+        <PageHeader icon={UserRound} title="Your profile" subtitle="Add your name and resume once. Every job check uses them." />
+        {nameCard}
         {uploader(true)}
-        <button className="mt-4 w-full text-center text-sm font-medium text-slate-500 hover:text-slate-800" onClick={() => { setResumeText(" "); setView("text"); }}>
+        <button className="w-full text-center text-sm font-medium text-slate-500 hover:text-slate-800" onClick={() => { setResumeText(" "); setView("text"); }}>
           Or paste it as text
         </button>
       </div>
     );
   }
 
+  const cvFile = cvFileName(name || nameFromResume(saved));
+
   return (
     <div>
-      <PageHeader
-        title="Your resume"
-        subtitle="Every job check uses this resume."
-        actions={
-          <>
-            {uploader(false)}
-            <button className="btn-secondary" onClick={() => downloadBlob(resumeToPdf(saved, "Resume"), "Resume.pdf")} disabled={!hasResume}>
-              <Download className="h-4 w-4" /> ATS PDF
-            </button>
-            <Link href="/analyze" className="btn-primary">
-              <ScanSearch className="h-4 w-4" /> Analyze & Tailor
-            </Link>
-          </>
-        }
-      />
+      <PageHeader icon={UserRound} title="Your profile" subtitle="Your name and resume. Every job check uses them." />
 
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <Segmented
-          value={view}
-          onChange={setView}
-          options={[
-            { value: "pdf", label: "View" },
-            { value: "text", label: "Edit text" },
-          ]}
-        />
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-500">
-          <span className="flex items-center gap-1.5">
-            <FileText className="h-4 w-4 text-slate-400" /> {fileName || "Pasted text"}
-          </span>
-          {updatedAt && hasResume && (
-            <span className="flex items-center gap-1.5">
-              <CheckCircle2 className="h-4 w-4 text-emerald-500" /> Saved{" "}
-              {new Date(updatedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
-            </span>
-          )}
+      <div className="grid gap-5 lg:grid-cols-[340px_minmax(0,1fr)] lg:items-start">
+        <div className="space-y-5 lg:sticky lg:top-20">
+          {nameCard}
+
+          <div className="card">
+            <h2 className="font-semibold text-slate-900">Your resume</h2>
+            <dl className="mt-3 space-y-2 text-sm">
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-slate-500">File</dt>
+                <dd className="flex min-w-0 items-center gap-1.5 font-medium text-slate-800">
+                  <FileText className="h-4 w-4 shrink-0 text-slate-400" />
+                  <span className="truncate">{fileName || "Pasted text"}</span>
+                </dd>
+              </div>
+              {updatedAt && hasResume && (
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-slate-500">Saved</dt>
+                  <dd className="flex items-center gap-1.5 font-medium text-slate-800">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                    {new Date(updatedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
+                  </dd>
+                </div>
+              )}
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-slate-500">Length</dt>
+                <dd className={`font-medium ${words && (words < 300 || words > 1000) ? "text-amber-600" : "text-slate-800"}`}>{words} words</dd>
+              </div>
+            </dl>
+            <div className="mt-4 grid gap-2">
+              {uploader(false)}
+              <button className="btn-secondary" onClick={() => downloadBlob(resumeToPdf(saved, "Resume"), cvFile)} disabled={!hasResume} title={`Saves as ${cvFile}`}>
+                <Download className="h-4 w-4" /> Download ATS PDF
+              </button>
+              <Link href="/analyze" className="btn-primary">
+                <ScanSearch className="h-4 w-4" /> Analyze & Tailor a job
+              </Link>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-dashed border-slate-200 px-4 py-3 text-xs leading-relaxed text-slate-500">
+            <b className="text-slate-700">Tip:</b> strong resumes are 400 to 800 words, with Summary, Experience, Education and Skills headings, and numbers in your bullets.
+          </div>
+        </div>
+
+        <div className="card p-0">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3">
+            <Segmented
+              value={view}
+              onChange={setView}
+              options={[
+                { value: "pdf", label: "Preview" },
+                { value: "text", label: "Edit text" },
+              ]}
+            />
+            {view === "pdf" && fileUrl && (
+              <div className="flex flex-wrap items-center gap-1.5 text-sm">
+                {(
+                  [
+                    ["file", "Your file"],
+                    ["text", "Clean ATS version"],
+                  ] as const
+                ).map(([v, l]) => (
+                  <button
+                    key={v}
+                    onClick={() => setSource(v)}
+                    className={`rounded-full px-3 py-1 text-xs font-semibold transition ${source === v ? "bg-brand-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
+                  >
+                    {l}
+                  </button>
+                ))}
+              </div>
+            )}
+            {view === "text" && (
+              <div className="flex items-center gap-3">
+                {dirty && <span className="text-xs text-amber-600">Unsaved changes</span>}
+                <button className="btn-primary py-1.5" onClick={save} disabled={saving || parsing || !dirty}>
+                  {saving && <Spinner />} Save
+                </button>
+              </div>
+            )}
+          </div>
+          <div className="p-4">
+            {view === "pdf" ? (
+              <>
+                {pdfUrl ? (
+                  <PdfFrame key={pdfUrl} src={pdfUrl} title="Resume PDF" className="h-[78vh]" />
+                ) : (
+                  <p className="py-16 text-center text-sm text-slate-500">Save your resume text to see it here.</p>
+                )}
+                {!fileUrl && hasResume && (
+                  <p className="mt-2 px-1 text-xs text-slate-400">A clean, ATS-friendly PDF made from your resume text. Upload a PDF to see your original file too.</p>
+                )}
+              </>
+            ) : (
+              <>
+                <label className="label flex items-center gap-1.5" htmlFor="resume">
+                  <PencilLine className="h-4 w-4 text-slate-400" /> Resume text (this is what the job check reads)
+                </label>
+                <textarea
+                  id="resume"
+                  className="textarea h-[70vh] font-mono text-[13px] leading-relaxed"
+                  value={resumeText}
+                  onChange={(e) => setResumeText(e.target.value)}
+                  placeholder="Paste your resume here…"
+                />
+              </>
+            )}
+          </div>
         </div>
       </div>
-
-      {view === "pdf" ? (
-        <div className="card p-3">
-          {fileUrl && (
-            <div className="mb-3 flex flex-wrap items-center gap-2 px-1 text-sm">
-              <span className="text-slate-500">Show:</span>
-              {(
-                [
-                  ["file", "Your uploaded file"],
-                  ["text", "Clean ATS version"],
-                ] as const
-              ).map(([v, l]) => (
-                <button
-                  key={v}
-                  onClick={() => setSource(v)}
-                  className={`rounded-full px-3 py-1 text-xs font-semibold transition ${source === v ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
-                >
-                  {l}
-                </button>
-              ))}
-            </div>
-          )}
-          {pdfUrl ? (
-            <PdfFrame key={pdfUrl} src={pdfUrl} title="Resume PDF" className="h-[78vh]" />
-          ) : (
-            <p className="py-16 text-center text-sm text-slate-500">Save your resume text to see it here.</p>
-          )}
-          {!fileUrl && hasResume && (
-            <p className="mt-2 px-1 text-xs text-slate-400">This is a clean, ATS-friendly PDF made from your resume text. Upload a PDF to see your original file here too.</p>
-          )}
-        </div>
-      ) : (
-        <div className="card">
-          <div className="mb-2 flex items-baseline justify-between">
-            <label className="label mb-0 flex items-center gap-1.5" htmlFor="resume">
-              <PencilLine className="h-4 w-4 text-slate-400" /> Resume text (this is what the job check reads)
-            </label>
-            <span className={`text-xs tabular-nums ${words && (words < 300 || words > 1000) ? "text-amber-600" : "text-slate-400"}`}>{words} words</span>
-          </div>
-          <textarea
-            id="resume"
-            className="textarea h-[60vh] font-mono text-[13px] leading-relaxed"
-            value={resumeText}
-            onChange={(e) => setResumeText(e.target.value)}
-            placeholder="Paste your resume here…"
-          />
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-slate-500">Tip: good resumes are 400 to 800 words, with Experience, Education and Skills headings.</p>
-            <div className="flex items-center gap-3">
-              {dirty && <span className="text-xs text-amber-600">Unsaved changes</span>}
-              <button className="btn-primary" onClick={save} disabled={saving || parsing || !dirty}>
-                {saving && <Spinner />} Save
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

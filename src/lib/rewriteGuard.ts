@@ -19,14 +19,15 @@ export interface RewriteCheck {
   violations: RewriteViolation[];
 }
 
-type Bucket = "experience" | "projects" | "education" | "skills" | "other";
+type Bucket = "experience" | "projects" | "education" | "skills" | "summary" | "other";
 
 const SECTION_HEADERS: { re: RegExp; bucket: Bucket }[] = [
   { re: /^(work\s+experience|professional\s+experience|employment(\s+history)?|experience|work\s+history|career\s+history)\b/i, bucket: "experience" },
   { re: /^(projects?|personal\s+projects?|side\s+projects?|portfolio|selected\s+projects?)\b/i, bucket: "projects" },
   { re: /^(education|academic\s+background)\b/i, bucket: "education" },
   { re: /^(technical\s+skills|skills?|competencies|core\s+competencies)\b/i, bucket: "skills" },
-  { re: /^(summary|profile|objective|certifications?|awards?|languages?)\b/i, bucket: "other" },
+  { re: /^(professional\s+summary|career\s+summary|summary|professional\s+profile|profile|about(\s+me)?|career\s+objective|objective)\b/i, bucket: "summary" },
+  { re: /^(certifications?|awards?|languages?)\b/i, bucket: "other" },
 ];
 
 const STOP = new Set([
@@ -133,11 +134,18 @@ function anchors(text: string): Set<string> {
 
 function entryHeaders(text: string): string[] {
   const out: string[] = [];
+  let freeText = false;
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
+    const header = isSectionHeader(line);
+    if (header) {
+      freeText = header === "summary" || header === "skills";
+      continue;
+    }
+    // The summary and skill lists are meant to be reworded for each job.
+    if (freeText) continue;
     if (!line || line.length > 90) continue;
     if (/^[-*•◦]/.test(line)) continue; // bullet, not a header
-    if (isSectionHeader(line)) continue;
     const hasRoleSep = /\s(?:—|–|\||·| at | @ )\s|,\s/.test(line);
     const hasDate = /\b(19|20)\d{2}\b/.test(line);
     // Heuristic: an entry header pairs a role/org with a separator or a date.
@@ -199,6 +207,7 @@ export function validateRewrite(original: string, proposed: string): RewriteChec
     ...anchors(bucketText(origSecs, "skills")),
     ...anchors(bucketText(origSecs, "education")),
     ...anchors(bucketText(origSecs, "other")),
+    ...anchors(bucketText(origSecs, "summary")),
   ]);
   const projectsOnly = [...origProjectAnchors].filter((a) => !elsewhere.has(a));
   const propExperienceText = normWs(bucketText(propSecs, "experience"));
@@ -212,4 +221,29 @@ export function validateRewrite(original: string, proposed: string): RewriteChec
   }
 
   return { ok: violations.length === 0, violations };
+}
+
+/** The text of the summary section (empty if there is none). */
+export function summaryText(text: string): string {
+  return normWs(bucketText(parseSections(text), "summary"));
+}
+
+/** Lines that carry content (not blank, not a section heading). */
+function contentLines(text: string): string[] {
+  return text
+    .split(/\r?\n/)
+    .map((l) => normWs(l.replace(/^[-*•◦▪]\s*/, "")))
+    .filter((l) => l.length > 25 && !isSectionHeader(l));
+}
+
+/**
+ * Share (0–1) of the original's content lines that the rewrite kept word for word.
+ * Role lines (title | company | dates) are expected to stay, so they're skipped.
+ */
+export function unchangedShare(original: string, proposed: string): number {
+  const roles = new Set(entryHeaders(original).map(normWs));
+  const orig = contentLines(original).filter((l) => !roles.has(l));
+  if (orig.length === 0) return 0;
+  const prop = new Set(contentLines(proposed));
+  return orig.filter((l) => prop.has(l)).length / orig.length;
 }

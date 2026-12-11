@@ -63,10 +63,11 @@ const FEATURES = [
 
 function SignIn() {
   const [mode, setMode] = useState<"in" | "up">("in");
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
+  const [msg, setMsg] = useState<{ text: string; error?: boolean; taken?: boolean } | null>(null);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -74,16 +75,27 @@ function SignIn() {
     setMsg(null);
     const res =
       mode === "in"
-        ? await supabase.auth.signInWithPassword({ email, password })
-        : await supabase.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin } });
+        ? await supabase.auth.signInWithPassword({ email: email.trim(), password })
+        : await supabase.auth.signUp({
+            email,
+            password,
+            options: { emailRedirectTo: window.location.origin, data: { full_name: name.trim().replace(/\s+/g, " ") } },
+          });
     setBusy(false);
-    if (res.error) setMsg({ text: res.error.message, error: true });
+    // Supabase never makes two accounts for one email. When the email is taken it
+    // answers with a user that has no identities (or an "already registered" error).
+    const taken =
+      (mode === "up" && !res.error && res.data.user && (res.data.user.identities ?? []).length === 0) ||
+      /already (registered|exists)/i.test(res.error?.message ?? "");
+    if (taken) {
+      setMsg({ text: "An account with this email already exists. Sign in with it instead.", error: true, taken: true });
+    } else if (res.error) setMsg({ text: res.error.message, error: true });
     else if (mode === "up" && !res.data.session) setMsg({ text: "Check your email to confirm your account, then sign in." });
   }
 
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
-      <div className="flex flex-col px-6 py-8 sm:px-12">
+      <div className="flex flex-col bg-white px-6 py-8 sm:px-12">
         <Logo />
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-12">
           <h1 className="text-3xl font-bold tracking-tight text-slate-900">
@@ -93,6 +105,13 @@ function SignIn() {
             {mode === "in" ? "Sign in to see your job search." : "Free. Takes 30 seconds."}
           </p>
           <form onSubmit={submit} className="mt-8 space-y-4">
+            {mode === "up" && (
+              <div className="animate-fade-up">
+                <label className="label" htmlFor="name">Full name</label>
+                <input id="name" className="input" autoComplete="name" placeholder="Ali Nadeer" required value={name} onChange={(e) => setName(e.target.value)} />
+                <p className="mt-1 text-xs text-slate-400">Used to name your CV downloads.</p>
+              </div>
+            )}
             <div>
               <label className="label" htmlFor="email">Email</label>
               <input id="email" className="input" type="email" autoComplete="email" placeholder="you@example.com" required value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -117,7 +136,20 @@ function SignIn() {
             </button>
           </form>
           {msg && (
-            <p className={`mt-4 rounded-xl px-3.5 py-2.5 text-sm ${msg.error ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>{msg.text}</p>
+            <div className={`mt-4 rounded-xl px-3.5 py-2.5 text-sm ${msg.error ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>
+              {msg.text}
+              {msg.taken && (
+                <button
+                  className="mt-1 block font-semibold underline"
+                  onClick={() => {
+                    setMode("in");
+                    setMsg(null);
+                  }}
+                >
+                  Sign in with this email
+                </button>
+              )}
+            </div>
           )}
           <p className="mt-6 text-center text-sm text-slate-500">
             {mode === "in" ? "New here? " : "Already have an account? "}

@@ -229,13 +229,15 @@ export async function callText(opts: {
   system: string;
   user: string;
   maxTokens?: number;
+  /** Writing tasks use a little variety; defaults to GEMINI_TEMPERATURE. */
+  temperature?: number;
 }): Promise<CallResult<string>> {
   const resp = await generateWithRetry({
     model: MODEL,
     contents: opts.user,
     config: {
       systemInstruction: opts.system,
-      temperature: TEMPERATURE,
+      temperature: opts.temperature ?? TEMPERATURE,
       maxOutputTokens: (opts.maxTokens ?? 4096) * (IS_GEMINI_2 ? 1 : 2),
     },
   });

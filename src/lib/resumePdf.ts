@@ -171,6 +171,24 @@ export function downloadBlob(blob: Blob, fileName: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
+/** "Ali Nadeer" → "ali_nadeer_cv.pdf" (or "ali_nadeer_cover_letter.pdf"). */
+export function cvFileName(name: string, kind: "cv" | "cover_letter" = "cv"): string {
+  const slug = name
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, "_")
+    .replace(/^_+|_+$/g, "");
+  return `${slug ? `${slug}_` : ""}${kind}.pdf`;
+}
+
+/** The name line at the top of a resume, used when no name is set. */
+export function nameFromResume(text: string): string {
+  const first = text.split("\n").map((l) => l.trim()).find(Boolean) ?? "";
+  // A name is short, has no digits, @ or separators.
+  return first.length <= 40 && /^[\p{L} .'-]+$/u.test(first) && first.split(/\s+/).length <= 4 ? first : "";
+}
+
 /** "Data Analyst at Acme" → "Resume - Data Analyst - Acme.pdf" */
 export function pdfName(kind: string, ...parts: string[]) {
   const clean = parts.map((p) => p.replace(/[^\w\s-]/g, "").trim()).filter(Boolean);

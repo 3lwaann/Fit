@@ -1,5 +1,7 @@
 // Tests for the tailored-resume rewrite guard.  Run with:  npm run test:rewrite
-import { validateRewrite } from "./rewriteGuard";
+import { summaryText, validateRewrite } from "./rewriteGuard";
+import { summaryProblem, tailorProblems } from "./generate";
+import { unchangedShare } from "./rewriteGuard";
 
 let passed = 0;
 let failed = 0;
@@ -116,6 +118,53 @@ Data Analyst — Acme Corp (2019–2021)
 {
   const r = validateRewrite(ORIGINAL, ORIGINAL);
   assert("original validates against itself", r.ok, JSON.stringify(r.violations));
+}
+
+
+// ── Summary: rewriting it for the job is allowed, and required ─────────────
+{
+  const withSummary = ORIGINAL.replace("jane@example.com\n", "jane@example.com\n\nSummary\nAnalyst who likes data.\n");
+  const tailored = withSummary.replace(
+    "Analyst who likes data.",
+    "Data Analyst focused on reporting, with hands-on Python, SQL and Tableau, building dashboards for leadership.",
+  );
+  assert("tailored summary passes the guard", validateRewrite(withSummary, tailored).ok, JSON.stringify(validateRewrite(withSummary, tailored).violations));
+  assert("summary text is found", summaryText(withSummary) === "analyst who likes data.", summaryText(withSummary));
+  assert("unchanged summary is flagged", summaryProblem(withSummary, withSummary)?.includes("unchanged") === true);
+  assert("missing summary is flagged", summaryProblem(ORIGINAL, ORIGINAL)?.includes("no SUMMARY") === true);
+  assert("tailored summary is fine", summaryProblem(withSummary, tailored) === null);
+  const added = ORIGINAL.replace("jane@example.com\n", "jane@example.com\n\nSUMMARY\nData Analyst with Python, SQL and Tableau, turning data into reports for leadership.\n");
+  assert("added summary passes the guard", validateRewrite(ORIGINAL, added).ok, JSON.stringify(validateRewrite(ORIGINAL, added).violations));
+  assert("summary with a new year still fails", !validateRewrite(withSummary, withSummary.replace("likes data.", "likes data since 2015.")).ok);
+}
+
+
+// ── Tailoring must actually change the wording ─────────────────────────────
+{
+  const withSummary = ORIGINAL.replace("jane@example.com\n", "jane@example.com\n\nSummary\nAnalyst who likes data.\n");
+  assert("copy is 100% unchanged", unchangedShare(withSummary, withSummary) === 1, String(unchangedShare(withSummary, withSummary)));
+  assert("copy is flagged as not tailored", tailorProblems(withSummary, withSummary).some((p) => p.includes("word for word")));
+  const rewritten = `Jane Doe
+jane@example.com
+
+SUMMARY
+Data Analyst skilled in Python ETL, SQL and Tableau reporting for leadership.
+
+EXPERIENCE
+Data Analyst — Acme Corp (2019–2022)
+- Delivered monthly performance reporting to company leadership
+- Engineered Python ETL pipelines powering daily KPI dashboards
+
+PROJECTS
+Brainsell — Consumer Research Study (2021)
+- Ran consumer research with 200 survey respondents on brand perception
+- Modelled survey data in SQL and presented insights in Tableau
+
+SKILLS
+SQL, Python, Tableau, Stakeholder communication
+`;
+  assert("full rewrite counts as tailored", tailorProblems(withSummary, rewritten).length === 0, JSON.stringify(tailorProblems(withSummary, rewritten)));
+  assert("full rewrite passes the guard (soft skill added)", validateRewrite(withSummary, rewritten).ok, JSON.stringify(validateRewrite(withSummary, rewritten).violations));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);
