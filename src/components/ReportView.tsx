@@ -15,7 +15,7 @@ import {
   Wand2,
   X,
 } from "lucide-react";
-import { Spinner, useToast } from "./ui";
+import { Spinner, SwapIcon, useToast } from "./ui";
 import { useAddJob } from "./JobForm";
 import { CompanyLogo } from "./CompanyLogo";
 import { classify, cvFileName, downloadBlob, letterToPdf, nameFromResume, plain, resumeToPdf, type LineKind } from "@/lib/resumePdf";
@@ -402,10 +402,20 @@ function DocButtons({ text, letter, resume }: { text: string; letter: boolean; r
   const kind = letter ? "Cover letter" : "Resume";
   const who = name || nameFromResume(resume) || nameFromResume(text);
   const file = cvFileName(who, letter ? "cover_letter" : "cv");
+  const [copied, setCopied] = useState(false);
   return (
     <div className="ml-auto flex items-center gap-2">
-      <button className="btn-secondary px-3 py-1.5 text-xs" onClick={() => navigator.clipboard.writeText(text).then(() => toast("Copied"))}>
-        <Copy className="h-3.5 w-3.5" /> Copy
+      <button
+        className="btn-secondary px-3 py-1.5 text-xs"
+        onClick={() =>
+          navigator.clipboard.writeText(text).then(() => {
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1600);
+          })
+        }
+      >
+        <SwapIcon on={copied} a={<Copy className="h-3.5 w-3.5" />} b={<Check className="h-3.5 w-3.5 text-brand-600" />} />
+        {copied ? "Copied" : "Copy"}
       </button>
       <button
         className="btn-primary px-3 py-1.5 text-xs"

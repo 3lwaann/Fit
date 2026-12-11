@@ -160,8 +160,8 @@ function SignIn() {
         </div>
       </div>
 
-      <div className="relative hidden overflow-hidden border-l border-slate-100 bg-gradient-to-br from-brand-50 via-white to-white lg:flex lg:items-center lg:justify-center">
-        <div className="absolute -right-24 -top-24 h-80 w-80 rounded-full bg-brand-100/60 blur-3xl" />
+      <div className="relative hidden overflow-hidden border-l border-slate-100 bg-slate-50 lg:flex lg:items-center lg:justify-center">
+        <div className="absolute -right-24 -top-24 h-80 w-80 hidden" />
         <div className="relative w-full max-w-md px-10">
           <div className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-semibold text-brand-700 shadow-card">
             <Sparkles className="h-3.5 w-3.5" /> Your job search, in one place

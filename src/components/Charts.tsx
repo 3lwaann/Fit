@@ -3,11 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import type { Count } from "@/lib/tracker";
 
-// Each chart shows one series, so one color (a soft indigo-to-violet gradient).
-// Text always uses text colors, never the bar color.
-const BAR = "linear-gradient(180deg, #2dd4bf 0%, #0f766e 100%)";
-const BAR_X = "linear-gradient(90deg, #0f766e 0%, #14b8a6 100%)";
-const BAR_SOFT = "#e0e7ff";
+// Each chart shows one series, so one flat color. Text always uses text colors.
+const BAR = "#0f766e";
+const BAR_X = "#0f766e";
+const BAR_SOFT = "#cbd5e1";
 
 /** Counts up to the target, for a bit of life. Respects reduced motion. */
 export function useCountUp(target: number, ms = 700) {
@@ -72,20 +71,12 @@ export function ChartCard({
   );
 }
 
-const TONES = {
-  brand: { icon: "from-brand-500 to-brand-700", glow: "bg-brand-400/10", line: "#0f766e" },
-  sky: { icon: "from-sky-400 to-cyan-500", glow: "bg-sky-400/10", line: "#0ea5e9" },
-  amber: { icon: "from-amber-400 to-orange-500", glow: "bg-amber-400/10", line: "#f59e0b" },
-  green: { icon: "from-emerald-400 to-teal-500", glow: "bg-emerald-400/10", line: "#10b981" },
-};
-
-/** A compact number tile: gradient icon, big number, a note, and an optional sparkline. */
+/** A number tile: small mono label, big tight number, a note, and an optional thin trend line. */
 export function StatTile({
   icon: Icon,
   label,
   value,
   note,
-  tone = "brand",
   spark,
   delay = 0,
 }: {
@@ -93,28 +84,23 @@ export function StatTile({
   label: string;
   value: React.ReactNode;
   note?: React.ReactNode;
-  tone?: keyof typeof TONES;
+  tone?: string;
   spark?: number[];
   delay?: number;
 }) {
-  const t = TONES[tone];
   return (
-    <div
-      className="card group relative animate-fade-up overflow-hidden p-3 transition hover:shadow-lift sm:p-4"
-      style={{ animationDelay: `${delay}ms` }}
-    >
-      <div className={`pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full ${t.glow} transition duration-500 group-hover:scale-150`} />
-      <div className="relative flex items-center gap-2.5">
-        <span className={`rounded-lg bg-gradient-to-br p-1.5 text-white ${t.icon}`}>
-          <Icon className="h-3.5 w-3.5" />
-        </span>
-        <span className="truncate text-[13px] font-medium text-slate-500">{label}</span>
+    <div className="card animate-fade-up p-3.5 sm:p-4" style={{ animationDelay: `${delay}ms` }}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="eyebrow truncate">{label}</span>
+        <Icon className="h-3.5 w-3.5 shrink-0 text-slate-400" />
       </div>
-      <div className="relative mt-2 flex items-end justify-between gap-2">
-        <div className="text-2xl font-bold sm:text-[28px] leading-none tracking-tight tabular-nums text-slate-900">{value}</div>
-        {spark && spark.length > 1 && <Sparkline data={spark} color={t.line} />}
+      <div className="mt-2.5 flex items-end justify-between gap-2">
+        <div className="figure animate-reveal text-[26px] leading-none sm:text-[32px]" style={{ animationDelay: `${delay + 80}ms` }}>
+          {value}
+        </div>
+        {spark && spark.length > 1 && <Sparkline data={spark} color="#0f766e" />}
       </div>
-      {note && <div className="relative mt-1 truncate text-[11px] text-slate-500 sm:text-xs">{note}</div>}
+      {note && <div className="mt-1.5 truncate text-xs text-slate-500">{note}</div>}
     </div>
   );
 }
@@ -124,19 +110,10 @@ export function Sparkline({ data, color, w = 80, h = 28 }: { data: number[]; col
   const max = Math.max(1, ...data);
   const pts = data.map((v, i) => [(i / (data.length - 1)) * w, h - 2 - (v / max) * (h - 4)]);
   const line = pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
-  const id = `sp-${color.slice(1)}`;
-  const last = pts[pts.length - 1];
   return (
     <svg width={w} height={h} className="hidden shrink-0 overflow-visible sm:block" aria-hidden>
-      <defs>
-        <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={color} stopOpacity="0.25" />
-          <stop offset="100%" stopColor={color} stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <path d={`${line} L${w},${h} L0,${h} Z`} fill={`url(#${id})`} />
-      <path d={line} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" pathLength={1} className="animate-draw" />
-      <circle cx={last[0]} cy={last[1]} r="2.5" fill={color} />
+
+      <path d={line} fill="none" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" pathLength={1} className="animate-draw" />
     </svg>
   );
 }
@@ -165,9 +142,9 @@ export function HBars({ data, rows = 6 }: { data: Count[]; rows?: number }) {
               <span className="ml-1.5 text-xs">{share(d.value, total)}%</span>
             </span>
           </div>
-          <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+          <div className="h-1.5 overflow-hidden rounded-sm bg-slate-100">
             <div
-              className="h-2 origin-left animate-grow-x rounded-full transition-opacity group-hover:opacity-80"
+              className="h-1.5 origin-left animate-grow-x rounded-sm transition-opacity group-hover:opacity-80"
               style={{ width: `${(d.value / max) * 100}%`, background: BAR_X, animationDelay: `${i * 60}ms` }}
             />
           </div>
@@ -214,9 +191,9 @@ export function Columns({ data, height = 150, highlightLast = false }: { data: C
                 tabIndex={0}
                 aria-label={`${d.label}: ${d.value}`}
               >
-                <span className={`mb-1 text-[11px] font-semibold tabular-nums text-slate-600 ${showLabel && d.value ? "" : "invisible"}`}>{d.value}</span>
+                <span className={`mb-1 font-mono text-[10.5px] font-medium tabular-nums text-slate-600 ${showLabel && d.value ? "" : "invisible"}`}>{d.value}</span>
                 <span
-                  className="block w-full max-w-[24px] origin-bottom animate-grow-y rounded-t-md transition-opacity"
+                  className="block w-full max-w-[22px] origin-bottom animate-grow-y rounded-t-[3px] transition-opacity"
                   style={{
                     height: Math.max(d.value ? 3 : 0, (d.value / max) * height),
                     background: soft ? BAR_SOFT : BAR,
@@ -231,7 +208,7 @@ export function Columns({ data, height = 150, highlightLast = false }: { data: C
       </div>
       <div className="flex gap-1.5 pt-1.5">
         {data.map((d, i) => (
-          <span key={d.label + i} className="flex-1 whitespace-nowrap text-center text-[10px] text-slate-400 sm:text-[11px]">
+          <span key={d.label + i} className="flex-1 whitespace-nowrap text-center font-mono text-[10px] text-slate-400">
             {(data.length - 1 - i) % every ? "" : d.label}
           </span>
         ))}
@@ -244,9 +221,9 @@ export function Columns({ data, height = 150, highlightLast = false }: { data: C
 export function RateBar({ value, max = 100 }: { value: number; max?: number }) {
   return (
     <div className="flex items-center gap-2">
-      <div className="h-1.5 w-14 overflow-hidden rounded-full bg-slate-100 sm:w-20">
+      <div className="h-1 w-14 overflow-hidden rounded-sm bg-slate-100 sm:w-20">
         <div
-          className="h-1.5 origin-left animate-grow-x rounded-full"
+          className="h-1 origin-left animate-grow-x rounded-sm"
           style={{ width: `${Math.min(100, (value / Math.max(max, 1)) * 100)}%`, background: BAR_X }}
         />
       </div>

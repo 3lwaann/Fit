@@ -168,7 +168,7 @@ export default function AnalyzePage() {
           const I = Icon as typeof Link2;
           return (
             <li key={i} className="flex items-center gap-3 rounded-2xl border border-slate-100 bg-white px-4 py-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-500 text-white">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white">
                 <I className="h-4 w-4" />
               </span>
               <div className="min-w-0">
