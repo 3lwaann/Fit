@@ -1,6 +1,6 @@
 # FitCheck — Resume–Job Fit Analyzer
 
-A **local-first, single-user** web app that analyzes how well your resume matches a job
+A **single-user** web app that analyzes how well your resume matches a job
 description, produces a **defensible, evidence-cited fit score**, and helps you tailor your
 materials **honestly** — it never invents skills or experience you don't have.
 
@@ -12,8 +12,8 @@ materials **honestly** — it never invents skills or experience you don't have.
 Requires **Node.js 18+** (tested on Node 22).
 
 ```bash
-git clone https://github.com/Hasan-Alsabea/fitcheck.git
-cd fitcheck
+git clone https://github.com/3lwaann/Fit.git
+cd Fit
 npm install
 cp .env.example .env.local      # then add your key (see below)
 npm run dev                     # open http://localhost:3000
@@ -25,9 +25,8 @@ npm run dev                     # open http://localhost:3000
 # Required — get a free key at https://aistudio.google.com/apikey
 GEMINI_API_KEY=your_gemini_key_here
 
-# Optional (sensible defaults shown)
+# Optional (default shown)
 GEMINI_MODEL=gemini-2.5-flash
-DATABASE_PATH=./data/fitcheck.db
 ```
 
 That's all the core app needs. The **"Research company"** and **"Find jobs"** features each need
@@ -37,6 +36,16 @@ keys (with comments) is in [`.env.example`](./.env.example).
 > **Note on the Gemini free tier:** an analysis is a single request, but the free tier has a
 > per-minute *and* per-day cap. If you hit the daily cap the app says so clearly (it resets at
 > midnight US Pacific). For heavier use, switch `GEMINI_MODEL` to a higher-limit model or add billing.
+
+## Deploy to Vercel
+
+1. Push this repo to GitHub.
+2. In Vercel, click **Add New → Project** and import the repo. Vercel detects Next.js; keep the defaults.
+3. Under **Environment Variables**, add `GEMINI_API_KEY` (plus any optional keys below).
+4. Click **Deploy**.
+
+No database is needed. Your resume, persona and analyses are saved in your browser
+(`localStorage`), so they stay on the device and browser you use. Clearing site data deletes them.
 
 ## Company research (Phase 2)
 
@@ -58,7 +67,7 @@ or text into the Analyze screen.
 ## What it does (Phase 1)
 
 1. **Profile (CV)** — upload a PDF/DOCX (parsed to editable text) or paste your resume. Saved
-   locally and reused for every analysis.
+   in your browser and reused for every analysis.
 2. **Persona** — optional free-text about the roles you want, how you work, target titles, and
    constraints. Used as context only — aspirations are never treated as experience.
 3. **Analyze** — paste a job description (or fetch from a URL) and get:
@@ -141,7 +150,6 @@ Set these in `.env.local` (see [`.env.example`](./.env.example) for the annotate
 | `GEMINI_API_KEY` | **Required.** Google Gemini key — free tier at [aistudio.google.com/apikey](https://aistudio.google.com/apikey) | — |
 | `GEMINI_MODEL` | Model for analysis | `gemini-2.5-flash` |
 | `GEMINI_TEMPERATURE` | Temp for rewrite/cover letter (≤ 0.2; extract+match always 0) | `0` |
-| `DATABASE_PATH` | Local SQLite file path | `./data/fitcheck.db` |
 | `SEARCH_PROVIDER` | Company research provider: `tavily` or `brave` | `tavily` |
 | `TAVILY_API_KEY` / `BRAVE_API_KEY` | Key for the chosen search provider (free tiers) — Phase 2 only | — |
 | `ADZUNA_APP_ID` / `ADZUNA_APP_KEY` | Adzuna job-board keys — free at [developer.adzuna.com](https://developer.adzuna.com) — Phase 3 only | — |
@@ -149,10 +157,10 @@ Set these in `.env.local` (see [`.env.example`](./.env.example) for the annotate
 
 ## Data privacy
 
-- Your resume, persona, and analyses live in a **single local SQLite file** (`DATABASE_PATH`) on
-  your machine. The `data/` directory is git-ignored.
-- The **only** time your data leaves your machine is when the relevant fields are sent to the
-  Google Gemini API during an analysis, rewrite, or cover letter.
+- Your resume, persona, and analyses are saved in your **browser** (`localStorage`). The server
+  stores nothing.
+- Your data leaves the browser only when you run an analysis, rewrite, cover letter, or research.
+  The server passes it to the Google Gemini API and does not keep it.
 - No credentials for third-party sites are stored or transmitted.
 
 ## Cost
@@ -166,7 +174,7 @@ Pacific" message.
 
 ## Tech stack
 
-Next.js (App Router) + TypeScript · SQLite (`better-sqlite3`) · Tailwind CSS ·
+Next.js (App Router) + TypeScript · browser `localStorage` · Tailwind CSS ·
 `@google/genai` (Gemini, structured JSON via `responseSchema`) · `pdf-parse` / `mammoth` /
 `cheerio` for parsing.
 
@@ -176,7 +184,7 @@ Next.js (App Router) + TypeScript · SQLite (`better-sqlite3`) · Tailwind CSS �
 2. **Cite evidence.** No citation ⇒ not a match.
 3. **Deterministic scoring** from a rubric, in code.
 4. **Inform, don't gatekeep.** It shows your honest standing; you decide whether to apply.
-5. **Local-first / private.** See above.
+5. **Private.** See above.
 
 ## Out of scope (by design)
 
