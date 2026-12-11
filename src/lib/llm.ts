@@ -6,7 +6,10 @@ import type { UsageInfo } from "./types";
 // responseMimeType:"application/json" + responseSchema, then JSON.parse'd.
 // The fit score is still computed in code (scoring.ts) — never by the model.
 
-export const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+export const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+// Gemini 2.x lets us switch thinking off. Newer models think by default, so we
+// leave their thinking alone and give them more room for output instead.
+const IS_GEMINI_2 = MODEL.startsWith("gemini-2");
 export const TEMPERATURE = clampTemp(parseFloat(process.env.GEMINI_TEMPERATURE ?? "0"));
 
 function clampTemp(t: number): number {
@@ -200,12 +203,11 @@ export async function callStructured<T>(opts: {
     config: {
       systemInstruction: opts.system,
       temperature: 0,
-      maxOutputTokens: opts.maxTokens ?? 8192,
+      maxOutputTokens: (opts.maxTokens ?? 8192) * (IS_GEMINI_2 ? 1 : 2),
       responseMimeType: "application/json",
       responseSchema: opts.responseSchema,
-      // Disable thinking for the deterministic extract/match steps so output is
-      // stable and never starved of tokens by a variable thinking budget.
-      thinkingConfig: { thinkingBudget: 0 },
+      // On Gemini 2.x, disable thinking so extract/match output is stable.
+      ...(IS_GEMINI_2 ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
     },
   });
 
@@ -234,7 +236,7 @@ export async function callText(opts: {
     config: {
       systemInstruction: opts.system,
       temperature: TEMPERATURE,
-      maxOutputTokens: opts.maxTokens ?? 4096,
+      maxOutputTokens: (opts.maxTokens ?? 4096) * (IS_GEMINI_2 ? 1 : 2),
     },
   });
 
