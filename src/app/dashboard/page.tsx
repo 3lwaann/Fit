@@ -37,7 +37,7 @@ const per50 = (rate: number) => Math.round((rate / 100) * 50 * 10) / 10;
 function Hello() {
   return (
     <>
-      {greeting()} <span className="inline-block origin-[70%_70%] animate-wave">👋</span>
+      {greeting()}
     </>
   );
 }
@@ -173,10 +173,10 @@ export default function DashboardPage() {
             <ChartCard
               title={
                 <>
-                  <Sparkles className="h-4 w-4 text-brand-500" /> Your pipeline
+                  <Sparkles className="h-4 w-4 text-slate-400" /> Your pipeline
                 </>
               }
-              subtitle="Where your applications go. The % on each line is the step-to-step rate."
+              subtitle="Where your applications go."
               className="lg:col-span-2"
             >
               <PipelineFlow s={s} />
@@ -201,14 +201,13 @@ export default function DashboardPage() {
 function OddsCard({ s }: { s: Insights }) {
   return (
     <section className="card relative overflow-hidden">
-      <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-gradient-to-br from-brand-200/50 to-sky-100/40 blur-2xl" />
       <div className="relative">
-        <div className="flex items-center gap-2 text-sm font-semibold text-brand-700">
-          <Target className="h-4 w-4" /> Your odds
-        </div>
+        <h3 className="flex items-center gap-2">
+          <Target className="h-4 w-4 text-slate-400" /> Your odds
+        </h3>
         {s.perInterview ? (
           <div className="mt-2 flex flex-wrap items-baseline gap-x-2">
-            <span className="bg-gradient-to-r from-brand-600 to-brand-600 bg-clip-text text-4xl font-extrabold tracking-tight text-transparent">
+            <span className="figure animate-reveal text-4xl">
               1 in {s.perInterview}
             </span>
             <span className="text-sm text-slate-600">apps lands an interview</span>
@@ -217,18 +216,18 @@ function OddsCard({ s }: { s: Insights }) {
           <p className="mt-2 text-sm text-slate-600">No interviews yet. Your odds show after the first one.</p>
         )}
 
-        <div className="mt-4 rounded-xl bg-slate-50/80 p-3 ring-1 ring-slate-100">
+        <div className="mt-4 rounded-lg border border-slate-100 p-3">
           <div className="eyebrow">For every 50 applications</div>
           <div className="mt-2 grid grid-cols-3 gap-2 text-center">
             {(
               [
-                ["replies", per50(s.responseRate), "text-sky-600"],
-                ["interviews", per50(s.interviewRate), "text-amber-600"],
-                ["offers", per50(s.offerRate), "text-emerald-600"],
+                ["replies", per50(s.responseRate), "text-slate-950"],
+                ["interviews", per50(s.interviewRate), "text-slate-950"],
+                ["offers", per50(s.offerRate), "text-brand-700"],
               ] as const
             ).map(([label, v, color]) => (
               <div key={label}>
-                <div className={`text-xl font-bold tabular-nums ${color}`}>~{v}</div>
+                <div className={`figure text-xl ${color}`}>~{v}</div>
                 <div className="text-xs text-slate-500">{label}</div>
               </div>
             ))}
@@ -236,7 +235,7 @@ function OddsCard({ s }: { s: Insights }) {
         </div>
 
         <div className="mt-4 flex items-center gap-2 text-sm font-semibold text-slate-900">
-          <TrendingUp className="h-4 w-4 text-brand-500" /> Next 30 days
+          <TrendingUp className="h-4 w-4 text-slate-400" /> Next 30 days
         </div>
         {s.pace > 0 ? (
           <p className="mt-1 text-sm leading-relaxed text-slate-600">
@@ -284,7 +283,7 @@ function Breakdown({ s }: { s: Insights }) {
     <section className="card">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h3 className="flex items-center gap-2 font-semibold text-slate-900">
-          <BarChart3 className="h-4 w-4 text-brand-500" /> Breakdown
+          <BarChart3 className="h-4 w-4 text-slate-400" /> Breakdown
         </h3>
         <div className="-mx-1 flex gap-1 overflow-x-auto px-1" role="tablist">
           {TABS.map((t) => (
@@ -294,7 +293,7 @@ function Breakdown({ s }: { s: Insights }) {
               aria-selected={tab === t.value}
               onClick={() => setTab(t.value)}
               className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition ${
-                tab === t.value ? "bg-brand-600 text-white shadow-sm" : "text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                tab === t.value ? "bg-slate-900 text-white" : "text-slate-500 hover:bg-slate-100 hover:text-slate-800"
               }`}
             >
               {t.label}
@@ -381,14 +380,15 @@ function Empty({ text = "No data for this period" }: { text?: string }) {
 
 function TailorCard() {
   return (
-    <section className="card flex flex-col justify-between gap-3 border-brand-700 bg-gradient-to-br from-brand-600 to-brand-800 text-white">
+    <section className="card flex flex-col justify-between gap-3 border-slate-900 bg-slate-900 text-white">
       <div>
-        <h3 className="flex items-center gap-2 font-semibold">
-          <ScanSearch className="h-4 w-4" /> Found a job?
+        <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-slate-400">Analyze & Tailor</div>
+        <h3 className="mt-2 flex items-center gap-2 text-[20px] font-semibold tracking-[-0.02em] !text-white">
+          <ScanSearch className="h-4 w-4 text-brand-300" /> Found a job?
         </h3>
-        <p className="mt-1 text-sm text-brand-50/90">Paste the link. See your fit and get a tailored CV in a minute.</p>
+        <p className="mt-1 text-sm text-slate-300">Paste the link. See your fit and get a tailored CV in a minute.</p>
       </div>
-      <Link href="/analyze" className="btn w-full bg-white text-brand-700 hover:bg-brand-50">
+      <Link href="/analyze" className="btn tap w-full bg-white text-slate-900 hover:bg-slate-100 active:scale-[0.98]">
         <Sparkles className="h-4 w-4" /> Analyze & Tailor
       </Link>
     </section>
@@ -413,7 +413,7 @@ function LatestReplies({ jobs }: { jobs: Job[] }) {
     <section className="card lg:col-span-2">
       <div className="mb-2 flex items-center justify-between">
         <h3 className="flex items-center gap-2 font-semibold text-slate-900">
-          <MessageSquareReply className="h-4 w-4 text-brand-600" /> Latest replies
+          <MessageSquareReply className="h-4 w-4 text-slate-400" /> Latest replies
         </h3>
         <Link href="/tracker" className="text-xs font-semibold text-brand-700 hover:underline">
           All jobs

@@ -120,7 +120,7 @@ export function JobForm({
       )}
 
       {mode === "link" && (
-      <div className="rounded-2xl bg-gradient-to-br from-brand-50 to-brand-50 p-4">
+      <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
         <label className="label flex items-center gap-1.5 text-brand-900" htmlFor="f-link">
           <Wand2 className="h-4 w-4" /> Paste the job link to fill this in
         </label>

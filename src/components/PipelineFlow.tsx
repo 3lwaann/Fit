@@ -1,259 +1,18 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  Background,
-  BackgroundVariant,
-  Handle,
-  Position,
-  ReactFlow,
-  ReactFlowProvider,
-  useReactFlow,
-  type Edge,
-  type Node,
-  type NodeProps,
-} from "@xyflow/react";
-import "@xyflow/react/dist/style.css";
-import {
-  Award,
-  Clock3,
-  Lightbulb,
-  MessageSquareReply,
-  PenLine,
-  Send,
-  Users,
-  XCircle,
-} from "lucide-react";
+import { Lightbulb } from "lucide-react";
 import type { Insights } from "@/lib/insights";
 
-// Your job search as a flow: Applied → Response → Assessment/interview → Interview → Offer,
-// with branches for "no reply yet" and "rejected". Line thickness follows the numbers.
+// Your job search as a clean funnel: one row per step, a bar sized to the count,
+// and the step-to-step rate on the right. The weakest step is marked in amber.
 
-const TONES = {
-  indigo: {
-    hex: "#0f766e",
-    chip: "bg-brand-50 text-brand-600",
-    ring: "ring-brand-100",
-  },
-  sky: { hex: "#0ea5e9", chip: "bg-sky-50 text-sky-600", ring: "ring-sky-100" },
-  violet: {
-    hex: "#64748b",
-    chip: "bg-slate-100 text-slate-600",
-    ring: "ring-slate-200",
-  },
-  amber: {
-    hex: "#f59e0b",
-    chip: "bg-amber-50 text-amber-600",
-    ring: "ring-amber-100",
-  },
-  emerald: {
-    hex: "#10b981",
-    chip: "bg-emerald-50 text-emerald-600",
-    ring: "ring-emerald-100",
-  },
-  rose: {
-    hex: "#f43f5e",
-    chip: "bg-rose-50 text-rose-600",
-    ring: "ring-rose-100",
-  },
-  slate: {
-    hex: "#94a3b8",
-    chip: "bg-slate-100 text-slate-500",
-    ring: "ring-slate-100",
-  },
+const SHORT: Record<string, string> = {
+  Applied: "Applied",
+  "Got a response": "Reply",
+  "Assessment or interview": "Next step",
+  Interview: "Interview",
+  Offer: "Offer",
 };
-type Tone = keyof typeof TONES;
-
-type StepData = {
-  label: string;
-  value: number;
-  note: string;
-  tone: Tone;
-  icon: React.ComponentType<{ className?: string }>;
-  vertical: boolean;
-  delay: number;
-};
-type StepNode = Node<StepData, "step">;
-
-const W = 124;
-
-function StepCard({ data }: NodeProps<StepNode>) {
-  const t = TONES[data.tone];
-  const Icon = data.icon;
-  const v = data.vertical;
-  const hidden = "!h-1 !w-1 !min-w-0 !border-0 !bg-transparent";
-  return (
-    <div
-      className={`animate-fade-up rounded-2xl bg-white px-3 py-2.5 shadow-card ring-1 ${t.ring} transition hover:-translate-y-0.5 hover:shadow-lift`}
-      style={{ width: W, animationDelay: `${data.delay}ms` }}
-    >
-      <Handle
-        type="target"
-        position={v ? Position.Top : Position.Left}
-        className={hidden}
-      />
-      <Handle
-        type="target"
-        id="t"
-        position={v ? Position.Left : Position.Top}
-        className={hidden}
-      />
-      <div className="flex items-center gap-1.5">
-        <span className={`rounded-lg p-1 ${t.chip}`}>
-          <Icon className="h-3.5 w-3.5" />
-        </span>
-        <span className="truncate text-[11px] font-semibold text-slate-500">
-          {data.label}
-        </span>
-      </div>
-      <div className="mt-1 text-xl font-extrabold tabular-nums text-slate-900">
-        {data.value}
-      </div>
-      <div className="truncate text-[11px] text-slate-400">{data.note}</div>
-      <Handle
-        type="source"
-        position={v ? Position.Bottom : Position.Right}
-        className={hidden}
-      />
-      <Handle
-        type="source"
-        id="b"
-        position={v ? Position.Right : Position.Bottom}
-        className={hidden}
-      />
-    </div>
-  );
-}
-
-const nodeTypes = { step: StepCard };
-
-function build(s: Insights, vertical: boolean) {
-  const [applied, responded, progressed, interview, offer] = s.funnel;
-  const total = applied.value || 1;
-  const main: [string, string, number, string, Tone, StepData["icon"]][] = [
-    ["applied", "Applied", applied.value, "all applications", "indigo", Send],
-    [
-      "responded",
-      "Got a reply",
-      responded.value,
-      `${responded.ofTotal}% of applied`,
-      "sky",
-      MessageSquareReply,
-    ],
-    [
-      "progressed",
-      "Next step",
-      progressed.value,
-      `${s.assessments} assessment${s.assessments === 1 ? "" : "s"}`,
-      "violet",
-      PenLine,
-    ],
-    [
-      "interview",
-      "Interview",
-      interview.value,
-      `${interview.ofTotal}% of applied`,
-      "amber",
-      Users,
-    ],
-    [
-      "offer",
-      "Offer",
-      offer.value,
-      `${offer.ofTotal}% of applied`,
-      "emerald",
-      Award,
-    ],
-  ];
-  const STEP = vertical ? 122 : 184;
-  const BRANCH = vertical ? 164 : 128;
-  const pos = (i: number, branch = false) =>
-    vertical
-      ? { x: branch ? BRANCH : 0, y: i * STEP }
-      : { x: i * STEP, y: branch ? BRANCH : 0 };
-
-  const nodes: StepNode[] = main.map(
-    ([id, label, value, note, tone, icon], i) => ({
-      id,
-      type: "step",
-      position: pos(i),
-      data: { label, value, note, tone, icon, vertical, delay: i * 90 },
-    }),
-  );
-  nodes.push(
-    {
-      id: "waiting",
-      type: "step",
-      position: pos(0, true),
-      data: {
-        label: "No reply yet",
-        value: s.awaiting,
-        note: `${Math.round((s.awaiting / total) * 100)}% of applied`,
-        tone: "slate",
-        icon: Clock3,
-        vertical,
-        delay: 500,
-      },
-    },
-    {
-      id: "rejected",
-      type: "step",
-      position: pos(1, true),
-      data: {
-        label: "Rejected",
-        value: s.rejected,
-        note: `${s.rejectionRate}% of applied`,
-        tone: "rose",
-        icon: XCircle,
-        vertical,
-        delay: 580,
-      },
-    },
-  );
-
-  const width = (v: number) => 1.5 + (v / total) * 5;
-  const edges: Edge[] = main.slice(1).map(([id, , value, , tone], i) => ({
-    id: `e-${id}`,
-    source: main[i][0],
-    target: id,
-    type: "straight",
-    animated: value > 0,
-    label: `${s.funnel[i + 1].ofPrevious}%`,
-    labelStyle: { fontSize: 11, fontWeight: 700, fill: TONES[tone].hex },
-    labelBgStyle: { fill: "#ffffff", stroke: "#e2e8f0", strokeWidth: 1 },
-    labelBgPadding: [6, 3] as [number, number],
-    labelBgBorderRadius: 8,
-    style: {
-      stroke: TONES[tone].hex,
-      strokeWidth: width(value),
-      opacity: value ? 1 : 0.35,
-    },
-  }));
-  const branch = (
-    id: string,
-    source: string,
-    value: number,
-    tone: Tone,
-  ): Edge => ({
-    id: `e-${id}`,
-    source,
-    sourceHandle: "b",
-    target: id,
-    targetHandle: "t",
-    type: "straight",
-    style: {
-      stroke: TONES[tone].hex,
-      strokeWidth: 1.5,
-      strokeDasharray: "4 4",
-      opacity: 0.7,
-    },
-  });
-  edges.push(
-    branch("waiting", "applied", s.awaiting, "slate"),
-    branch("rejected", "responded", s.rejected, "rose"),
-  );
-  return { nodes, edges };
-}
 
 const TIPS: Record<string, string> = {
   "Got a response":
@@ -275,75 +34,66 @@ function weakestStep(s: Insights) {
     : null;
 }
 
-function Fit({ box }: { box: React.RefObject<HTMLDivElement> }) {
-  const { fitView } = useReactFlow();
-  useEffect(() => {
-    if (!box.current) return;
-    const ro = new ResizeObserver(() => fitView({ padding: 0.12 }));
-    ro.observe(box.current);
-    fitView({ padding: 0.12 });
-    return () => ro.disconnect();
-  }, [box, fitView]);
-  return null;
-}
-
 export function PipelineFlow({ s }: { s: Insights }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [vertical, setVertical] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia("(max-width: 640px)");
-    const on = () => setVertical(mq.matches);
-    on();
-    mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
-  }, []);
-  const { nodes, edges } = useMemo(() => build(s, vertical), [s, vertical]);
   const weak = weakestStep(s);
+  const total = s.funnel[0]?.value || 0;
+  const pct = (n: number) => (total ? Math.round((n / total) * 100) : 0);
 
   return (
-    <div>
-      <div
-        ref={box}
-        className={`overflow-hidden rounded-xl border border-slate-100 bg-slate-50/50 ${vertical ? "h-[640px]" : "h-[250px]"}`}
-        aria-label="Your application pipeline"
-      >
-        <ReactFlowProvider>
-          <ReactFlow
-            key={vertical ? "v" : "h"}
-            nodes={nodes}
-            edges={edges}
-            nodeTypes={nodeTypes}
-            fitView
-            fitViewOptions={{ padding: 0.12 }}
-            style={{ background: "transparent" }}
-            nodesDraggable={false}
-            nodesConnectable={false}
-            elementsSelectable={false}
-            panOnDrag={false}
-            zoomOnScroll={false}
-            zoomOnPinch={false}
-            zoomOnDoubleClick={false}
-            preventScrolling={false}
-            minZoom={0.4}
-            maxZoom={1.15}
-            proOptions={{ hideAttribution: true }}
-          >
-            <Background
-              variant={BackgroundVariant.Dots}
-              gap={18}
-              size={1.2}
-              color="#e2e8f0"
-            />
-            <Fit box={box} />
-          </ReactFlow>
-        </ReactFlowProvider>
+    <div aria-label="Your application pipeline">
+      <ol className="space-y-2">
+        {s.funnel.map((f, i) => {
+          const w = total ? Math.max((f.value / total) * 100, f.value ? 4 : 0) : 0;
+          const isWeak = weak?.label === f.label;
+          return (
+            <li
+              key={f.label}
+              className="grid grid-cols-[72px_1fr_44px] items-center gap-3 sm:grid-cols-[96px_1fr_52px]"
+            >
+              <span className="truncate text-[13px] text-slate-600">
+                {SHORT[f.label] ?? f.label}
+              </span>
+              <div className="relative h-7 overflow-hidden rounded-md bg-slate-100">
+                <div
+                  className={`animate-reveal-x h-full rounded-md ${i === 0 ? "bg-slate-800" : "bg-brand-600"}`}
+                  style={{ width: `${w}%`, animationDelay: `${i * 70}ms` }}
+                />
+                <span
+                  className={`absolute inset-y-0 flex items-center font-mono text-[12px] font-medium tabular-nums ${w > 14 ? "left-2.5 text-white" : "text-slate-700"}`}
+                  style={w > 14 ? undefined : { left: `calc(${w}% + 8px)` }}
+                >
+                  {f.value}
+                </span>
+              </div>
+              <span
+                className={`text-right font-mono text-[12px] tabular-nums ${isWeak ? "font-semibold text-amber-600" : "text-slate-500"}`}
+              >
+                {i === 0 ? "" : `${f.ofPrevious}%`}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+
+      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 border-t border-slate-100 pt-3 font-mono text-[12px] text-slate-500">
+        <span>
+          No reply yet <b className="font-medium text-slate-800">{s.awaiting}</b>{" "}
+          · {pct(s.awaiting)}%
+        </span>
+        <span>
+          Rejected <b className="font-medium text-slate-800">{s.rejected}</b> ·{" "}
+          {s.rejectionRate}%
+        </span>
       </div>
+
       {weak && (
-        <p className="mt-3 flex items-start gap-2 rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm leading-relaxed text-slate-700">
+        <p className="mt-3 flex items-start gap-2 rounded-lg border border-slate-200 px-3 py-2.5 text-[13px] leading-relaxed text-slate-600">
           <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
           <span>
-            <b className="text-slate-900">Biggest drop:</b> {weak.from.label} to{" "}
-            {weak.label.toLowerCase()} ({weak.ofPrevious}%). {TIPS[weak.label]}
+            <b className="font-semibold text-slate-900">Biggest drop:</b>{" "}
+            {SHORT[weak.from.label] ?? weak.from.label} to{" "}
+            {(SHORT[weak.label] ?? weak.label).toLowerCase()} ({weak.ofPrevious}
+            %). {TIPS[weak.label]}
           </span>
         </p>
       )}

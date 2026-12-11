@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { CheckCircle2, AlertCircle, X } from "lucide-react";
 
 // ─── Logo ───────────────────────────────────────────────────────────────────
@@ -45,7 +45,7 @@ export function PageHeader({
           </span>
         )}
         <div className="min-w-0">
-          <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">{title}</h1>
+          <h1 className="animate-reveal text-[22px] font-semibold leading-tight tracking-[-0.03em] text-slate-950 sm:text-[28px]">{title}</h1>
           {subtitle && <p className="mt-0.5 hidden text-sm text-slate-500 sm:block">{subtitle}</p>}
         </div>
       </div>
@@ -135,25 +135,76 @@ export function Modal({
     };
   }, [open, onClose]);
 
+  // Drag the sheet down to close it (phones). Dragging up meets rubber-band resistance.
+  const [dy, setDy] = useState(0);
+  const start = useRef<number | null>(null);
+  const onDown = (e: React.PointerEvent) => {
+    start.current = e.clientY;
+    (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+  };
+  const onMove = (e: React.PointerEvent) => {
+    if (start.current === null) return;
+    const d = e.clientY - start.current;
+    setDy(d > 0 ? d : -Math.sqrt(-d) * 2);
+  };
+  const onUp = () => {
+    if (start.current === null) return;
+    start.current = null;
+    if (dy > 90) onClose();
+    setDy(0);
+  };
+  useEffect(() => {
+    if (!open) setDy(0);
+  }, [open]);
+
   if (!open) return null;
+  const dragging = start.current !== null;
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal aria-label={title}>
-      <div className="absolute inset-0 bg-slate-900/30 backdrop-blur-[2px]" onClick={onClose} />
       <div
-        className={`relative max-h-[88vh] w-full animate-fade-up overflow-y-auto rounded-t-2xl bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-lift sm:rounded-2xl sm:p-6 ${
+        className="absolute inset-0 animate-[fade-up_0.2s_ease-out_both] bg-slate-950/40 backdrop-blur-sm"
+        style={{ opacity: dy > 0 ? Math.max(0.3, 1 - dy / 400) : 1 }}
+        onClick={onClose}
+      />
+      <div
+        className={`relative max-h-[88vh] w-full animate-sheet-up overflow-y-auto rounded-t-2xl bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-lift sm:animate-pop-in sm:rounded-2xl sm:p-6 ${
           wide ? "sm:max-w-2xl" : "sm:max-w-md"
         }`}
+        style={{
+          transform: dy ? `translateY(${dy}px)` : undefined,
+          transition: dragging ? "none" : "transform 0.3s cubic-bezier(0.32,0.72,0,1)",
+        }}
       >
-        <div className="mx-auto -mt-1 mb-3 h-1 w-10 rounded-full bg-slate-200 sm:hidden" aria-hidden />
+        <div
+          className="-mx-4 -mt-4 mb-1 flex cursor-grab touch-none justify-center pb-2 pt-3 sm:hidden"
+          onPointerDown={onDown}
+          onPointerMove={onMove}
+          onPointerUp={onUp}
+          onPointerCancel={onUp}
+          aria-hidden
+        >
+          <div className="h-1 w-10 rounded-full bg-slate-300" />
+        </div>
         <div className="mb-3 flex items-center justify-between gap-3 sm:mb-5">
-          <h2 className="truncate text-base font-bold text-slate-900 sm:text-lg">{title}</h2>
-          <button className="btn-ghost -mr-2" onClick={onClose} aria-label="Close">
+          <h2 className="truncate text-[17px] font-semibold tracking-[-0.02em] text-slate-950 sm:text-lg">{title}</h2>
+          <button className="btn-ghost tap -mr-2" onClick={onClose} aria-label="Close">
             <X className="h-5 w-5" />
           </button>
         </div>
         {children}
       </div>
     </div>
+  );
+}
+
+/** Crossfade between two icons with a short blur, e.g. a copy icon turning into a check. */
+export function SwapIcon({ on, a, b }: { on: boolean; a: React.ReactNode; b: React.ReactNode }) {
+  const base = "col-start-1 row-start-1 transition-all duration-200 ease-out";
+  return (
+    <span className="inline-grid place-items-center">
+      <span className={`${base} ${on ? "scale-50 opacity-0 blur-[3px]" : "scale-100 opacity-100 blur-0"}`}>{a}</span>
+      <span className={`${base} ${on ? "scale-100 opacity-100 blur-0" : "scale-50 opacity-0 blur-[3px]"}`}>{b}</span>
+    </span>
   );
 }
 

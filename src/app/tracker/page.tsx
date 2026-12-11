@@ -605,12 +605,17 @@ function PillSelect({
   onChange: (v: string) => void;
   label: string;
 }) {
+  const [pulse, setPulse] = useState(false);
   return (
     <select
       aria-label={label}
       value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className={`cursor-pointer appearance-none rounded-full border-0 py-1 pl-2.5 pr-6 text-xs font-semibold outline-none transition focus:ring-2 focus:ring-brand-500 ${className ?? ""}`}
+      onChange={(e) => {
+        setPulse(true);
+        onChange(e.target.value);
+      }}
+      onAnimationEnd={() => setPulse(false)}
+      className={`${pulse ? "animate-pulse1" : ""} cursor-pointer appearance-none rounded-full border-0 py-1 pl-2.5 pr-6 text-xs font-semibold outline-none transition focus:ring-2 focus:ring-brand-500 ${className ?? ""}`}
       style={{
         backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='3'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E\")",
         backgroundRepeat: "no-repeat",
@@ -726,13 +731,18 @@ function JobSheet({
   onDelete: () => void;
 }) {
   const w = when(j.date_applied);
+  const [tapped, setTapped] = useState("");
   const chips = <T extends string>(list: readonly T[], value: string, key: "response" | "stage", style: Record<string, string>) => (
     <div className="flex flex-wrap gap-1.5">
       {list.map((v) => (
         <button
           key={v}
-          onClick={() => onUpdate({ [key]: v })}
-          className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+          onClick={() => {
+            setTapped(`${key}:${v}`);
+            onUpdate({ [key]: v });
+          }}
+          onAnimationEnd={() => setTapped("")}
+          className={`${tapped === `${key}:${v}` ? "animate-pulse1" : ""} min-h-[40px] rounded-full px-3.5 text-xs font-semibold transition active:scale-95 ${
             value === v ? `${style[v] ?? "bg-slate-100 text-slate-700"} ring-2 ring-brand-500` : "bg-slate-50 text-slate-500 ring-1 ring-slate-200"
           }`}
         >
@@ -766,17 +776,17 @@ function JobSheet({
         {chips(STAGES, j.stage, "stage", STAGE_STYLE)}
       </div>
       {j.status !== "Applied" && (
-        <button className="btn-secondary w-full" onClick={() => onUpdate({ status: "Applied", date_applied: j.date_applied ?? today() })}>
+        <button className="btn-secondary tap w-full" onClick={() => onUpdate({ status: "Applied", date_applied: j.date_applied ?? today() })}>
           Mark as applied today
         </button>
       )}
       {j.notes.trim() && <p className="whitespace-pre-line rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">{j.notes}</p>}
       <div className="grid grid-cols-3 gap-2">
-        <button className="btn-secondary px-2" onClick={onCompany}>Company</button>
-        <button className="btn-secondary px-2" onClick={onEdit}>
+        <button className="btn-secondary tap px-2" onClick={onCompany}>Company</button>
+        <button className="btn-secondary tap px-2" onClick={onEdit}>
           <Pencil className="h-4 w-4" /> Edit
         </button>
-        <button className="btn-danger px-2" onClick={onDelete}>
+        <button className="btn-danger tap px-2" onClick={onDelete}>
           <Trash2 className="h-4 w-4" /> Delete
         </button>
       </div>
