@@ -3,12 +3,13 @@
 // follow-up reminders and which sources work best. Pure functions, easy to test.
 import { computeMetrics, countBy, MONTHS, type Count, type JobInput } from "./tracker";
 
-export type Range = "all" | "30" | "90" | "365";
+export type Range = "all" | "7" | "30" | "90" | "365";
 export const RANGES: { value: Range; label: string }[] = [
-  { value: "30", label: "30 days" },
-  { value: "90", label: "90 days" },
-  { value: "365", label: "1 year" },
-  { value: "all", label: "All time" },
+  { value: "7", label: "7d" },
+  { value: "30", label: "30d" },
+  { value: "90", label: "90d" },
+  { value: "365", label: "1y" },
+  { value: "all", label: "All" },
 ];
 
 const DAY = 86_400_000;

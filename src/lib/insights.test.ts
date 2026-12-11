@@ -51,6 +51,8 @@ assert("source stats", r.sources.length === 2 && r.sources.every((s) => s.apps =
 
 const last30 = filterByRange(jobs, "30", NOW);
 assert("range filter", last30.length === 11, String(last30.length));
+const last7 = filterByRange(jobs, "7", NOW);
+assert("7-day range", last7.length === 4 && computeInsights(jobs, "7", NOW).applied === 3, String(last7.length));
 const empty = computeInsights([], "all", NOW);
 assert("empty data is safe", empty.applied === 0 && empty.perInterview === null && empty.forecast.weeksToInterview === null);
 

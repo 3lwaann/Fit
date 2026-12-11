@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Papa from "papaparse";
-import { Download, ExternalLink, FileSpreadsheet, ListChecks, MapPin, Pencil, Plus, Search, Trash2, Upload } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Download, ExternalLink, FileSpreadsheet, ListChecks, MapPin, Pencil, Plus, Search, SlidersHorizontal, Trash2, Upload, X } from "lucide-react";
 import { addJob, deleteJob, importJobs, listJobs, updateJob } from "@/lib/db";
 import { EMPTY_JOB, RESPONSES, STAGES, STATUSES, jobsToCsv, rowsToJobs, type Job, type JobInput } from "@/lib/tracker";
 import { gotOffer, reachedAssessment, reachedInterview } from "@/lib/insights";
@@ -15,6 +15,46 @@ const RESPONSE_STYLE: Record<string, string> = {
   Rejected: "bg-red-50 text-red-700",
   "Not interested": "bg-amber-50 text-amber-700",
 };
+
+const STAGE_STYLE: Record<string, string> = {
+  None: "bg-white text-slate-400 ring-1 ring-slate-200",
+  Assessment: "bg-violet-50 text-violet-700",
+  Interview: "bg-amber-50 text-amber-700",
+};
+
+type SortKey = "company" | "date" | "source" | "response" | "stage";
+type Sort = { key: SortKey; dir: 1 | -1 };
+const SORTS: { value: string; label: string }[] = [
+  { value: "date:-1", label: "Newest first" },
+  { value: "date:1", label: "Oldest first" },
+  { value: "company:1", label: "Company A to Z" },
+  { value: "company:-1", label: "Company Z to A" },
+  { value: "response:-1", label: "Response (best first)" },
+  { value: "stage:-1", label: "Stage (furthest first)" },
+  { value: "source:1", label: "Source A to Z" },
+];
+
+function compare(a: Job, b: Job, { key, dir }: Sort): number {
+  let x: number;
+  if (key === "date") {
+    // Jobs without a date always go last.
+    if (!a.date_applied || !b.date_applied) return a.date_applied ? -1 : b.date_applied ? 1 : 0;
+    x = a.date_applied.localeCompare(b.date_applied);
+  } else if (key === "response") {
+    const rank = ["Not interested", "Rejected", "No response", "Called for interview", "Offer"];
+    x = rank.indexOf(a.response) - rank.indexOf(b.response);
+  } else if (key === "stage") {
+    x = STAGES.indexOf(a.stage as (typeof STAGES)[number]) - STAGES.indexOf(b.stage as (typeof STAGES)[number]);
+  } else {
+    const k = key === "company" ? "company" : "source";
+    x = (a[k] || "\uffff").localeCompare(b[k] || "\uffff", undefined, { sensitivity: "base" });
+  }
+  return x * dir || b.created_at.localeCompare(a.created_at);
+}
+
+type Filters = { source: string; location: string; response: string; stage: string; from: string; to: string };
+const NO_FILTERS: Filters = { source: "", location: "", response: "", stage: "", from: "", to: "" };
+const uniq = (vals: string[]) => Array.from(new Set(vals.map((v) => v.trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b));
 
 type Filter = "all" | "waiting" | "progress" | "offer" | "rejected" | "saved";
 const FILTERS: { value: Filter; label: string; test: (j: Job) => boolean }[] = [
@@ -65,6 +105,16 @@ export default function TrackerPage() {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [busy, setBusy] = useState(false);
+  const [sort, setSort] = useState<Sort>({ key: "date", dir: -1 });
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const [showFilters, setShowFilters] = useState(false);
+  const activeFilters = Object.values(filters).filter(Boolean).length;
+  const options = useMemo(
+    () => ({ sources: uniq((jobs ?? []).map((j) => j.source)), locations: uniq((jobs ?? []).map((j) => j.location)) }),
+    [jobs],
+  );
+  const toggleSort = (key: SortKey) =>
+    setSort((s) => (s.key === key ? { key, dir: s.dir === 1 ? -1 : 1 } : { key, dir: key === "date" || key === "response" || key === "stage" ? -1 : 1 }));
 
   const reload = useCallback(async () => setJobs(await listJobs()), []);
 
@@ -89,10 +139,22 @@ export default function TrackerPage() {
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     const test = FILTERS.find((f) => f.value === filter)!.test;
-    return (jobs ?? []).filter(
-      (j) => test(j) && (!q || [j.company, j.job_title, j.location, j.source, j.notes].some((v) => v.toLowerCase().includes(q))),
-    );
-  }, [jobs, query, filter]);
+    const f = filters;
+    const same = (a: string, b: string) => a.trim().toLowerCase() === b.toLowerCase();
+    return (jobs ?? [])
+      .filter(
+        (j) =>
+          test(j) &&
+          (!q || [j.company, j.job_title, j.location, j.source, j.notes].some((v) => v.toLowerCase().includes(q))) &&
+          (!f.source || same(j.source, f.source)) &&
+          (!f.location || same(j.location, f.location)) &&
+          (!f.response || j.response === f.response) &&
+          (!f.stage || j.stage === f.stage) &&
+          (!f.from || (j.date_applied ?? "") >= f.from) &&
+          (!f.to || (!!j.date_applied && j.date_applied <= f.to)),
+      )
+      .sort((a, b) => compare(a, b, sort));
+  }, [jobs, query, filter, filters, sort]);
 
   async function save() {
     if (!editing) return;
@@ -197,11 +259,63 @@ export default function TrackerPage() {
                 </button>
               ))}
             </div>
-            <div className="relative lg:w-72">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input className="input pl-9" placeholder="Search jobs…" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <div className="flex gap-2">
+              <div className="relative flex-1 lg:w-72">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input className="input pl-9" placeholder="Search jobs…" value={query} onChange={(e) => setQuery(e.target.value)} />
+              </div>
+              <button
+                className={`btn-secondary relative ${showFilters || activeFilters ? "border-indigo-200 bg-indigo-50 text-indigo-700" : ""}`}
+                onClick={() => setShowFilters((v) => !v)}
+                aria-expanded={showFilters}
+              >
+                <SlidersHorizontal className="h-4 w-4" /> Filters
+                {activeFilters > 0 && (
+                  <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-indigo-600 px-1 text-[11px] font-bold text-white">{activeFilters}</span>
+                )}
+              </button>
             </div>
           </div>
+
+          {showFilters && (
+            <div className="card mb-4 animate-fade-up p-4">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+                <FilterSelect label="Source" value={filters.source} options={options.sources} onChange={(source) => setFilters({ ...filters, source })} />
+                <FilterSelect label="Location" value={filters.location} options={options.locations} onChange={(location) => setFilters({ ...filters, location })} />
+                <FilterSelect label="Response" value={filters.response} options={RESPONSES} onChange={(response) => setFilters({ ...filters, response })} />
+                <FilterSelect label="Stage" value={filters.stage} options={STAGES} onChange={(stage) => setFilters({ ...filters, stage })} />
+                <div>
+                  <label className="label text-xs" htmlFor="f-from">Applied from</label>
+                  <input id="f-from" type="date" className="input py-2" value={filters.from} onChange={(e) => setFilters({ ...filters, from: e.target.value })} />
+                </div>
+                <div>
+                  <label className="label text-xs" htmlFor="f-to">Applied to</label>
+                  <input id="f-to" type="date" className="input py-2" value={filters.to} onChange={(e) => setFilters({ ...filters, to: e.target.value })} />
+                </div>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 md:hidden">
+                  <label className="text-xs font-medium text-slate-500" htmlFor="f-sort">Sort</label>
+                  <select
+                    id="f-sort"
+                    className="input w-auto py-1.5 text-sm"
+                    value={`${sort.key}:${sort.dir}`}
+                    onChange={(e) => {
+                      const [key, dir] = e.target.value.split(":");
+                      setSort({ key: key as SortKey, dir: Number(dir) as 1 | -1 });
+                    }}
+                  >
+                    {SORTS.map((o) => (
+                      <option key={o.value} value={o.value}>{o.label}</option>
+                    ))}
+                  </select>
+                </div>
+                <button className="btn-ghost ml-auto text-sm" onClick={() => setFilters(NO_FILTERS)} disabled={!activeFilters}>
+                  <X className="h-4 w-4" /> Clear filters
+                </button>
+              </div>
+            </div>
+          )}
 
           {shown.length === 0 ? (
             <div className="card py-10 text-center text-sm text-slate-500">No jobs match.</div>
@@ -212,11 +326,11 @@ export default function TrackerPage() {
                 <table className="w-full text-sm">
                   <thead className="bg-slate-50/80">
                     <tr className="text-left text-xs font-semibold text-slate-500">
-                      <th className="px-4 py-3">Company</th>
-                      <th className="px-4 py-3">Applied</th>
-                      <th className="hidden px-4 py-3 lg:table-cell">Source</th>
-                      <th className="px-4 py-3">Response</th>
-                      <th className="px-4 py-3">Stage</th>
+                      <SortHeader label="Company" k="company" sort={sort} onSort={toggleSort} />
+                      <SortHeader label="Applied" k="date" sort={sort} onSort={toggleSort} />
+                      <SortHeader label="Source" k="source" sort={sort} onSort={toggleSort} className="hidden lg:table-cell" />
+                      <SortHeader label="Response" k="response" sort={sort} onSort={toggleSort} />
+                      <SortHeader label="Stage" k="stage" sort={sort} onSort={toggleSort} />
                       <th className="w-20 px-4 py-3" />
                     </tr>
                   </thead>
@@ -259,7 +373,7 @@ export default function TrackerPage() {
                             <PillSelect value={j.response} options={RESPONSES} className={RESPONSE_STYLE[j.response]} onChange={(v) => quickUpdate(j, { response: v })} label="Response" />
                           </td>
                           <td className="px-4 py-3">
-                            <PillSelect value={j.stage} options={STAGES} className={j.stage === "None" ? "bg-white text-slate-400 ring-1 ring-slate-200" : "bg-slate-900 text-white"} onChange={(v) => quickUpdate(j, { stage: v })} label="Stage" />
+                            <PillSelect value={j.stage} options={STAGES} className={STAGE_STYLE[j.stage]} onChange={(v) => quickUpdate(j, { stage: v })} label="Stage" />
                           </td>
                           <td className="px-4 py-3">
                             <RowActions onEdit={() => setEditing({ id: j.id, job: j })} onDelete={() => remove(j)} />
@@ -292,7 +406,7 @@ export default function TrackerPage() {
                       </div>
                       <div className="mt-3 flex flex-wrap gap-2">
                         <PillSelect value={j.response} options={RESPONSES} className={RESPONSE_STYLE[j.response]} onChange={(v) => quickUpdate(j, { response: v })} label="Response" />
-                        <PillSelect value={j.stage} options={STAGES} className={j.stage === "None" ? "bg-white text-slate-400 ring-1 ring-slate-200" : "bg-slate-900 text-white"} onChange={(v) => quickUpdate(j, { stage: v })} label="Stage" />
+                        <PillSelect value={j.stage} options={STAGES} className={STAGE_STYLE[j.stage]} onChange={(v) => quickUpdate(j, { stage: v })} label="Stage" />
                       </div>
                     </li>
                   );
@@ -320,6 +434,59 @@ export default function TrackerPage() {
           }}
         />
       </Modal>
+    </div>
+  );
+}
+
+function SortHeader({
+  label,
+  k,
+  sort,
+  onSort,
+  className = "",
+}: {
+  label: string;
+  k: SortKey;
+  sort: Sort;
+  onSort: (k: SortKey) => void;
+  className?: string;
+}) {
+  const active = sort.key === k;
+  const Icon = !active ? ArrowUpDown : sort.dir === 1 ? ArrowUp : ArrowDown;
+  return (
+    <th className={`px-4 py-2 ${className}`} aria-sort={active ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>
+      <button
+        onClick={() => onSort(k)}
+        className={`-mx-1.5 inline-flex items-center gap-1 rounded-md px-1.5 py-1 transition hover:bg-slate-100 ${active ? "text-indigo-700" : ""}`}
+      >
+        {label}
+        <Icon className={`h-3.5 w-3.5 ${active ? "" : "opacity-40"}`} />
+      </button>
+    </th>
+  );
+}
+
+function FilterSelect({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: readonly string[];
+  onChange: (v: string) => void;
+}) {
+  const id = `fs-${label}`;
+  return (
+    <div>
+      <label className="label text-xs" htmlFor={id}>{label}</label>
+      <select id={id} className={`input py-2 ${value ? "border-indigo-300 bg-indigo-50/40" : ""}`} value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">Any</option>
+        {options.map((o) => (
+          <option key={o} value={o}>{o === "None" ? "No stage" : o}</option>
+        ))}
+      </select>
     </div>
   );
 }
