@@ -11,14 +11,14 @@ export function Logo({ size = 32 }: { size?: number }) {
       <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden>
         <defs>
           <linearGradient id="logo-g" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#14b8a6" />
-            <stop offset="100%" stopColor="#0f766e" />
+            <stop offset="0%" stopColor="#3d5283" />
+            <stop offset="100%" stopColor="#1b2a4a" />
           </linearGradient>
         </defs>
         <rect width="32" height="32" rx="9" fill="url(#logo-g)" />
         <path d="M9 17.5l4.5 4.5L23 11" fill="none" stroke="white" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
-      <span className="text-lg font-extrabold tracking-tight text-slate-900">JobFit</span>
+      <span className="font-display text-lg font-bold tracking-[-0.03em] text-slate-950">JobTrak</span>
     </span>
   );
 }
@@ -45,7 +45,7 @@ export function PageHeader({
           </span>
         )}
         <div className="min-w-0">
-          <h1 className="animate-reveal font-display text-[30px] font-normal leading-[1.05] tracking-[-0.01em] text-slate-950 sm:text-[40px]">{title}</h1>
+          <h1 className="animate-reveal font-display text-[26px] font-bold leading-tight tracking-[-0.03em] text-slate-950 sm:text-[32px]">{title}</h1>
           {subtitle && <p className="mt-0.5 hidden text-sm text-slate-500 sm:block">{subtitle}</p>}
         </div>
       </div>
@@ -99,7 +99,7 @@ export function Segmented<T extends string>({
           aria-selected={value === o.value}
           onClick={() => onChange(o.value)}
           className={`rounded-md px-2.5 py-1 text-[13px] font-medium transition sm:px-3 sm:text-sm ${
-            value === o.value ? "bg-slate-900 text-white" : "text-slate-500 hover:text-slate-800"
+            value === o.value ? "bg-brand-600 text-white" : "text-slate-500 hover:text-slate-800"
           }`}
         >
           {o.label}

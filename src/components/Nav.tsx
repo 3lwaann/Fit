@@ -42,7 +42,7 @@ export function Nav({ email }: { email: string }) {
       key={l.href}
       href={l.href}
       className={`flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-semibold transition ${
-        isActive(l.href) ? "bg-slate-900 text-white" : "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+        isActive(l.href) ? "bg-brand-600 text-white" : "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
       }`}
     >
       <l.icon className="h-4 w-4" />
@@ -55,10 +55,10 @@ export function Nav({ email }: { email: string }) {
       <Link
         key={l.href}
         href={l.href}
-        className={`flex flex-1 flex-col items-center gap-0.5 py-1 text-[10.5px] font-semibold transition ${active ? "text-slate-900" : "text-slate-400"}`}
+        className={`flex flex-1 flex-col items-center gap-0.5 py-1 text-[10.5px] font-semibold transition ${active ? "text-brand-600" : "text-slate-400"}`}
         aria-current={active ? "page" : undefined}
       >
-        <span className={`flex h-7 w-12 items-center justify-center rounded-full transition ${active ? "bg-slate-100" : ""}`}>
+        <span className={`flex h-7 w-12 items-center justify-center rounded-full transition ${active ? "bg-brand-50" : ""}`}>
           <l.icon className="h-[18px] w-[18px]" strokeWidth={active ? 2.4 : 2} />
         </span>
         {l.short || l.label}
@@ -70,7 +70,7 @@ export function Nav({ email }: { email: string }) {
     <>
       <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-white/90 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-7xl items-center gap-3 px-4 md:gap-5 sm:px-6 lg:px-8">
-          <Link href="/dashboard" aria-label="JobFit home">
+          <Link href="/dashboard" aria-label="JobTrak home">
             <Logo />
           </Link>
           <nav className="hidden flex-1 items-center gap-1 md:flex">{desktopLinks}</nav>
@@ -80,7 +80,7 @@ export function Nav({ email }: { email: string }) {
           <div className="relative ml-auto md:ml-0" ref={menu}>
             <button
               onClick={() => setOpen((o) => !o)}
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-900 text-xs font-semibold uppercase text-white ring-2 ring-slate-200 transition hover:bg-slate-700"
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-600 text-xs font-semibold uppercase text-white ring-2 ring-brand-100 transition hover:bg-brand-700"
               aria-label="Account menu"
               aria-expanded={open}
             >

@@ -121,7 +121,7 @@ function writer(doc: jsPDF) {
 /** Build a resume PDF from plain resume text. */
 export function resumeToPdf(text: string, title = "Resume"): Blob {
   const doc = new jsPDF({ unit: "pt", format: "a4" });
-  doc.setProperties({ title, creator: "JobFit" });
+  doc.setProperties({ title, creator: "JobTrak" });
   const w = writer(doc);
   const items = classify(plain(text).split("\n"));
   let prev: LineKind = "blank";
@@ -160,7 +160,7 @@ export function resumeToPdf(text: string, title = "Resume"): Blob {
 /** Build a simple letter PDF (cover letters). */
 export function letterToPdf(text: string, title = "Cover letter"): Blob {
   const doc = new jsPDF({ unit: "pt", format: "a4" });
-  doc.setProperties({ title, creator: "JobFit" });
+  doc.setProperties({ title, creator: "JobTrak" });
   const w = writer(doc);
   for (const para of plain(text).split(/\n\s*\n/)) {
     w.write(para.replace(/\s*\n\s*/g, " ").trim(), { size: 11, lead: 16, gap: 10 });

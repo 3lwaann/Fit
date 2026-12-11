@@ -71,7 +71,7 @@ h3 {
   }
   /* A big, tight number: stats, scores, counts. */
   .figure {
-    @apply font-display font-normal tabular-nums tracking-[-0.01em] text-slate-950;
+    @apply font-display font-bold tabular-nums tracking-[-0.03em] text-slate-950;
   }
   /* Fitts's law: phones get 44px tap targets. */
   .tap {

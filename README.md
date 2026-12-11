@@ -1,4 +1,4 @@
-# JobFit
+# JobTrak
 
 Track your job applications and check how well your resume fits a job.
 

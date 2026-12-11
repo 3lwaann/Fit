@@ -6,22 +6,22 @@ const config: Config = {
     extend: {
       fontFamily: {
         sans: ["var(--font-sans)", "ui-sans-serif", "system-ui", "sans-serif"],
-        display: ["var(--font-display)", "ui-serif", "Georgia", "serif"],
+        display: ["var(--font-display)", "ui-sans-serif", "system-ui", "sans-serif"],
         mono: ["var(--font-mono)", "ui-monospace", "SFMono-Regular", "monospace"],
       },
       colors: {
         // One accent color for the whole app.
         brand: {
-          50: "#f0fdfa",
-          100: "#ccfbf1",
-          200: "#99f6e4",
-          300: "#5eead4",
-          400: "#2dd4bf",
-          500: "#14b8a6",
-          600: "#0f766e",
-          700: "#115e59",
-          800: "#134e4a",
-          900: "#042f2e",
+          50: "#f1f4f9",
+          100: "#e2e8f2",
+          200: "#c5d0e3",
+          300: "#9aaccc",
+          400: "#6b80a8",
+          500: "#3d5283",
+          600: "#1b2a4a",
+          700: "#141f38",
+          800: "#0f182c",
+          900: "#0a101f",
         },
       },
       boxShadow: {

@@ -256,7 +256,7 @@ export default function TrackerPage() {
     const blob = new Blob([jobsToCsv(jobs ?? [])], { type: "text/csv" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `jobfit-tracker-${today()}.csv`;
+    a.download = `jobtrak-tracker-${today()}.csv`;
     a.click();
     URL.revokeObjectURL(a.href);
   }

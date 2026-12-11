@@ -55,7 +55,7 @@ export function PipelineFlow({ s }: { s: Insights }) {
               </span>
               <div className="relative h-7 overflow-hidden rounded-md bg-slate-100">
                 <div
-                  className={`animate-reveal-x h-full rounded-md ${i === s.funnel.length - 1 ? "bg-brand-600" : i === 0 ? "bg-slate-900" : "bg-slate-700"}`}
+                  className={`animate-reveal-x h-full rounded-md ${i === s.funnel.length - 1 ? "bg-emerald-600" : i === 0 ? "bg-brand-700" : "bg-brand-500"}`}
                   style={{ width: `${w}%`, animationDelay: `${i * 70}ms` }}
                 />
                 <span
