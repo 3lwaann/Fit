@@ -7,9 +7,11 @@ import type { UsageInfo } from "./types";
 // The fit score is still computed in code (scoring.ts) — never by the model.
 
 export const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+/** A stronger model for scoring and rewriting. If it's missing or out of quota we fall back to MODEL. */
+export const SMART_MODEL = process.env.GEMINI_SMART_MODEL || "gemini-3.5-flash";
 // Gemini 2.x lets us switch thinking off. Newer models think by default, so we
 // leave their thinking alone and give them more room for output instead.
-const IS_GEMINI_2 = MODEL.startsWith("gemini-2");
+const isGemini2 = (m: string) => m.startsWith("gemini-2");
 export const TEMPERATURE = clampTemp(parseFloat(process.env.GEMINI_TEMPERATURE ?? "0"));
 
 function clampTemp(t: number): number {
@@ -36,12 +38,12 @@ export interface CallResult<T> {
   usage: UsageInfo;
 }
 
-function usageFrom(resp: GenerateContentResponse): UsageInfo {
+function usageFrom(resp: GenerateContentResponse, model = MODEL): UsageInfo {
   const u = resp.usageMetadata;
   const inputTokens = u?.promptTokenCount ?? 0;
   const outputTokens = u?.candidatesTokenCount ?? 0;
   const totalTokens = u?.totalTokenCount ?? inputTokens + outputTokens;
-  return { inputTokens, outputTokens, totalTokens, model: MODEL };
+  return { inputTokens, outputTokens, totalTokens, model };
 }
 
 // ─── Transient-error retry ───────────────────────────────────────────────────
@@ -179,11 +181,40 @@ export async function runWithGeminiRetry<T>(fn: () => Promise<T>, opts: RetryOpt
   }
 }
 
-function generateWithRetry(
-  request: Parameters<GoogleGenAI["models"]["generateContent"]>[0],
-): Promise<GenerateContentResponse> {
+type Request = Parameters<GoogleGenAI["models"]["generateContent"]>[0];
+
+/** True when trying the next model could help: the model doesn't exist, isn't allowed, or is out of quota. */
+export function shouldFallBack(err: unknown): boolean {
+  const msg = errMessage(err);
+  const s = statusFromError(err);
+  return (
+    s === 404 ||
+    s === 403 ||
+    msg === DAILY_LIMIT_MESSAGE ||
+    msg === RATE_LIMIT_MESSAGE ||
+    /not found|not supported|is not available|unknown model|does not exist/i.test(msg)
+  );
+}
+
+/** Try each model in turn. Returns the response and the model that answered. */
+async function generate(
+  models: string[],
+  build: (model: string) => Request,
+): Promise<{ resp: GenerateContentResponse; model: string }> {
   const ai = getClient();
-  return runWithGeminiRetry(() => ai.models.generateContent(request));
+  const list = Array.from(new Set(models));
+  for (let i = 0; ; i++) {
+    const model = list[i];
+    try {
+      const resp = await runWithGeminiRetry(() => ai.models.generateContent(build(model)), {
+        // Don't sit out a rate limit on the stronger model when a fallback exists.
+        max429Retries: i < list.length - 1 ? 0 : undefined,
+      });
+      return { resp, model };
+    } catch (err) {
+      if (i >= list.length - 1 || !shouldFallBack(err)) throw err;
+    }
+  }
 }
 
 /**
@@ -196,20 +227,22 @@ export async function callStructured<T>(opts: {
   user: string;
   responseSchema: Schema;
   maxTokens?: number;
+  /** Use the stronger model first. */
+  smart?: boolean;
 }): Promise<CallResult<T>> {
-  const resp = await generateWithRetry({
-    model: MODEL,
+  const { resp, model } = await generate(opts.smart ? [SMART_MODEL, MODEL] : [MODEL], (m) => ({
+    model: m,
     contents: opts.user,
     config: {
       systemInstruction: opts.system,
       temperature: 0,
-      maxOutputTokens: (opts.maxTokens ?? 8192) * (IS_GEMINI_2 ? 1 : 2),
+      maxOutputTokens: (opts.maxTokens ?? 8192) * (isGemini2(m) ? 1 : 2),
       responseMimeType: "application/json",
       responseSchema: opts.responseSchema,
       // On Gemini 2.x, disable thinking so extract/match output is stable.
-      ...(IS_GEMINI_2 ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+      ...(isGemini2(m) ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
     },
-  });
+  }));
 
   const text = resp.text;
   if (!text || !text.trim()) {
@@ -221,7 +254,7 @@ export async function callStructured<T>(opts: {
   } catch {
     throw new Error("Model did not return valid JSON: " + text.slice(0, 300));
   }
-  return { data, usage: usageFrom(resp) };
+  return { data, usage: usageFrom(resp, model) };
 }
 
 /** Plain text generation (for rewrites / cover letters). */
@@ -229,18 +262,19 @@ export async function callText(opts: {
   system: string;
   user: string;
   maxTokens?: number;
+  smart?: boolean;
 }): Promise<CallResult<string>> {
-  const resp = await generateWithRetry({
-    model: MODEL,
+  const { resp, model } = await generate(opts.smart ? [SMART_MODEL, MODEL] : [MODEL], (m) => ({
+    model: m,
     contents: opts.user,
     config: {
       systemInstruction: opts.system,
       temperature: TEMPERATURE,
-      maxOutputTokens: (opts.maxTokens ?? 4096) * (IS_GEMINI_2 ? 1 : 2),
+      maxOutputTokens: (opts.maxTokens ?? 4096) * (isGemini2(m) ? 1 : 2),
     },
-  });
+  }));
 
-  return { data: (resp.text ?? "").trim(), usage: usageFrom(resp) };
+  return { data: (resp.text ?? "").trim(), usage: usageFrom(resp, model) };
 }
 
 export function mergeUsage(parts: UsageInfo[]): UsageInfo {

@@ -6,6 +6,7 @@ import { BarChart3, ClipboardList, ScanSearch, Sparkles } from "lucide-react";
 import { supabase, supabaseConfigured } from "@/lib/supabase";
 import { Nav } from "./Nav";
 import { Logo, Spinner, ToastProvider } from "./ui";
+import { AddJobProvider } from "./JobForm";
 
 /** Shows the sign-in screen until the user is signed in, then the app. */
 export function AuthGate({ children }: { children: React.ReactNode }) {
@@ -44,10 +45,12 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
 
   return (
     <ToastProvider>
+      <AddJobProvider>
       <div className="min-h-screen">
         <Nav email={session.user.email ?? ""} />
         <main className="mx-auto max-w-7xl px-4 pb-28 pt-6 md:pb-16 sm:px-6 lg:px-8 lg:pt-8">{children}</main>
       </div>
+      </AddJobProvider>
     </ToastProvider>
   );
 }

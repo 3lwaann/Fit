@@ -59,3 +59,8 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* React Flow follows the OS dark mode by default; this app is always light. */
+.react-flow {
+  color-scheme: light;
+}

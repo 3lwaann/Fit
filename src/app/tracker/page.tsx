@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Papa from "papaparse";
 import { ArrowDown, ArrowUp, ArrowUpDown, Download, ExternalLink, FileSpreadsheet, ListChecks, MapPin, Pencil, Plus, Search, SlidersHorizontal, Trash2, Upload, X } from "lucide-react";
-import { addJob, deleteJob, importJobs, listJobs, updateJob } from "@/lib/db";
-import { EMPTY_JOB, RESPONSES, STAGES, STATUSES, jobsToCsv, rowsToJobs, type Job, type JobInput } from "@/lib/tracker";
+import { deleteJob, importJobs, listJobs, updateJob } from "@/lib/db";
+import { RESPONSES, STAGES, jobsToCsv, rowsToJobs, type Job, type JobInput } from "@/lib/tracker";
 import { gotOffer, reachedAssessment, reachedInterview } from "@/lib/insights";
-import { EmptyState, Initial, LoadingBlock, Modal, PageHeader, Spinner, useToast } from "@/components/ui";
+import { EmptyState, LoadingBlock, Modal, PageHeader, Spinner, useToast } from "@/components/ui";
+import { CompanyLogo } from "@/components/CompanyLogo";
+import { JOBS_CHANGED, JobForm, today, useAddJob } from "@/components/JobForm";
 
 const RESPONSE_STYLE: Record<string, string> = {
   "No response": "bg-slate-100 text-slate-700",
@@ -66,7 +68,6 @@ const FILTERS: { value: Filter; label: string; test: (j: Job) => boolean }[] = [
   { value: "saved", label: "Not applied yet", test: (j) => j.status !== "Applied" },
 ];
 
-const today = () => new Date().toISOString().slice(0, 10);
 const DAY = 86_400_000;
 function when(d: string | null) {
   if (!d) return { date: "No date", ago: "" };
@@ -100,7 +101,8 @@ async function readFile(file: File): Promise<JobInput[]> {
 export default function TrackerPage() {
   const toast = useToast();
   const [jobs, setJobs] = useState<Job[] | null>(null);
-  const [editing, setEditing] = useState<{ id: string | null; job: JobInput } | null>(null);
+  const [editing, setEditing] = useState<{ id: string; job: JobInput } | null>(null);
+  const addNew = useAddJob();
   const [importing, setImporting] = useState(false);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
@@ -123,13 +125,13 @@ export default function TrackerPage() {
     const p = new URLSearchParams(window.location.search);
     if (p.get("import")) setImporting(true);
     if (p.get("new") || p.get("company") || p.get("title")) {
-      setEditing({
-        id: null,
-        job: { ...EMPTY_JOB, company: p.get("company") ?? "", job_title: p.get("title") ?? "", link: p.get("link") ?? "", date_applied: today() },
-      });
+      addNew({ company: p.get("company") ?? "", job_title: p.get("title") ?? "", link: p.get("link") ?? "" });
     }
     if ([...p.keys()].length) window.history.replaceState(null, "", "/tracker");
-  }, [reload, toast]);
+    const onChange = () => reload();
+    window.addEventListener(JOBS_CHANGED, onChange);
+    return () => window.removeEventListener(JOBS_CHANGED, onChange);
+  }, [reload, toast, addNew]);
 
   const counts = useMemo(
     () => Object.fromEntries(FILTERS.map((f) => [f.value, (jobs ?? []).filter(f.test).length])) as Record<Filter, number>,
@@ -160,9 +162,8 @@ export default function TrackerPage() {
     if (!editing) return;
     setBusy(true);
     try {
-      if (editing.id) await updateJob(editing.id, editing.job);
-      else await addJob(editing.job);
-      toast(editing.id ? "Job updated" : "Job added");
+      await updateJob(editing.id, editing.job);
+      toast("Job updated");
       setEditing(null);
       await reload();
     } catch (e) {
@@ -219,9 +220,6 @@ export default function TrackerPage() {
             <button className="btn-secondary" onClick={exportCsv} disabled={!jobs.length}>
               <Download className="h-4 w-4" /> Export
             </button>
-            <button className="btn-primary" onClick={() => setEditing({ id: null, job: { ...EMPTY_JOB, date_applied: today() } })}>
-              <Plus className="h-4 w-4" /> Add job
-            </button>
           </>
         }
       />
@@ -233,7 +231,7 @@ export default function TrackerPage() {
           text="Add the jobs you've applied to, or bring in your existing spreadsheet (CSV or Excel)."
           action={
             <>
-              <button className="btn-primary" onClick={() => setEditing({ id: null, job: { ...EMPTY_JOB, date_applied: today() } })}>
+              <button className="btn-primary" onClick={() => addNew()}>
                 <Plus className="h-4 w-4" /> Add a job
               </button>
               <button className="btn-secondary" onClick={() => setImporting(true)}>
@@ -341,7 +339,7 @@ export default function TrackerPage() {
                         <tr key={j.id} className="group border-t border-slate-100 hover:bg-slate-50/60">
                           <td className="px-4 py-3">
                             <div className="flex items-center gap-3">
-                              <Initial name={j.company} />
+                              <CompanyLogo name={j.company} link={j.link} />
                               <div className="min-w-0">
                                 <div className="flex items-center gap-1.5 font-semibold text-slate-900">
                                   <span className="truncate">{j.company || "Unknown company"}</span>
@@ -392,7 +390,7 @@ export default function TrackerPage() {
                   return (
                     <li key={j.id} className="card p-4">
                       <div className="flex items-start gap-3">
-                        <Initial name={j.company} />
+                        <CompanyLogo name={j.company} link={j.link} />
                         <div className="min-w-0 flex-1">
                           <div className="truncate font-semibold text-slate-900">{j.company || "Unknown company"}</div>
                           <div className="truncate text-sm text-slate-500">{j.job_title}</div>
@@ -420,8 +418,10 @@ export default function TrackerPage() {
         </>
       )}
 
-      <Modal open={Boolean(editing)} title={editing?.id ? "Edit job" : "Add a job"} onClose={() => setEditing(null)} wide>
-        {editing && <JobForm value={editing.job} busy={busy} onChange={(job) => setEditing({ ...editing, job })} onSave={save} onCancel={() => setEditing(null)} />}
+      <Modal open={Boolean(editing)} title="Edit job" onClose={() => setEditing(null)} wide>
+        {editing && (
+          <JobForm editing value={editing.job} busy={busy} onChange={(job) => setEditing({ ...editing, job })} onSave={save} onCancel={() => setEditing(null)} />
+        )}
       </Modal>
 
       <Modal open={importing} title="Import jobs" onClose={() => setImporting(false)}>
@@ -607,79 +607,5 @@ function ImportPanel({ existing, onDone }: { existing: Job[]; onDone: (msg: stri
         {busy && <Spinner />} Import {file ? `${file.jobs.length} jobs` : ""}
       </button>
     </div>
-  );
-}
-
-function JobForm({
-  value,
-  busy,
-  onChange,
-  onSave,
-  onCancel,
-}: {
-  value: JobInput;
-  busy: boolean;
-  onChange: (j: JobInput) => void;
-  onSave: () => void;
-  onCancel: () => void;
-}) {
-  const set = (k: keyof JobInput) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
-    onChange({ ...value, [k]: e.target.value || (k === "date_applied" ? null : "") });
-  const text = (k: keyof JobInput, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
-    <div>
-      <label className="label" htmlFor={`f-${k}`}>{label}</label>
-      <input id={`f-${k}`} className="input" value={value[k] ?? ""} onChange={set(k)} {...props} />
-    </div>
-  );
-  const select = (k: keyof JobInput, label: string, options: readonly string[]) => (
-    <div>
-      <label className="label" htmlFor={`f-${k}`}>{label}</label>
-      <select id={`f-${k}`} className="input" value={value[k] ?? ""} onChange={set(k)}>
-        {options.map((o) => (
-          <option key={o} value={o}>{o === "None" ? "No stage yet" : o}</option>
-        ))}
-      </select>
-    </div>
-  );
-
-  return (
-    <form
-      className="space-y-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        onSave();
-      }}
-    >
-      <div className="grid gap-4 sm:grid-cols-2">
-        {text("company", "Company", { placeholder: "Acme", autoFocus: true })}
-        {text("job_title", "Job title", { placeholder: "Data Analyst" })}
-        {text("date_applied", "Date applied", { type: "date" })}
-        {text("location", "Location", { placeholder: "Dubai, Remote…", list: "locations" })}
-        {text("source", "Source", { placeholder: "LinkedIn", list: "sources" })}
-        {text("link", "Link to posting", { type: "url", placeholder: "https://…" })}
-      </div>
-      <datalist id="sources">
-        {["LinkedIn", "Company website", "Indeed", "Email", "Referral", "Recruiter"].map((s) => <option key={s} value={s} />)}
-      </datalist>
-      <datalist id="locations">
-        {["Remote", "Hybrid", "On-site"].map((s) => <option key={s} value={s} />)}
-      </datalist>
-      <div className="grid gap-4 sm:grid-cols-3">
-        {select("status", "Status", STATUSES)}
-        {select("response", "Response", RESPONSES)}
-        {select("stage", "Stage", STAGES)}
-      </div>
-      {text("contact", "Contact person", { placeholder: "Name or email" })}
-      <div>
-        <label className="label" htmlFor="f-notes">Notes</label>
-        <textarea id="f-notes" className="input h-20" value={value.notes} onChange={set("notes")} />
-      </div>
-      <div className="flex justify-end gap-2 pt-1">
-        <button type="button" className="btn-secondary" onClick={onCancel}>Cancel</button>
-        <button className="btn-primary" disabled={busy || !(value.company.trim() || value.job_title.trim())}>
-          {busy && <Spinner />} {busy ? "Saving" : "Save job"}
-        </button>
-      </div>
-    </form>
   );
 }

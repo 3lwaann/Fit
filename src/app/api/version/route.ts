@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { MODEL } from "@/lib/llm";
+import { MODEL, SMART_MODEL } from "@/lib/llm";
 
 export const dynamic = "force-dynamic";
 
@@ -7,6 +7,7 @@ export const dynamic = "force-dynamic";
 export function GET() {
   return NextResponse.json({
     model: MODEL,
+    smartModel: SMART_MODEL,
     modelFromEnv: Boolean(process.env.GEMINI_MODEL),
     commit: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "local",
     branch: process.env.VERCEL_GIT_COMMIT_REF ?? "local",

@@ -114,6 +114,36 @@ export async function importJobs(jobs: JobInput[], existing: Job[]): Promise<{ a
   return { added: fresh.length, skipped: jobs.length - fresh.length };
 }
 
+// ─── Original resume file (PDF) ─────────────────────────────────────────────
+// Stored in Supabase Storage so the Resume page can show it. If storage isn't
+// set up yet, these quietly do nothing and the page shows a PDF made from the text.
+
+async function resumePath(): Promise<string | null> {
+  const { data } = await supabase.auth.getUser();
+  return data.user ? `${data.user.id}/resume.pdf` : null;
+}
+
+/** Keep the uploaded PDF, or remove the old one when a non-PDF is uploaded. */
+export async function saveResumeFile(file: File): Promise<boolean> {
+  const path = await resumePath();
+  if (!path) return false;
+  const bucket = supabase.storage.from("resumes");
+  if (!/\.pdf$/i.test(file.name)) {
+    await bucket.remove([path]);
+    return false;
+  }
+  const { error } = await bucket.upload(path, file, { upsert: true, contentType: "application/pdf" });
+  return !error;
+}
+
+/** A short-lived link to the saved PDF, or null if there isn't one. */
+export async function resumeFileUrl(): Promise<string | null> {
+  const path = await resumePath();
+  if (!path) return null;
+  const { data, error } = await supabase.storage.from("resumes").createSignedUrl(path, 60 * 60);
+  return error ? null : data.signedUrl;
+}
+
 // ─── Admin ──────────────────────────────────────────────────────────────────
 
 export interface AdminUser {

@@ -1,0 +1,215 @@
+"use client";
+
+import { createContext, useCallback, useContext, useState } from "react";
+import { CheckCircle2, ChevronDown, Link2, Wand2 } from "lucide-react";
+import { addJob, post } from "@/lib/db";
+import { EMPTY_JOB, RESPONSES, STAGES, STATUSES, type JobInput } from "@/lib/tracker";
+import { CompanyLogo } from "./CompanyLogo";
+import { Modal, Spinner, useToast } from "./ui";
+
+export const today = () => new Date().toISOString().slice(0, 10);
+export const newJob = (p: Partial<JobInput> = {}): JobInput => ({ ...EMPTY_JOB, date_applied: today(), ...p });
+
+/** Pages listen for this to reload their jobs after one is added anywhere. */
+export const JOBS_CHANGED = "jobfit:jobs-changed";
+
+interface Posting {
+  title: string;
+  company: string;
+  location: string;
+  source: string;
+  link: string;
+}
+
+/** The add/edit job form. Paste a link and it fills in the rest. */
+export function JobForm({
+  value,
+  busy,
+  onChange,
+  onSave,
+  onCancel,
+  editing = false,
+}: {
+  value: JobInput;
+  busy: boolean;
+  onChange: (j: JobInput) => void;
+  onSave: () => void;
+  onCancel: () => void;
+  editing?: boolean;
+}) {
+  const [more, setMore] = useState(editing);
+  const [filling, setFilling] = useState(false);
+  const [fillMsg, setFillMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const set = (k: keyof JobInput) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
+    onChange({ ...value, [k]: e.target.value || (k === "date_applied" ? null : "") });
+
+  async function autofill(url: string, current: JobInput) {
+    if (!/^https?:\/\/\S+$/i.test(url.trim())) return;
+    setFilling(true);
+    setFillMsg(null);
+    try {
+      const p = await post<Posting>("/api/fetch-jd", { url: url.trim() });
+      onChange({
+        ...current,
+        link: p.link || url.trim(),
+        company: p.company || current.company,
+        job_title: p.title || current.job_title,
+        location: p.location || current.location,
+        source: p.source || current.source,
+      });
+      setFillMsg({ ok: true, text: `Filled in from ${p.source || "the link"}. Check it looks right.` });
+    } catch (e) {
+      setFillMsg({ ok: false, text: (e as Error).message });
+    } finally {
+      setFilling(false);
+    }
+  }
+
+  const field = (k: keyof JobInput, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
+    <div>
+      <label className="label" htmlFor={`f-${k}`}>{label}</label>
+      <input id={`f-${k}`} className="input" value={value[k] ?? ""} onChange={set(k)} {...props} />
+    </div>
+  );
+  const select = (k: keyof JobInput, label: string, options: readonly string[]) => (
+    <div>
+      <label className="label" htmlFor={`f-${k}`}>{label}</label>
+      <select id={`f-${k}`} className="input" value={value[k] ?? ""} onChange={set(k)}>
+        {options.map((o) => (
+          <option key={o} value={o}>{o === "None" ? "No stage yet" : o}</option>
+        ))}
+      </select>
+    </div>
+  );
+
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave();
+      }}
+    >
+      <div className="rounded-2xl bg-gradient-to-br from-indigo-50 to-violet-50 p-4">
+        <label className="label flex items-center gap-1.5 text-indigo-900" htmlFor="f-link">
+          <Wand2 className="h-4 w-4" /> Paste the job link to fill this in
+        </label>
+        <div className="flex gap-2">
+          <div className="relative flex-1">
+            <Link2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              id="f-link"
+              type="url"
+              className="input bg-white pl-9"
+              placeholder="linkedin.com/jobs/view/… or any job page"
+              value={value.link}
+              autoFocus={!editing}
+              onChange={set("link")}
+              onPaste={(e) => {
+                const url = e.clipboardData.getData("text");
+                if (/^https?:\/\//i.test(url.trim())) {
+                  e.preventDefault();
+                  const next = { ...value, link: url.trim() };
+                  onChange(next);
+                  autofill(url, next);
+                }
+              }}
+            />
+          </div>
+          <button type="button" className="btn-secondary bg-white" onClick={() => autofill(value.link, value)} disabled={filling || !value.link.trim()}>
+            {filling ? <Spinner /> : <Wand2 className="h-4 w-4" />} Fill
+          </button>
+        </div>
+        {fillMsg && (
+          <p className={`mt-2 flex items-center gap-1.5 text-xs ${fillMsg.ok ? "text-emerald-700" : "text-slate-600"}`}>
+            {fillMsg.ok && <CheckCircle2 className="h-3.5 w-3.5" />}
+            {fillMsg.text}
+          </p>
+        )}
+      </div>
+
+      <div className="flex items-center gap-3">
+        <CompanyLogo name={value.company} link={value.link} size={40} />
+        <div className="grid flex-1 gap-3 sm:grid-cols-2">
+          {field("company", "Company", { placeholder: "Acme" })}
+          {field("job_title", "Job title", { placeholder: "Data Analyst" })}
+        </div>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {field("date_applied", "Date applied", { type: "date" })}
+        {field("location", "Location", { placeholder: "Dubai, Remote…", list: "locations" })}
+        {field("source", "Found on", { placeholder: "LinkedIn", list: "sources" })}
+      </div>
+      <datalist id="sources">
+        {["LinkedIn", "Company website", "Indeed", "Bayt", "Email", "Referral", "Recruiter"].map((s) => <option key={s} value={s} />)}
+      </datalist>
+      <datalist id="locations">
+        {["Remote", "Hybrid", "On-site"].map((s) => <option key={s} value={s} />)}
+      </datalist>
+
+      <button type="button" className="flex items-center gap-1 text-sm font-semibold text-indigo-600 hover:text-indigo-800" onClick={() => setMore((m) => !m)}>
+        <ChevronDown className={`h-4 w-4 transition ${more ? "rotate-180" : ""}`} />
+        {more ? "Fewer details" : "Status, response, contact and notes"}
+      </button>
+      {more && (
+        <div className="animate-fade-up space-y-3">
+          <div className="grid gap-3 sm:grid-cols-3">
+            {select("status", "Status", STATUSES)}
+            {select("response", "Response", RESPONSES)}
+            {select("stage", "Stage", STAGES)}
+          </div>
+          {field("contact", "Contact person", { placeholder: "Name or email" })}
+          <div>
+            <label className="label" htmlFor="f-notes">Notes</label>
+            <textarea id="f-notes" className="input h-20" value={value.notes} onChange={set("notes")} />
+          </div>
+        </div>
+      )}
+
+      <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
+        <button type="button" className="btn-secondary" onClick={onCancel}>Cancel</button>
+        <button className="btn-primary" disabled={busy || !(value.company.trim() || value.job_title.trim())}>
+          {busy && <Spinner />} {busy ? "Saving" : editing ? "Save changes" : "Add job"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+// ─── "Add job" from anywhere ────────────────────────────────────────────────
+
+const AddJobCtx = createContext<(prefill?: Partial<JobInput>) => void>(() => {});
+export const useAddJob = () => useContext(AddJobCtx);
+
+export function AddJobProvider({ children }: { children: React.ReactNode }) {
+  const toast = useToast();
+  const [job, setJob] = useState<JobInput | null>(null);
+  const [busy, setBusy] = useState(false);
+  const open = useCallback((prefill?: Partial<JobInput>) => setJob(newJob(prefill)), []);
+  const close = useCallback(() => setJob(null), []);
+
+  async function save() {
+    if (!job) return;
+    setBusy(true);
+    try {
+      await addJob(job);
+      toast(`Added ${job.company || job.job_title} to your tracker`);
+      setJob(null);
+      window.dispatchEvent(new Event(JOBS_CHANGED));
+    } catch (e) {
+      toast((e as Error).message, true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <AddJobCtx.Provider value={open}>
+      {children}
+      <Modal open={Boolean(job)} title="Add a job" onClose={close} wide>
+        {job && <JobForm value={job} busy={busy} onChange={setJob} onSave={save} onCancel={close} />}
+      </Modal>
+    </AddJobCtx.Provider>
+  );
+}

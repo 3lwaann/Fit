@@ -1,6 +1,6 @@
 // Minimal zero-dependency test runner for the deterministic scoring rubric.
 // Run with:  npm run test:scoring
-import { computeScore, enforceEvidenceInvariant, deriveGaps } from "./scoring";
+import { computeScore, enforceEvidenceInvariant, deriveGaps, matchValue } from "./scoring";
 import { enforceEvidenceInResume, quoteAppearsInSource } from "./evidence";
 import { computeCeiling, buildVerdict } from "./verdict";
 import type { Match } from "./types";
@@ -214,6 +214,20 @@ const RESUME =
   ];
   const v = buildVerdict(matches, computeScore(matches), computeCeiling(matches));
   assert("closeable, no real gaps → strong (after surfacing)", v.level === "strong", `got ${v.level}`);
+}
+
+// ── Strength-based scoring ──
+{
+  console.log("\nStrength (0-100) per requirement:");
+  assert("no strength → verdict default", matchValue(m({ verdict: "strong" })) === 1);
+  assert("strength used", matchValue(m({ verdict: "strong", strength: 72 })) === 0.72);
+  assert("partial capped at 60", matchValue(m({ verdict: "partial", strength: 95 })) === 0.6);
+  assert("none is always 0", matchValue(m({ verdict: "none", strength: 80 })) === 0);
+  const sc = computeScore([
+    m({ type: "must_have", verdict: "strong", strength: 80, evidence: ["x"] }),
+    m({ type: "preferred", verdict: "strong", strength: 90, evidence: ["y"] }),
+  ]);
+  assert("all-strong is no longer an automatic 100", sc.fit === 83, String(sc.fit)); // (3*80+90)/4 = 82.5
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

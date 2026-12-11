@@ -40,6 +40,8 @@ export interface Match {
   /** Exact quotes / close paraphrases from the resume. Empty iff verdict === "none". */
   evidence: string[];
   reasoning: string;
+  /** 0–100: how fully the evidence meets this requirement (level, years, recency). Optional for older reports. */
+  strength?: number;
 }
 
 /** Deterministic score computed in code from the matches (Step C). */

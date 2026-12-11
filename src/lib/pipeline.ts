@@ -63,6 +63,7 @@ interface AnalyzedRequirement extends Requirement {
   verdict: Verdict;
   evidence: string[];
   reasoning: string;
+  strength?: number;
 }
 
 const ANALYSIS_SCHEMA: Schema = {
@@ -101,9 +102,14 @@ const ANALYSIS_SCHEMA: Schema = {
               "Exact quotes or close paraphrases from the resume supporting the match. EMPTY iff verdict is 'none'.",
           },
           reasoning: { type: Type.STRING, description: "One sentence justifying the verdict." },
+          strength: {
+            type: Type.INTEGER,
+            description:
+              "0-100: how FULLY the resume evidence meets this requirement, judged like a strict recruiter. Use the rubric in the instructions.",
+          },
         },
-        required: ["text", "category", "type", "years_required", "ambiguous", "subjective", "verdict", "evidence", "reasoning"],
-        propertyOrdering: ["text", "category", "type", "years_required", "ambiguous", "subjective", "verdict", "evidence", "reasoning"],
+        required: ["text", "category", "type", "years_required", "ambiguous", "subjective", "verdict", "evidence", "reasoning", "strength"],
+        propertyOrdering: ["text", "category", "type", "years_required", "ambiguous", "subjective", "verdict", "evidence", "reasoning", "strength"],
       },
     },
     suggestions: {
@@ -147,6 +153,15 @@ Verdicts: "strong" = clear, direct evidence; "partial" = related/adjacent or imp
 - qualification / hard_skill / experience requirements are stricter: judge on direct evidence.
 - subjective traits still get a verdict, but they will be excluded from scoring.
 
+STRENGTH (0-100) — score like a strict recruiter, not a cheerleader. Use the full range:
+- 95-100: exact match at the required level, years and recency, with measurable results. Rare.
+- 80-90: clearly meets it, but with less depth, fewer years, or older experience.
+- 60-75: meets most of it; noticeably junior, narrower scope, or a different industry.
+- 30-55 (partial only): related or transferable experience, not the real thing.
+- 10-25 (partial only): only a loose link.
+- 0: none.
+Rules: if years are required and the resume shows fewer, cap at 60. Listing a skill without showing it used caps at 70. School or project work for a job-level requirement caps at 65. Most real candidates land between 40 and 80 overall; do not give 100 by default.
+
 PART 3 — Suggestions (closeable gaps ONLY):
 For requirements you marked "partial", propose ONE concrete resume-line edit that re-surfaces, re-orders, or re-phrases EXISTING evidence (you may mirror the JD's keyword phrasing only where the candidate legitimately qualifies). Set requiresNewExperience=false and cite basedOnEvidence. Do NOT produce a suggestion for every requirement — only closeable partials. NEVER suggest fabricating experience.`;
 
@@ -157,6 +172,7 @@ function normalizeAnalyzed(list: AnalyzedRequirement[]): AnalyzedRequirement[] {
     subjective: r.subjective ?? false,
     // Subjective traits can never be a scored must-have.
     type: r.subjective ? "preferred" : r.type,
+    strength: typeof r.strength === "number" ? Math.max(0, Math.min(100, Math.round(r.strength))) : undefined,
     verdict: r.verdict ?? "none",
     evidence: Array.isArray(r.evidence) ? r.evidence : [],
     reasoning: r.reasoning ?? "",
@@ -176,6 +192,7 @@ export async function analyzeJd(
     user: `Job description:\n"""\n${jdText}\n"""\n\nCandidate resume:\n"""\n${resumeText}\n"""\n\nReturn the consolidated requirements (no more than ${MAX_REQUIREMENTS}, each with a verdict + cited evidence) and suggestions for the closeable partials.`,
     responseSchema: ANALYSIS_SCHEMA,
     maxTokens: 8192,
+    smart: true,
   });
 
   return {
@@ -218,6 +235,7 @@ export async function runAnalysis(
     verdict: r.verdict,
     evidence: r.evidence,
     reasoning: r.reasoning,
+    strength: r.strength,
   }));
 
   // Guards (unchanged): no-evidence verdict → none; cited quotes not actually in the
@@ -244,7 +262,7 @@ export async function runAnalysis(
 
   // Store requirements without the per-match fields (those live on `matches`).
   const requirements: Requirement[] = scored.map(
-    ({ verdict: _v, evidence: _e, reasoning: _r, ...req }) => req,
+    ({ verdict: _v, evidence: _e, reasoning: _r, strength: _s, ...req }) => req,
   );
 
   const report: AnalysisReport = {

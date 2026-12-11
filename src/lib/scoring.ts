@@ -32,6 +32,15 @@ export function enforceEvidenceInvariant(matches: Match[]): Match[] {
   });
 }
 
+/** Caps keep a "strength" honest: a partial can never count as a full match. */
+const STRENGTH_CAP: Record<Verdict, number> = { strong: 100, partial: 60, none: 0 };
+
+/** 0..1 credit for one match: the model's 0–100 strength (capped by verdict), else the verdict default. */
+export function matchValue(m: Match): number {
+  if (typeof m.strength !== "number" || Number.isNaN(m.strength)) return VERDICT_SCORE[m.verdict];
+  return Math.max(0, Math.min(m.strength, STRENGTH_CAP[m.verdict])) / 100;
+}
+
 export function computeScore(matches: Match[]): ScoreResult {
   let weightedSum = 0;
   let weightTotal = 0;
@@ -42,7 +51,7 @@ export function computeScore(matches: Match[]): ScoreResult {
 
   for (const m of matches) {
     const w = WEIGHT[m.type];
-    const s = VERDICT_SCORE[m.verdict];
+    const s = matchValue(m);
     weightedSum += w * s;
     weightTotal += w;
 
