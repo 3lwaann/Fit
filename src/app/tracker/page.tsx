@@ -320,8 +320,16 @@ export default function TrackerPage() {
           ) : (
             <>
               {/* Desktop table */}
-              <div className="card hidden overflow-hidden p-0 md:block">
-                <table className="w-full text-sm">
+              <div className="card hidden overflow-x-auto p-0 md:block">
+                <table className="w-full min-w-[720px] table-fixed text-sm">
+                  <colgroup>
+                    <col />
+                    <col className="w-[8.5rem]" />
+                    <col className="hidden w-[8.5rem] lg:table-column" />
+                    <col className="w-[11.5rem]" />
+                    <col className="w-[8.5rem]" />
+                    <col className="w-[4.75rem]" />
+                  </colgroup>
                   <thead className="bg-slate-50/80">
                     <tr className="text-left text-xs font-semibold text-slate-500">
                       <SortHeader label="Company" k="company" sort={sort} onSort={toggleSort} />
@@ -329,7 +337,7 @@ export default function TrackerPage() {
                       <SortHeader label="Source" k="source" sort={sort} onSort={toggleSort} className="hidden lg:table-cell" />
                       <SortHeader label="Response" k="response" sort={sort} onSort={toggleSort} />
                       <SortHeader label="Stage" k="stage" sort={sort} onSort={toggleSort} />
-                      <th className="w-20 px-4 py-3" />
+                      <th className="px-3 py-3" />
                     </tr>
                   </thead>
                   <tbody>
@@ -340,22 +348,24 @@ export default function TrackerPage() {
                           <td className="px-4 py-3">
                             <div className="flex items-center gap-3">
                               <CompanyLogo name={j.company} link={j.link} />
-                              <div className="min-w-0">
-                                <div className="flex items-center gap-1.5 font-semibold text-slate-900">
-                                  <span className="truncate">{j.company || "Unknown company"}</span>
+                              <div className="min-w-0 flex-1">
+                                <div className="flex min-w-0 items-center gap-1.5 font-semibold text-slate-900">
+                                  <span className="truncate" title={j.company}>{j.company || "Unknown company"}</span>
                                   {j.link && (
-                                    <a href={j.link} target="_blank" rel="noopener noreferrer" className="text-slate-400 hover:text-brand-600" aria-label="Open posting">
+                                    <a href={j.link} target="_blank" rel="noopener noreferrer" className="shrink-0 text-slate-400 hover:text-brand-600" aria-label="Open posting">
                                       <ExternalLink className="h-3.5 w-3.5" />
                                     </a>
                                   )}
-                                  {j.status !== "Applied" && <span className="rounded bg-amber-50 px-1.5 text-[11px] font-medium text-amber-700">Not applied</span>}
+                                  {j.status !== "Applied" && (
+                                    <span className="shrink-0 rounded bg-amber-50 px-1.5 text-[11px] font-medium text-amber-700">Not applied</span>
+                                  )}
                                 </div>
-                                <div className="truncate text-xs text-slate-500">
-                                  {j.job_title}
+                                <div className="flex min-w-0 items-center gap-2 text-xs text-slate-500">
+                                  <span className="truncate" title={j.job_title}>{j.job_title}</span>
                                   {j.location && (
-                                    <span className="ml-2 inline-flex items-center gap-0.5 text-slate-400">
-                                      <MapPin className="h-3 w-3" />
-                                      {j.location}
+                                    <span className="inline-flex max-w-[40%] shrink-0 items-center gap-0.5 text-slate-400" title={j.location}>
+                                      <MapPin className="h-3 w-3 shrink-0" />
+                                      <span className="truncate">{j.location}</span>
                                     </span>
                                   )}
                                 </div>
@@ -366,14 +376,14 @@ export default function TrackerPage() {
                             <div className="text-slate-700">{w.date}</div>
                             <div className="text-xs text-slate-400">{w.ago}</div>
                           </td>
-                          <td className="hidden px-4 py-3 text-slate-600 lg:table-cell">{j.source || "—"}</td>
+                          <td className="hidden truncate px-4 py-3 text-slate-600 lg:table-cell" title={j.source}>{j.source || "—"}</td>
                           <td className="px-4 py-3">
                             <PillSelect value={j.response} options={RESPONSES} className={RESPONSE_STYLE[j.response]} onChange={(v) => quickUpdate(j, { response: v })} label="Response" />
                           </td>
                           <td className="px-4 py-3">
                             <PillSelect value={j.stage} options={STAGES} className={STAGE_STYLE[j.stage]} onChange={(v) => quickUpdate(j, { stage: v })} label="Stage" />
                           </td>
-                          <td className="px-4 py-3">
+                          <td className="px-2 py-3">
                             <RowActions onEdit={() => setEditing({ id: j.id, job: j })} onDelete={() => remove(j)} />
                           </td>
                         </tr>
