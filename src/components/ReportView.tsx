@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { Check, ChevronDown, Copy, FileSignature, Plus, Wand2, X } from "lucide-react";
+import { Spinner, useToast } from "./ui";
 import { ScoreGauge } from "./ScoreGauge";
 import { getResume, post, updateAnalysis } from "@/lib/db";
 import type { AtsResult } from "@/lib/ats";
@@ -14,33 +16,33 @@ import type {
 } from "@/lib/types";
 
 const VERDICT_STYLE: Record<Verdict, { bg: string; text: string; label: string }> = {
-  strong: { bg: "bg-green-100", text: "text-green-800", label: "Strong" },
-  partial: { bg: "bg-amber-100", text: "text-amber-800", label: "Partial" },
-  none: { bg: "bg-red-100", text: "text-red-800", label: "None" },
+  strong: { bg: "bg-emerald-50", text: "text-emerald-700", label: "Strong" },
+  partial: { bg: "bg-amber-50", text: "text-amber-700", label: "Partial" },
+  none: { bg: "bg-red-50", text: "text-red-700", label: "Missing" },
 };
 
 const LEVEL_STYLE: Record<VerdictLevel, { border: string; bg: string; text: string }> = {
-  strong: { border: "border-green-500", bg: "bg-green-50", text: "text-green-800" },
-  worth_a_shot: { border: "border-sky-500", bg: "bg-sky-50", text: "text-sky-800" },
+  strong: { border: "border-emerald-500", bg: "bg-emerald-50", text: "text-emerald-800" },
+  worth_a_shot: { border: "border-brand-500", bg: "bg-brand-50", text: "text-brand-900" },
   stretch: { border: "border-amber-500", bg: "bg-amber-50", text: "text-amber-800" },
   rewrite_wont_close: { border: "border-red-500", bg: "bg-red-50", text: "text-red-800" },
 };
 
 function VerdictBadge({ v }: { v: Verdict }) {
   const s = VERDICT_STYLE[v];
-  return <span className={`rounded px-1.5 py-0.5 text-xs font-semibold ${s.bg} ${s.text}`}>{s.label}</span>;
+  return <span className={`rounded-md px-2 py-0.5 text-xs font-semibold ${s.bg} ${s.text}`}>{s.label}</span>;
 }
 
 function TypeBadge({ type, ambiguous }: { type: string; ambiguous?: boolean }) {
   return (
     <span
-      className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${
+      className={`rounded-md px-1.5 py-0.5 text-[11px] font-medium ${
         type === "must_have" ? "bg-slate-800 text-white" : "bg-slate-200 text-slate-700"
       }`}
       title={ambiguous ? "Ambiguous in JD" : undefined}
     >
       {type === "must_have" ? "must-have" : "preferred"}
-      {ambiguous ? " ⚠" : ""}
+      {ambiguous ? " (unclear)" : ""}
     </span>
   );
 }
@@ -55,6 +57,7 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
+  const toast = useToast();
 
   useEffect(() => {
     getResume().then((r) => setResume(r.resume_text)).catch(() => {});
@@ -94,32 +97,32 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
       <div className="card">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
-            <h2 className="text-xl font-bold text-slate-900">
+            <h2 className="text-xl font-bold tracking-tight text-slate-900">
               {jobTitle || "Untitled role"} {company && <span className="text-slate-400">· {company}</span>}
             </h2>
             <p className="mt-1 text-sm text-slate-600">{report.oneLineRead}</p>
           </div>
-          <div className="flex flex-wrap gap-5">
+          <div className="grid w-full grid-cols-2 gap-3 sm:grid-cols-4">
             <ScoreGauge value={score.fit} title="Current fit" />
-            {report.ats && <ScoreGauge value={report.ats.score} title="ATS score" subtitle="keywords + format" />}
+            {report.ats && <ScoreGauge value={report.ats.score} title="ATS score" subtitle="keywords and format" />}
             {ceiling && (
-              <ScoreGauge value={ceiling.fit} title="Realistic ceiling" subtitle="if you surface all you have" />
+              <ScoreGauge value={ceiling.fit} title="Possible fit" subtitle="if you show all you have" />
             )}
             <ScoreGauge
               value={score.mustHaveCoverage}
-              title="Must-have coverage"
-              subtitle={`${score.mustHaveCovered}/${score.mustHaveTotal} hard prereqs`}
+              title="Must-haves"
+              subtitle={`${score.mustHaveCovered} of ${score.mustHaveTotal} covered`}
             />
           </div>
         </div>
 
         {/* Plain-English verdict */}
         {verdict && (
-          <div className={`mt-4 rounded-md border-l-4 ${lvl.border} ${lvl.bg} px-4 py-3`}>
+          <div className={`mt-5 rounded-xl border-l-4 ${lvl.border} ${lvl.bg} px-4 py-3`}>
             <div className={`font-semibold ${lvl.text}`}>{verdict.headline}</div>
             <p className="mt-1 text-sm text-slate-700">{verdict.reasoning}</p>
             <p className="mt-1 text-[11px] text-slate-400">
-              Honest guidance, not a rule — the decision to apply is always yours.
+              Honest guidance, not a rule. The choice to apply is always yours.
             </p>
           </div>
         )}
@@ -128,20 +131,21 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
       {/* Action buttons */}
       <div className="flex flex-wrap gap-2">
         <button className="btn-primary" disabled={busy !== null} onClick={() => action("rewrite")}>
-          {busy === "rewrite" ? "Rewriting…" : "Rewrite for this role"}
+          {busy === "rewrite" ? <Spinner /> : <Wand2 className="h-4 w-4" />}
+          {busy === "rewrite" ? "Rewriting…" : "Tailor my resume"}
         </button>
         <button className="btn-secondary" disabled={busy !== null} onClick={() => action("cover-letter")}>
-          {busy === "cover-letter" ? "Drafting…" : "Draft cover letter"}
+          {busy === "cover-letter" ? <Spinner /> : <FileSignature className="h-4 w-4" />}
+          {busy === "cover-letter" ? "Writing…" : "Write cover letter"}
         </button>
         <Link className="btn-secondary" href={trackerLink}>
-          + Add to tracker
+          <Plus className="h-4 w-4" /> Add to tracker
         </Link>
       </div>
-      {err && <p className="text-sm text-red-600">{err}</p>}
+      {err && <div className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{err}</div>}
       {usage && (
         <p className="text-xs text-slate-400">
-          This analysis used ~{usage.inputTokens.toLocaleString()} input + {usage.outputTokens.toLocaleString()} output
-          ({usage.totalTokens.toLocaleString()} total) tokens on {usage.model}. Gemini free tier — no cost.
+          Used about {usage.totalTokens.toLocaleString()} tokens on {usage.model}. Free with the Gemini free tier.
         </p>
       )}
 
@@ -149,20 +153,20 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
 
       {/* Actionable suggestions FIRST — the things a rewrite can actually fix */}
       <section className="card">
-        <h3 className="mb-1 font-semibold text-slate-900">Surface what you already have ({actionable.length})</h3>
+        <h3 className="mb-1 font-semibold text-slate-900">Quick wins: show what you already have ({actionable.length})</h3>
         <p className="mb-3 text-xs text-slate-500">
-          Evidence-anchored edits that re-surface or re-phrase things already in your resume. No fabrication.
+          Edits based on things already in your resume. Nothing made up.
         </p>
         {actionable.length === 0 ? (
-          <p className="text-sm text-slate-400">Nothing to re-surface — your strong matches are already visible.</p>
+          <p className="text-sm text-slate-400">Nothing to add. Your strong matches already show.</p>
         ) : (
           <ul className="space-y-3">
             {actionable.map((s, i) => (
-              <li key={i} className="rounded border border-slate-200 p-3 text-sm">
+              <li key={i} className="rounded-xl border border-slate-200 p-4 text-sm">
                 <div className="font-medium text-slate-800">{s.requirement}</div>
                 <div className="mt-1 text-slate-700">{s.suggestion}</div>
                 <div className="mt-2 text-xs text-slate-500">
-                  <span className="font-medium text-slate-600">Based on your existing evidence:</span>
+                  <span className="font-medium text-slate-600">Based on:</span>
                   <ul className="mt-1 list-disc pl-5">
                     {s.basedOnEvidence.map((e, j) => (
                       <li key={j} className="italic">&ldquo;{e}&rdquo;</li>
@@ -177,18 +181,18 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
 
       {/* Real gaps — collapsed into ONE grouped list, not re-listed per item */}
       {realGaps.length > 0 && (
-        <section className="card border-l-4 border-red-400">
+        <section className="card">
           <h3 className="mb-1 font-semibold text-red-700">
-            Needs real new experience ({realGaps.length})
+            Gaps a rewrite can't fix ({realGaps.length})
           </h3>
           <p className="mb-2 text-xs text-slate-500">
-            A rewrite can&apos;t honestly close these — there&apos;s no supporting evidence in your resume. Don&apos;t fabricate them.
+            Your resume has no proof of these. Build the skill or mention it in a cover letter. Don&apos;t make it up.
           </p>
           <ul className="flex flex-wrap gap-2">
             {realGaps.map((g, i) => (
               <li
                 key={i}
-                className="rounded bg-red-50 px-2 py-1 text-xs text-red-800"
+                className="rounded-lg bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700"
                 title={g.reasoning}
               >
                 {g.requirement}
@@ -202,13 +206,13 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
       {/* Subjective traits — assessed at interview, never scored */}
       {subjective.length > 0 && (
         <section className="card">
-          <h3 className="mb-1 font-semibold text-slate-700">Assessed at interview — not scored ({subjective.length})</h3>
+          <h3 className="mb-1 font-semibold text-slate-700">Judged at interview, not scored ({subjective.length})</h3>
           <p className="mb-2 text-xs text-slate-500">
-            Personality traits the JD asks for that no resume can prove. Excluded from the score on purpose.
+            Traits the job asks for that no resume can prove. Left out of the score on purpose.
           </p>
           <ul className="flex flex-wrap gap-2">
             {subjective.map((t, i) => (
-              <li key={i} className="rounded bg-slate-100 px-2 py-1 text-xs text-slate-600">
+              <li key={i} className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">
                 {t}
               </li>
             ))}
@@ -222,8 +226,8 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
           className="flex w-full items-center justify-between text-left"
           onClick={() => setShowAll((v) => !v)}
         >
-          <h3 className="font-semibold text-slate-900">All requirements & evidence ({report.matches.length})</h3>
-          <span className="text-sm text-slate-500">{showAll ? "Hide ▲" : "Show ▼"}</span>
+          <h3 className="font-semibold text-slate-900">Every requirement ({report.matches.length})</h3>
+          <ChevronDown className={`h-5 w-5 text-slate-400 transition ${showAll ? "rotate-180" : ""}`} />
         </button>
         {showAll && (
           <div className="mt-3">
@@ -235,11 +239,11 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
       {/* Rewrite output */}
       {rewrite && (
         <section className="card">
-          <h3 className="mb-2 font-semibold text-slate-900">Tailored resume (proposed)</h3>
+          <h3 className="mb-2 font-semibold text-slate-900">Tailored resume</h3>
           {rewriteViolations.length > 0 && (
-            <div className="mb-3 rounded border-l-4 border-red-500 bg-red-50 px-3 py-2 text-sm">
+            <div className="mb-3 rounded-xl bg-red-50 px-4 py-3 text-sm">
               <div className="font-semibold text-red-700">
-                ⚠ This rewrite failed the honesty/structure check and was NOT saved.
+                This rewrite failed the honesty check and was not saved.
               </div>
               <p className="mt-1 text-xs text-red-700">
                 It restructured or invented content. Don&apos;t use it as-is:
@@ -252,8 +256,7 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
             </div>
           )}
           <p className="mb-2 text-xs text-slate-500">
-            Review before using. Nothing overwrites your saved master resume automatically — copy what you approve into
-            the Resume page yourself.
+            Review it first. Your saved resume is not changed. Copy what you like into the Resume page.
           </p>
           <SideBySide original={resume} proposed={rewrite} />
         </section>
@@ -262,8 +265,16 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
       {/* Cover letter output */}
       {coverLetter && (
         <section className="card">
-          <h3 className="mb-2 font-semibold text-slate-900">Draft cover letter</h3>
-          <pre className="whitespace-pre-wrap rounded bg-slate-50 p-3 text-sm text-slate-800">{coverLetter}</pre>
+          <div className="mb-3 flex items-center justify-between">
+            <h3 className="font-semibold text-slate-900">Cover letter draft</h3>
+            <button
+              className="btn-secondary py-1.5 text-xs"
+              onClick={() => navigator.clipboard.writeText(coverLetter).then(() => toast("Copied"))}
+            >
+              <Copy className="h-3.5 w-3.5" /> Copy
+            </button>
+          </div>
+          <pre className="whitespace-pre-wrap rounded-xl bg-slate-50 p-4 font-sans text-sm leading-relaxed text-slate-800">{coverLetter}</pre>
         </section>
       )}
 
@@ -274,23 +285,23 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
 function AtsSection({ ats }: { ats: AtsResult }) {
   return (
     <section className="card">
-      <h3 className="mb-1 font-semibold text-slate-900">ATS check ({ats.score}/100)</h3>
+      <h3 className="mb-1 font-semibold text-slate-900">ATS check: {ats.score}/100</h3>
       <p className="mb-3 text-xs text-slate-500">
-        How an applicant tracking system might read your resume for this job: {ats.keywordScore}% of the job&apos;s key
-        terms appear in your resume. Only add a missing term if it&apos;s true for you.
+        Resume filters look for the job&apos;s key words. {ats.keywordScore}% of them are in your resume. Only add a missing
+        word if it&apos;s true for you.
       </p>
       <div className="grid gap-4 md:grid-cols-2">
         <div>
           <div className="mb-1 text-xs font-semibold uppercase text-slate-500">Found in your resume ({ats.matched.length})</div>
           <ul className="flex flex-wrap gap-1.5">
             {ats.matched.map((k) => (
-              <li key={k} className="rounded bg-green-50 px-2 py-0.5 text-xs text-green-800">✓ {k}</li>
+              <li key={k} className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700"><Check className="h-3 w-3" /> {k}</li>
             ))}
           </ul>
           <div className="mb-1 mt-3 text-xs font-semibold uppercase text-slate-500">Missing ({ats.missing.length})</div>
           <ul className="flex flex-wrap gap-1.5">
             {ats.missing.map((k) => (
-              <li key={k} className="rounded bg-red-50 px-2 py-0.5 text-xs text-red-800">✗ {k}</li>
+              <li key={k} className="inline-flex items-center gap-1 rounded-lg bg-red-50 px-2 py-1 text-xs font-medium text-red-700"><X className="h-3 w-3" /> {k}</li>
             ))}
           </ul>
         </div>
@@ -298,9 +309,14 @@ function AtsSection({ ats }: { ats: AtsResult }) {
           <div className="mb-1 text-xs font-semibold uppercase text-slate-500">Format checks</div>
           <ul className="space-y-1 text-sm">
             {ats.checks.map((c) => (
-              <li key={c.label} className={c.ok ? "text-slate-700" : "text-red-700"}>
-                {c.ok ? "✓" : "✗"} {c.label}
-                {!c.ok && <span className="text-xs text-slate-500"> · {c.tip}</span>}
+              <li key={c.label} className="flex gap-2">
+                <span className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${c.ok ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"}`}>
+                  {c.ok ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
+                </span>
+                <span className={c.ok ? "text-slate-700" : "text-slate-900"}>
+                  {c.label}
+                  {!c.ok && <span className="block text-xs text-slate-500">{c.tip}</span>}
+                </span>
               </li>
             ))}
           </ul>
@@ -343,7 +359,7 @@ function MatchesTable({ matches }: { matches: Match[] }) {
               </td>
               <td className="py-2">
                 {m.evidence.length === 0 ? (
-                  <span className="text-xs text-slate-400">— no evidence</span>
+                  <span className="text-xs text-slate-400">No proof found</span>
                 ) : (
                   <ul className="space-y-1">
                     {m.evidence.map((e, j) => (
@@ -365,13 +381,13 @@ function SideBySide({ original, proposed }: { original: string; proposed: string
     <div className="grid gap-3 md:grid-cols-2">
       <div>
         <div className="mb-1 text-xs font-semibold uppercase text-slate-500">Original</div>
-        <pre className="h-96 overflow-auto whitespace-pre-wrap rounded bg-slate-50 p-3 text-xs text-slate-700">
+        <pre className="h-96 overflow-auto whitespace-pre-wrap rounded-xl bg-slate-50 p-4 text-xs leading-relaxed text-slate-700">
           {original}
         </pre>
       </div>
       <div>
-        <div className="mb-1 text-xs font-semibold uppercase text-slate-500">Proposed (tailored)</div>
-        <pre className="h-96 overflow-auto whitespace-pre-wrap rounded bg-green-50 p-3 text-xs text-slate-800">
+        <div className="mb-1 text-xs font-semibold uppercase text-slate-500">Tailored</div>
+        <pre className="h-96 overflow-auto whitespace-pre-wrap rounded-xl bg-brand-50 p-4 text-xs leading-relaxed text-slate-800">
           {proposed}
         </pre>
       </div>

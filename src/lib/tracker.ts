@@ -208,7 +208,7 @@ export function roleCategory(title: string): string {
 }
 
 /** Count by a key, biggest first; anything past `max` folds into "Other". */
-function countBy(jobs: JobInput[], key: (j: JobInput) => string, max = 6): Count[] {
+export function countBy(jobs: JobInput[], key: (j: JobInput) => string, max = 6): Count[] {
   const m = new Map<string, { label: string; value: number }>();
   for (const j of jobs) {
     const label = key(j).trim() || "Unspecified";
@@ -223,7 +223,7 @@ function countBy(jobs: JobInput[], key: (j: JobInput) => string, max = 6): Count
   return [...sorted.slice(0, max - 1), { label: "Other", value: rest }];
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** Applications per month, from the first to the last month with data (last 12 at most). */
 function monthly(jobs: JobInput[]): Count[] {
