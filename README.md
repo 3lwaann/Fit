@@ -1,9 +1,9 @@
-# FitCheck
+# JobFit
 
 Track your job applications and check how well your resume fits a job.
 
-- **Dashboard**: total applications, responses, interviews, assessments, offers, rejections, and charts by month, location, source, role type and stage.
-- **Tracker**: add, edit and delete jobs. Import a CSV or Excel file (columns like Company, Job Title, Date Applied, Location, Source, Update, Stage). Export to CSV.
+- **Dashboard**: response, interview and offer rates, your odds ("1 interview per N applications", "for every 50 applications"), a 30-day forecast, a funnel, weekly activity and streaks, jobs to follow up on, which sources work best, and charts by month, location and role type. Filter by 30 days, 90 days, 1 year or all time.
+- **Tracker**: add, edit and delete jobs. Filter, search, and update a job's response or stage in one click. Import a CSV or Excel file (columns like Company, Job Title, Date Applied, Location, Source, Update, Stage). Export to CSV.
 - **Analyze**: paste a job description to get a fit score, an **ATS score** (keywords + format checks), tips, a tailored resume and a cover letter.
 - **Resume**: upload a PDF/DOCX or paste your resume.
 - **Login**: each user signs in with email and password and sees only their own data.

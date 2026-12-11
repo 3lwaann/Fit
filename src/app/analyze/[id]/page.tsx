@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+import { LoadingBlock } from "@/components/ui";
 import { ReportView } from "@/components/ReportView";
 import { getAnalysis } from "@/lib/db";
 import type { SavedAnalysis } from "@/lib/types";
@@ -14,10 +16,10 @@ export default function AnalysisDetailPage({ params }: { params: { id: string } 
 
   return (
     <div className="space-y-4">
-      <Link href="/analyze" className="text-sm text-slate-500 hover:underline">
-        ← Back to Analyze
+      <Link href="/analyze" className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-900">
+        <ArrowLeft className="h-4 w-4" /> Back
       </Link>
-      {analysis === undefined && <p className="text-sm text-slate-500">Loading…</p>}
+      {analysis === undefined && <LoadingBlock />}
       {analysis === null && <div className="card text-sm text-slate-500">Analysis not found.</div>}
       {analysis && <ReportView analysis={analysis} />}
     </div>

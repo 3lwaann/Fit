@@ -1,46 +1,85 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { FileText, LayoutDashboard, ListChecks, LogOut, ScanSearch } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { Logo } from "./ui";
 
 const LINKS = [
-  { href: "/dashboard", label: "Dashboard" },
-  { href: "/tracker", label: "Tracker" },
-  { href: "/analyze", label: "Analyze" },
-  { href: "/profile", label: "Resume" },
+  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/tracker", label: "Tracker", icon: ListChecks },
+  { href: "/analyze", label: "Analyze", icon: ScanSearch },
+  { href: "/profile", label: "Resume", icon: FileText },
 ];
 
 export function Nav({ email }: { email: string }) {
   const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  const menu = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const close = (e: MouseEvent) => menu.current && !menu.current.contains(e.target as Node) && setOpen(false);
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, []);
+
+  const links = (mobile: boolean) =>
+    LINKS.map((l) => {
+      const active = pathname === l.href || pathname.startsWith(l.href + "/");
+      return (
+        <Link
+          key={l.href}
+          href={l.href}
+          className={`flex items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-sm font-semibold transition ${
+            active ? "bg-brand-50 text-brand-700" : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
+          } ${mobile ? "flex-1 flex-col gap-1 px-1 py-1.5 text-[11px]" : ""}`}
+        >
+          <l.icon className={mobile ? "h-5 w-5" : "h-4 w-4"} />
+          {l.label}
+        </Link>
+      );
+    });
+
   return (
-    <nav className="shrink-0 border-b border-slate-200 bg-white px-3 py-3 md:w-52 md:border-b-0 md:border-r md:py-6">
-      <div className="mb-2 px-2 md:mb-6">
-        <div className="text-lg font-bold text-slate-900">FitCheck</div>
-      </div>
-      <ul className="flex gap-1 overflow-x-auto md:flex-col">
-        {LINKS.map((l) => {
-          const active = pathname === l.href || pathname.startsWith(l.href + "/");
-          return (
-            <li key={l.href}>
-              <Link
-                href={l.href}
-                className={`block whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium ${
-                  active ? "bg-slate-900 text-white" : "text-slate-700 hover:bg-slate-100"
-                }`}
-              >
-                {l.label}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-      <div className="mt-3 flex items-center justify-between gap-2 px-2 text-xs text-slate-500 md:mt-8 md:block">
-        <div className="truncate" title={email}>{email}</div>
-        <button className="underline md:mt-1" onClick={() => supabase.auth.signOut()}>
-          Sign out
-        </button>
-      </div>
-    </nav>
+    <>
+      <header className="sticky top-0 z-40 border-b border-slate-100 bg-white/85 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-7xl items-center gap-6 px-4 sm:px-6 lg:px-8">
+          <Link href="/dashboard" aria-label="JobFit home">
+            <Logo />
+          </Link>
+          <nav className="hidden flex-1 items-center gap-1 md:flex">{links(false)}</nav>
+          <div className="relative ml-auto" ref={menu}>
+            <button
+              onClick={() => setOpen((o) => !o)}
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-600 text-sm font-bold uppercase text-white ring-4 ring-brand-50 transition hover:bg-brand-700"
+              aria-label="Account menu"
+              aria-expanded={open}
+            >
+              {email[0] ?? "?"}
+            </button>
+            {open && (
+              <div className="absolute right-0 mt-2 w-64 animate-fade-up rounded-2xl border border-slate-100 bg-white p-2 shadow-lift">
+                <div className="px-3 py-2">
+                  <div className="text-xs text-slate-500">Signed in as</div>
+                  <div className="truncate text-sm font-semibold text-slate-900">{email}</div>
+                </div>
+                <button
+                  onClick={() => supabase.auth.signOut()}
+                  className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  <LogOut className="h-4 w-4" /> Sign out
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </header>
+      {/* Phone: tab bar at the bottom */}
+      <nav className="fixed inset-x-0 bottom-0 z-40 flex gap-1 border-t border-slate-100 bg-white/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur md:hidden">
+        {links(true)}
+      </nav>
+    </>
   );
 }

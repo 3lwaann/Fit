@@ -1,104 +1,137 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { CheckCircle2, FileText, UploadCloud } from "lucide-react";
 import { authHeaders, getResume, saveResume } from "@/lib/db";
+import { LoadingBlock, PageHeader, Spinner, useToast } from "@/components/ui";
 
 export default function ProfilePage() {
+  const toast = useToast();
+  const [loaded, setLoaded] = useState(false);
   const [resumeText, setResumeText] = useState("");
+  const [saved, setSaved] = useState("");
   const [fileName, setFileName] = useState<string | null>(null);
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
-  const [status, setStatus] = useState<string>("");
   const [parsing, setParsing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [drag, setDrag] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     getResume()
       .then((r) => {
         setResumeText(r.resume_text);
+        setSaved(r.resume_text);
         setFileName(r.file_name);
         setUpdatedAt(r.updated_at);
       })
-      .catch((e) => setStatus("Error: " + e.message));
-  }, []);
+      .catch((e) => toast(e.message, true))
+      .finally(() => setLoaded(true));
+  }, [toast]);
 
-  async function onUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
+  async function upload(file: File | undefined) {
     if (!file) return;
     setParsing(true);
-    setStatus("Parsing file…");
     try {
       const form = new FormData();
       form.append("file", file);
       const res = await fetch("/api/parse", { method: "POST", body: form, headers: await authHeaders() });
       const d = await res.json();
-      if (!res.ok) throw new Error(d.error || "Parse failed");
+      if (!res.ok) throw new Error(d.error || "Couldn't read that file");
       setResumeText(d.text);
       setFileName(d.fileName);
-      setStatus("Parsed. Review and edit the text, then Save.");
+      toast("File read. Check the text, then save.");
     } catch (err) {
-      setStatus("Error: " + (err as Error).message);
+      toast((err as Error).message, true);
     } finally {
       setParsing(false);
-      e.target.value = "";
+      if (input.current) input.current.value = "";
     }
   }
 
   async function save() {
-    setStatus("Saving…");
+    setSaving(true);
     try {
       setUpdatedAt((await saveResume(resumeText, fileName)).updated_at);
-      setStatus("Saved. This resume is used for every analysis until you change it.");
+      setSaved(resumeText);
+      toast("Resume saved");
     } catch (e) {
-      setStatus("Error: " + (e as Error).message);
+      toast((e as Error).message, true);
+    } finally {
+      setSaving(false);
     }
   }
 
-  return (
-    <div className="space-y-4">
-      <header>
-        <h1 className="text-2xl font-bold text-slate-900">Resume</h1>
-        <p className="text-sm text-slate-500">
-          Upload a PDF/DOCX (parsed to editable text) or paste your resume. Saved to your account and
-          used for every analysis.
-        </p>
-      </header>
+  if (!loaded) return <LoadingBlock />;
+  const words = resumeText.trim() ? resumeText.trim().split(/\s+/).length : 0;
+  const dirty = resumeText !== saved;
 
-      <div className="card space-y-3">
-        <div className="flex items-center gap-3">
-          <label className="btn-secondary cursor-pointer">
-            {parsing ? "Parsing…" : "Upload PDF / DOCX / TXT"}
-            <input
-              type="file"
-              accept=".pdf,.docx,.txt,.md"
-              className="hidden"
-              onChange={onUpload}
-              disabled={parsing}
-            />
-          </label>
-          {fileName && <span className="text-sm text-slate-500">Source: {fileName}</span>}
+  return (
+    <div>
+      <PageHeader title="Your resume" subtitle="Saved to your account and used for every job check." />
+
+      <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
+        <div className="space-y-6">
+          <button
+            type="button"
+            onClick={() => input.current?.click()}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDrag(true);
+            }}
+            onDragLeave={() => setDrag(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDrag(false);
+              upload(e.dataTransfer.files[0]);
+            }}
+            disabled={parsing}
+            className={`flex w-full flex-col items-center rounded-2xl border-2 border-dashed bg-white px-6 py-10 text-center transition ${
+              drag ? "border-brand-500 bg-brand-50" : "border-slate-200 hover:border-brand-300 hover:bg-slate-50"
+            }`}
+          >
+            {parsing ? <Spinner className="h-8 w-8 text-brand-600" /> : <UploadCloud className="h-9 w-9 text-brand-600" />}
+            <span className="mt-3 text-sm font-semibold text-slate-900">{parsing ? "Reading your file…" : "Upload your resume"}</span>
+            <span className="mt-1 text-xs text-slate-500">Drop a PDF, Word or text file, or click</span>
+          </button>
+          <input ref={input} type="file" accept=".pdf,.docx,.txt,.md" className="hidden" onChange={(e) => upload(e.target.files?.[0])} />
+
+          <div className="card space-y-3 text-sm">
+            <div className="flex items-center gap-2.5">
+              <FileText className="h-4 w-4 text-slate-400" />
+              <span className="truncate text-slate-700">{fileName || "Pasted text"}</span>
+            </div>
+            <div className="flex items-center gap-2.5">
+              <CheckCircle2 className={`h-4 w-4 ${saved.trim() ? "text-emerald-500" : "text-slate-300"}`} />
+              <span className="text-slate-700">
+                {saved.trim() && updatedAt ? `Saved ${new Date(updatedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}` : "Not saved yet"}
+              </span>
+            </div>
+            <p className="border-t border-slate-100 pt-3 text-xs leading-relaxed text-slate-500">
+              Tip: most good resumes are 400 to 800 words, with clear Experience, Education and Skills headings.
+            </p>
+          </div>
         </div>
 
-        <div>
-          <label className="label">Resume text (editable)</label>
+        <div className="card">
+          <div className="mb-2 flex items-baseline justify-between">
+            <label className="label mb-0" htmlFor="resume">Resume text</label>
+            <span className={`text-xs tabular-nums ${words && (words < 300 || words > 1000) ? "text-amber-600" : "text-slate-400"}`}>{words} words</span>
+          </div>
           <textarea
-            className="textarea h-96"
+            id="resume"
+            className="textarea h-[480px] font-mono text-[13px] leading-relaxed"
             value={resumeText}
             onChange={(e) => setResumeText(e.target.value)}
-            placeholder="Paste or edit your resume here…"
+            placeholder="Upload a file, or paste your resume here…"
           />
-          <div className="mt-1 text-xs text-slate-400">{resumeText.length} characters</div>
+          <div className="mt-4 flex items-center justify-end gap-3">
+            {dirty && <span className="text-xs text-amber-600">Unsaved changes</span>}
+            <button className="btn-primary" onClick={save} disabled={saving || parsing || !dirty}>
+              {saving && <Spinner />} Save resume
+            </button>
+          </div>
         </div>
-
-        <div className="flex items-center gap-3">
-          <button className="btn-primary" onClick={save} disabled={parsing}>
-            Save resume
-          </button>
-          {updatedAt && (
-            <span className="text-xs text-slate-400">
-              Last updated {new Date(updatedAt).toLocaleString()}
-            </span>
-          )}
-        </div>
-        {status && <p className="text-sm text-slate-600">{status}</p>}
       </div>
     </div>
   );

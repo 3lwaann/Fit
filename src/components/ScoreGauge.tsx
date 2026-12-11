@@ -1,51 +1,40 @@
 function band(score: number): { color: string; label: string } {
-  if (score >= 75) return { color: "#16a34a", label: "Strong" };
-  if (score >= 50) return { color: "#d97706", label: "Moderate" };
+  if (score >= 75) return { color: "#059669", label: "Strong" };
+  if (score >= 50) return { color: "#d97706", label: "Fair" };
   return { color: "#dc2626", label: "Low" };
 }
 
-export function ScoreGauge({
-  value,
-  title,
-  subtitle,
-}: {
-  value: number;
-  title: string;
-  subtitle?: string;
-}) {
+export function ScoreGauge({ value, title, subtitle }: { value: number; title: string; subtitle?: string }) {
   const { color, label } = band(value);
-  const r = 52;
+  const r = 40;
   const circ = 2 * Math.PI * r;
-  const offset = circ * (1 - value / 100);
   return (
-    <div className="flex flex-col items-center">
-      <svg width="140" height="140" viewBox="0 0 140 140">
-        <circle cx="70" cy="70" r={r} fill="none" stroke="#e2e8f0" strokeWidth="12" />
+    <div className="flex flex-col items-center rounded-2xl bg-slate-50 px-4 py-4">
+      <svg width="104" height="104" viewBox="0 0 104 104" role="img" aria-label={`${title}: ${value} out of 100`}>
+        <circle cx="52" cy="52" r={r} fill="none" stroke="#e2e8f0" strokeWidth="9" />
         <circle
-          cx="70"
-          cy="70"
+          cx="52"
+          cy="52"
           r={r}
           fill="none"
           stroke={color}
-          strokeWidth="12"
+          strokeWidth="9"
           strokeLinecap="round"
           strokeDasharray={circ}
-          strokeDashoffset={offset}
-          transform="rotate(-90 70 70)"
+          strokeDashoffset={circ * (1 - value / 100)}
+          transform="rotate(-90 52 52)"
+          style={{ transition: "stroke-dashoffset 0.8s ease" }}
         />
-        <text x="70" y="66" textAnchor="middle" className="fill-slate-900" fontSize="30" fontWeight="700">
+        <text x="52" y="58" textAnchor="middle" className="fill-slate-900" fontSize="24" fontWeight="800">
           {value}
         </text>
-        <text x="70" y="88" textAnchor="middle" className="fill-slate-400" fontSize="12">
-          / 100
-        </text>
       </svg>
-      <div className="mt-1 text-center">
-        <div className="text-sm font-semibold text-slate-700">{title}</div>
-        <div className="text-xs font-medium" style={{ color }}>
+      <div className="mt-2 text-center">
+        <div className="text-sm font-semibold text-slate-800">{title}</div>
+        <div className="text-xs font-semibold" style={{ color }}>
           {label}
         </div>
-        {subtitle && <div className="text-xs text-slate-400">{subtitle}</div>}
+        {subtitle && <div className="mt-0.5 text-[11px] text-slate-400">{subtitle}</div>}
       </div>
     </div>
   );

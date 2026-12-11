@@ -15,14 +15,16 @@
     "test:rewrite": "tsx src/lib/rewriteGuard.test.ts",
     "test:llm": "tsx src/lib/llm.test.ts",
     "test:tracker": "tsx src/lib/tracker.test.ts",
-    "test:ats": "tsx src/lib/ats.test.ts",
-    "test": "tsx src/lib/scoring.test.ts && tsx src/lib/rewriteGuard.test.ts && tsx src/lib/llm.test.ts && tsx src/lib/tracker.test.ts && tsx src/lib/ats.test.ts",
+    "test:ats": "tsx src/lib/ats.test.ts && tsx src/lib/insights.test.ts",
+    "test:insights": "tsx src/lib/insights.test.ts",
+    "test": "tsx src/lib/scoring.test.ts && tsx src/lib/rewriteGuard.test.ts && tsx src/lib/llm.test.ts && tsx src/lib/tracker.test.ts && tsx src/lib/ats.test.ts && tsx src/lib/insights.test.ts",
     "check:extract": "tsx scripts/check-extraction.ts"
   },
   "dependencies": {
     "@google/genai": "^2.7.0",
     "@supabase/supabase-js": "^2.120.0",
     "cheerio": "^1.0.0",
+    "lucide-react": "^1.90.0",
     "mammoth": "^1.8.0",
     "next": "^14.2.35",
     "papaparse": "^5.7.1",
