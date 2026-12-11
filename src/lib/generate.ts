@@ -28,8 +28,10 @@ CRITICAL — non-negotiable honesty rules:
 `.trim();
 
 const TAILOR_RULES = `
-YOUR JOB: rewrite the WHOLE resume so it reads like a close match for this specific opening.
-Change the wording everywhere. A resume that comes back mostly unchanged is a failure.
+YOUR JOB: rewrite the WHOLE resume so it is the strongest possible match for this specific opening.
+The goal is to pass applicant tracking systems, show as a strong match on LinkedIn, and get the candidate
+to the next stage. Do it by using what the candidate already has (resume and Master Profile) and saying it
+in the job's words. Change the wording everywhere. A resume that comes back mostly unchanged is a failure.
 
 1. SUMMARY: always rewrite it for this job (add a "SUMMARY" section after the contact line if there is none).
    2 to 3 sentences. Open with the candidate's real title or field aimed at the target role, then the 3 or 4 things
