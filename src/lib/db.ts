@@ -1,0 +1,134 @@
+// Data access for the signed-in user. Supabase Row Level Security limits every
+// query to the user's own rows, so no user_id filter is needed here.
+import { supabase } from "./supabase";
+import type { AnalysisReport, SavedAnalysis } from "./types";
+import { jobKey, type Job, type JobInput } from "./tracker";
+
+/** Throw on a database error, else return the data. */
+function check<T>(res: { data: T | null; error: { message: string } | null }): T {
+  if (res.error) throw new Error(res.error.message);
+  return res.data as T;
+}
+
+// ─── Resume ─────────────────────────────────────────────────────────────────
+
+export interface Resume {
+  resume_text: string;
+  file_name: string | null;
+  updated_at: string | null;
+}
+
+export async function getResume(): Promise<Resume> {
+  const row = check<Resume | null>(await supabase.from("profiles").select("resume_text, file_name, updated_at").maybeSingle());
+  return row ?? { resume_text: "", file_name: null, updated_at: null };
+}
+
+export async function saveResume(resume_text: string, file_name: string | null): Promise<Resume> {
+  const { data } = await supabase.auth.getUser();
+  return check(
+    await supabase
+      .from("profiles")
+      .upsert({ user_id: data.user!.id, resume_text, file_name, updated_at: new Date().toISOString() })
+      .select("resume_text, file_name, updated_at")
+      .single(),
+  );
+}
+
+// ─── Analyses ───────────────────────────────────────────────────────────────
+
+export type AnalysisSummary = Pick<SavedAnalysis, "id" | "job_title" | "company" | "created_at"> & {
+  fit: number;
+  ats: number | null;
+};
+
+export async function listAnalyses(): Promise<AnalysisSummary[]> {
+  const rows = check(
+    await supabase
+      .from("analyses")
+      .select("id, job_title, company, created_at, fit:report->score->fit, ats:report->ats->score")
+      .order("created_at", { ascending: false }),
+  );
+  return rows as unknown as AnalysisSummary[];
+}
+
+export async function getAnalysis(id: string): Promise<SavedAnalysis | null> {
+  return check<SavedAnalysis | null>(await supabase.from("analyses").select("*").eq("id", id).maybeSingle());
+}
+
+export async function saveAnalysis(a: {
+  job_title: string;
+  company: string;
+  jd_text: string;
+  source_url: string | null;
+  report: AnalysisReport;
+}): Promise<SavedAnalysis> {
+  return check(await supabase.from("analyses").insert(a).select("*").single());
+}
+
+export async function updateAnalysis(id: string, patch: Partial<Pick<SavedAnalysis, "rewrite" | "cover_letter">>) {
+  check(await supabase.from("analyses").update(patch).eq("id", id));
+}
+
+export async function deleteAnalysis(id: string) {
+  check(await supabase.from("analyses").delete().eq("id", id));
+}
+
+// ─── Jobs ───────────────────────────────────────────────────────────────────
+
+export async function listJobs(): Promise<Job[]> {
+  return check(
+    await supabase
+      .from("jobs")
+      .select("*")
+      .order("date_applied", { ascending: false, nullsFirst: false })
+      .order("created_at", { ascending: false }),
+  );
+}
+
+export async function addJob(job: JobInput): Promise<Job> {
+  return check(await supabase.from("jobs").insert(job).select("*").single());
+}
+
+export async function updateJob(id: string, job: JobInput): Promise<Job> {
+  // Send only the editable fields, never id / user_id / created_at.
+  const { id: _i, created_at: _c, user_id: _u, ...fields } = job as Job & { user_id?: string };
+  return check(await supabase.from("jobs").update(fields).eq("id", id).select("*").single());
+}
+
+export async function deleteJob(id: string) {
+  check(await supabase.from("jobs").delete().eq("id", id));
+}
+
+/** Add many jobs, skipping ones already in the tracker. Returns how many were added. */
+export async function importJobs(jobs: JobInput[], existing: Job[]): Promise<{ added: number; skipped: number }> {
+  const seen = new Set(existing.map(jobKey));
+  const fresh = jobs.filter((j) => {
+    const k = jobKey(j);
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  for (let i = 0; i < fresh.length; i += 500) {
+    check(await supabase.from("jobs").insert(fresh.slice(i, i + 500)));
+  }
+  return { added: fresh.length, skipped: jobs.length - fresh.length };
+}
+
+// ─── API helper ─────────────────────────────────────────────────────────────
+
+export async function authHeaders(): Promise<Record<string, string>> {
+  const { data } = await supabase.auth.getSession();
+  return data.session ? { Authorization: `Bearer ${data.session.access_token}` } : {};
+}
+
+/** POST JSON to an API route with the user's sign-in token. */
+export async function post<T = any>(url: string, body: unknown): Promise<T> {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  return data as T;
+}

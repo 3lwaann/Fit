@@ -1,15 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import { ScoreGauge } from "./ScoreGauge";
-import { getResume, post, updateAnalysis } from "@/lib/store";
+import { getResume, post, updateAnalysis } from "@/lib/db";
+import type { AtsResult } from "@/lib/ats";
 import type {
   SavedAnalysis,
   Match,
   Verdict,
   UsageInfo,
   VerdictLevel,
-  CompanyResearchResult,
 } from "@/lib/types";
 
 const VERDICT_STYLE: Record<Verdict, { bg: string; text: string; label: string }> = {
@@ -45,49 +46,44 @@ function TypeBadge({ type, ambiguous }: { type: string; ambiguous?: boolean }) {
 }
 
 export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage?: UsageInfo }) {
-  const { id, report, jobTitle, company, jdText } = analysis;
+  const { id, report, job_title: jobTitle, company, jd_text: jdText } = analysis;
   const { score, ceiling, verdict } = report;
-  const [status, setStatus] = useState(analysis.status);
-  const [rewrite, setRewrite] = useState(analysis.rewrite ?? null);
+  const [resume, setResume] = useState("");
+  const [rewrite, setRewrite] = useState(analysis.rewrite);
   const [rewriteViolations, setRewriteViolations] = useState<{ detail: string }[]>([]);
-  const [coverLetter, setCoverLetter] = useState(analysis.coverLetter ?? null);
-  const [research, setResearch] = useState<CompanyResearchResult | null>(analysis.research ?? null);
+  const [coverLetter, setCoverLetter] = useState(analysis.cover_letter);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
 
+  useEffect(() => {
+    getResume().then((r) => setResume(r.resume_text)).catch(() => {});
+  }, []);
+
   const realGaps = report.gaps.filter((g) => g.kind === "real");
   const actionable = report.suggestions.filter((s) => !s.requiresNewExperience);
   const subjective = report.subjectiveTraits ?? [];
+  const trackerLink = `/tracker?${new URLSearchParams({ company, title: jobTitle, link: analysis.source_url ?? "" })}`;
 
-  async function action(kind: "rewrite" | "cover-letter" | "research") {
+  async function action(kind: "rewrite" | "cover-letter") {
     setBusy(kind);
     setErr(null);
     try {
-      const d = await post(`/api/${kind}`, { resumeText: getResume().text, jobTitle, company, jdText, report });
+      const d = await post(`/api/${kind}`, { resumeText: resume, jobTitle, company, jdText, report });
       if (kind === "rewrite") {
         setRewrite(d.text);
         setRewriteViolations(d.valid ? [] : d.violations ?? []);
         // Only keep a rewrite that passed the honesty/structure guard.
-        if (d.valid) updateAnalysis(id, { rewrite: d.text });
-      } else if (kind === "cover-letter") {
-        setCoverLetter(d.text);
-        updateAnalysis(id, { coverLetter: d.text });
+        if (d.valid) await updateAnalysis(id, { rewrite: d.text });
       } else {
-        setResearch(d.research);
-        updateAnalysis(id, { research: d.research });
+        setCoverLetter(d.text);
+        await updateAnalysis(id, { cover_letter: d.text });
       }
     } catch (e) {
       setErr((e as Error).message);
     } finally {
       setBusy(null);
     }
-  }
-
-  function toggleStatus() {
-    const next = status === "saved" ? "dismissed" : "saved";
-    updateAnalysis(id, { status: next });
-    setStatus(next);
   }
 
   const lvl = verdict ? LEVEL_STYLE[verdict.level] : LEVEL_STYLE.stretch;
@@ -102,14 +98,10 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
               {jobTitle || "Untitled role"} {company && <span className="text-slate-400">· {company}</span>}
             </h2>
             <p className="mt-1 text-sm text-slate-600">{report.oneLineRead}</p>
-            {status === "dismissed" && (
-              <span className="mt-1 inline-block rounded bg-slate-200 px-2 py-0.5 text-xs text-slate-600">
-                Dismissed
-              </span>
-            )}
           </div>
-          <div className="flex gap-5">
+          <div className="flex flex-wrap gap-5">
             <ScoreGauge value={score.fit} title="Current fit" />
+            {report.ats && <ScoreGauge value={report.ats.score} title="ATS score" subtitle="keywords + format" />}
             {ceiling && (
               <ScoreGauge value={ceiling.fit} title="Realistic ceiling" subtitle="if you surface all you have" />
             )}
@@ -141,12 +133,9 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
         <button className="btn-secondary" disabled={busy !== null} onClick={() => action("cover-letter")}>
           {busy === "cover-letter" ? "Drafting…" : "Draft cover letter"}
         </button>
-        <button className="btn-secondary" disabled={busy !== null} onClick={() => action("research")}>
-          {busy === "research" ? "Researching…" : research ? "Re-research company" : "Research company"}
-        </button>
-        <button className="btn-secondary" onClick={toggleStatus}>
-          {status === "saved" ? "Dismiss" : "Restore"}
-        </button>
+        <Link className="btn-secondary" href={trackerLink}>
+          + Add to tracker
+        </Link>
       </div>
       {err && <p className="text-sm text-red-600">{err}</p>}
       {usage && (
@@ -155,6 +144,8 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
           ({usage.totalTokens.toLocaleString()} total) tokens on {usage.model}. Gemini free tier — no cost.
         </p>
       )}
+
+      {report.ats && <AtsSection ats={report.ats} />}
 
       {/* Actionable suggestions FIRST — the things a rewrite can actually fix */}
       <section className="card">
@@ -262,9 +253,9 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
           )}
           <p className="mb-2 text-xs text-slate-500">
             Review before using. Nothing overwrites your saved master resume automatically — copy what you approve into
-            Profile yourself.
+            the Resume page yourself.
           </p>
-          <SideBySide proposed={rewrite} />
+          <SideBySide original={resume} proposed={rewrite} />
         </section>
       )}
 
@@ -276,87 +267,45 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
         </section>
       )}
 
-      {/* Company research output */}
-      {research && <CompanyResearchView research={research} company={company} />}
     </div>
   );
 }
 
-function CitedList({ items }: { items: { text: string; sourceUrl: string }[] }) {
+function AtsSection({ ats }: { ats: AtsResult }) {
   return (
-    <ul className="space-y-2">
-      {items.map((p, i) => (
-        <li key={i} className="text-sm text-slate-700">
-          {p.text}{" "}
-          <a
-            href={p.sourceUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-xs text-sky-700 underline"
-          >
-            [source]
-          </a>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function CompanyResearchView({
-  research,
-  company,
-}: {
-  research: CompanyResearchResult;
-  company: string;
-}) {
-  return (
-    <section className="card space-y-4">
-      <div>
-        <h3 className="font-semibold text-slate-900">Company research — {company}</h3>
-        <p className="mt-1 text-xs text-slate-400">
-          Drawn from public web search. Each point cites its source; claims aren&apos;t stated as fact
-          beyond what the sources show.
-        </p>
-      </div>
-
-      <div>
-        <div className="mb-1 text-xs font-semibold uppercase text-slate-500">Summary</div>
-        <p className="text-sm text-slate-700">{research.summary}</p>
-      </div>
-
-      {research.talkingPoints.length > 0 && (
+    <section className="card">
+      <h3 className="mb-1 font-semibold text-slate-900">ATS check ({ats.score}/100)</h3>
+      <p className="mb-3 text-xs text-slate-500">
+        How an applicant tracking system might read your resume for this job: {ats.keywordScore}% of the job&apos;s key
+        terms appear in your resume. Only add a missing term if it&apos;s true for you.
+      </p>
+      <div className="grid gap-4 md:grid-cols-2">
         <div>
-          <div className="mb-1 text-xs font-semibold uppercase text-slate-500">Talking points</div>
-          <CitedList items={research.talkingPoints} />
+          <div className="mb-1 text-xs font-semibold uppercase text-slate-500">Found in your resume ({ats.matched.length})</div>
+          <ul className="flex flex-wrap gap-1.5">
+            {ats.matched.map((k) => (
+              <li key={k} className="rounded bg-green-50 px-2 py-0.5 text-xs text-green-800">✓ {k}</li>
+            ))}
+          </ul>
+          <div className="mb-1 mt-3 text-xs font-semibold uppercase text-slate-500">Missing ({ats.missing.length})</div>
+          <ul className="flex flex-wrap gap-1.5">
+            {ats.missing.map((k) => (
+              <li key={k} className="rounded bg-red-50 px-2 py-0.5 text-xs text-red-800">✗ {k}</li>
+            ))}
+          </ul>
         </div>
-      )}
-
-      {research.interviewQuestions.length > 0 && (
         <div>
-          <div className="mb-1 text-xs font-semibold uppercase text-slate-500">Questions you could ask</div>
-          <CitedList items={research.interviewQuestions} />
-        </div>
-      )}
-
-      {research.sources.length > 0 && (
-        <div>
-          <div className="mb-1 text-xs font-semibold uppercase text-slate-500">Sources</div>
-          <ul className="list-disc space-y-1 pl-5">
-            {research.sources.map((s, i) => (
-              <li key={i} className="text-xs">
-                <a
-                  href={s.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-sky-700 underline"
-                >
-                  {s.title || s.url}
-                </a>
+          <div className="mb-1 text-xs font-semibold uppercase text-slate-500">Format checks</div>
+          <ul className="space-y-1 text-sm">
+            {ats.checks.map((c) => (
+              <li key={c.label} className={c.ok ? "text-slate-700" : "text-red-700"}>
+                {c.ok ? "✓" : "✗"} {c.label}
+                {!c.ok && <span className="text-xs text-slate-500"> · {c.tip}</span>}
               </li>
             ))}
           </ul>
         </div>
-      )}
+      </div>
     </section>
   );
 }
@@ -411,8 +360,7 @@ function MatchesTable({ matches }: { matches: Match[] }) {
   );
 }
 
-function SideBySide({ proposed }: { proposed: string }) {
-  const original = getResume().text;
+function SideBySide({ original, proposed }: { original: string; proposed: string }) {
   return (
     <div className="grid gap-3 md:grid-cols-2">
       <div>

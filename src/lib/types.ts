@@ -1,3 +1,5 @@
+import type { AtsResult } from "./ats";
+
 // ─── Shared domain types ─────────────────────────────────────────────────────
 
 export type RequirementCategory =
@@ -101,30 +103,21 @@ export interface AnalysisReport {
   suggestions: Suggestion[];
   /** Subjective traits excluded from scoring — assessed at interview, not provable from a CV. */
   subjectiveTraits: string[];
+  /** Keyword + format check, computed in code. */
+  ats?: AtsResult;
 }
 
-export interface Persona {
-  roles_wanted: string;
-  worker_type: string;
-  target_titles: string;
-  constraints: string;
-}
-
-export type AnalysisStatus = "saved" | "dismissed";
-
-/** One saved analysis, kept in the browser's localStorage. */
+/** One saved analysis (a row in the "analyses" table). */
 export interface SavedAnalysis {
   id: string;
-  jobTitle: string;
+  job_title: string;
   company: string;
-  jdText: string;
-  sourceUrl: string | null;
+  jd_text: string;
+  source_url: string | null;
   report: AnalysisReport;
-  status: AnalysisStatus;
-  rewrite?: string | null;
-  coverLetter?: string | null;
-  research?: CompanyResearchResult | null;
-  createdAt: string;
+  rewrite: string | null;
+  cover_letter: string | null;
+  created_at: string;
 }
 
 /** Token usage returned alongside an analysis. Gemini free tier has no cost. */
@@ -133,42 +126,4 @@ export interface UsageInfo {
   outputTokens: number;
   totalTokens: number;
   model: string;
-}
-
-// ─── Phase 2: Company research ───────────────────────────────────────────────
-
-export interface ResearchSource {
-  title: string;
-  url: string;
-}
-
-/** A talking point or interview question, each grounded in one cited source URL. */
-export interface CitedPoint {
-  text: string;
-  sourceUrl: string;
-}
-
-export interface CompanyResearchResult {
-  company: string;
-  /** Short factual summary. May note when public info is limited. */
-  summary: string;
-  talkingPoints: CitedPoint[];
-  interviewQuestions: CitedPoint[];
-  /** The public sources the above were drawn from. */
-  sources: ResearchSource[];
-  createdAt?: string;
-}
-
-// ─── Phase 3: Job discovery ──────────────────────────────────────────────────
-
-export interface JobPosting {
-  id: string;
-  title: string;
-  company: string;
-  location: string;
-  /** Full JD text used as input to an analysis. */
-  description: string;
-  url: string;
-  salary: string | null;
-  created: string | null;
 }

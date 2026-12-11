@@ -2,65 +2,56 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { listAnalyses } from "@/lib/store";
-import type { SavedAnalysis } from "@/lib/types";
-
-function scoreColor(n: number) {
-  if (n >= 75) return "text-green-700";
-  if (n >= 50) return "text-amber-700";
-  return "text-red-700";
-}
+import { listJobs } from "@/lib/db";
+import { computeMetrics, type Job } from "@/lib/tracker";
+import { ColumnChart, HBarChart, StatTile } from "@/components/Charts";
 
 export default function DashboardPage() {
-  const [rows, setRows] = useState<SavedAnalysis[]>([]);
-  useEffect(() => setRows(listAnalyses()), []);
+  const [jobs, setJobs] = useState<Job[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    listJobs().then(setJobs).catch((e) => setErr(e.message));
+  }, []);
+
+  if (err) return <p className="text-sm text-red-600">{err}</p>;
+  if (!jobs) return <p className="text-sm text-slate-500">Loading…</p>;
+
+  const m = computeMetrics(jobs);
+
   return (
-    <div className="space-y-4">
-      <header className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Dashboard</h1>
-          <p className="text-sm text-slate-500">Your saved analyses. Reuses your single saved resume + persona.</p>
-        </div>
-        <Link href="/analyze" className="btn-primary">
-          + New analysis
-        </Link>
+    <div className="space-y-5">
+      <header>
+        <h1 className="text-2xl font-bold text-slate-900">Dashboard</h1>
+        <p className="text-sm text-slate-500">Your job search at a glance, from the jobs in your tracker.</p>
       </header>
 
-      {rows.length === 0 ? (
-        <div className="card text-sm text-slate-500">
-          No analyses yet. <Link href="/analyze" className="underline">Analyze a job</Link> to get started.
+      {jobs.length === 0 ? (
+        <div className="card text-sm text-slate-600">
+          No jobs yet. <Link href="/tracker" className="underline">Add jobs or import a CSV/Excel file</Link> in the tracker.
         </div>
       ) : (
-        <div className="card overflow-x-auto p-0">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-slate-200 text-left text-xs uppercase text-slate-500">
-                <th className="px-4 py-3">Role</th>
-                <th className="px-4 py-3">Company</th>
-                <th className="px-4 py-3">Fit</th>
-                <th className="px-4 py-3">Must-have</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Date</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id} className={`border-b border-slate-100 hover:bg-slate-50 ${r.status === "dismissed" ? "opacity-50" : ""}`}>
-                  <td className="px-4 py-3">
-                    <Link href={`/analyze/${r.id}`} className="font-medium text-slate-900 hover:underline">
-                      {r.jobTitle || "Untitled role"}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3 text-slate-600">{r.company || "—"}</td>
-                  <td className={`px-4 py-3 font-semibold ${scoreColor(r.report.score.fit)}`}>{r.report.score.fit}</td>
-                  <td className={`px-4 py-3 font-semibold ${scoreColor(r.report.score.mustHaveCoverage)}`}>{r.report.score.mustHaveCoverage}%</td>
-                  <td className="px-4 py-3 text-slate-500">{r.status}</td>
-                  <td className="px-4 py-3 text-slate-400">{new Date(r.createdAt).toLocaleDateString()}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
+            <StatTile label="Total applications" value={m.total} />
+            <StatTile label="Awaiting response" value={m.awaiting} />
+            <StatTile label="Interviews" value={m.interviews} note={`${m.interviewRate}% interview rate`} />
+            <StatTile label="Assessments" value={m.assessments} note={`${m.assessmentRate}% assessment rate`} />
+            <StatTile label="Offers" value={m.offers} />
+            <StatTile label="Rejected" value={m.rejected} note={`${m.rejectionRate}% rejection rate`} />
+          </div>
+          <p className="text-sm text-slate-600">
+            <b className="tabular-nums">{m.progressRate}%</b> of your applications reached an interview or assessment.
+          </p>
+
+          <ColumnChart title="Applications per month" data={m.monthly} />
+          <div className="grid gap-4 md:grid-cols-2">
+            <HBarChart title="By location" data={m.byLocation} />
+            <HBarChart title="By source" data={m.bySource} />
+            <HBarChart title="By role type" data={m.byRole} />
+            <HBarChart title="By stage" data={m.byStage} />
+          </div>
+        </>
       )}
     </div>
   );
