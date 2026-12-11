@@ -9,14 +9,9 @@ export function Logo({ size = 32 }: { size?: number }) {
   return (
     <span className="inline-flex items-center gap-2">
       <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden>
-        <defs>
-          <linearGradient id="logo-g" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#3d5283" />
-            <stop offset="100%" stopColor="#1b2a4a" />
-          </linearGradient>
-        </defs>
-        <rect width="32" height="32" rx="9" fill="url(#logo-g)" />
-        <path d="M9 17.5l4.5 4.5L23 11" fill="none" stroke="white" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+        <rect width="32" height="32" rx="8" fill="#1b2a4a" />
+        <path d="M18.5 8.5v10a4.75 4.75 0 0 1-9.5 0" fill="none" stroke="white" strokeWidth="3.2" strokeLinecap="round" />
+        <circle cx="23.5" cy="8.5" r="2.3" fill="#34d399" />
       </svg>
       <span className="font-display text-lg font-bold tracking-[-0.03em] text-slate-950">JobTrak</span>
     </span>
