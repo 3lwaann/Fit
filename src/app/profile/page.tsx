@@ -1,79 +1,120 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, Download, FileText, PencilLine, ScanSearch, UploadCloud, UserRound } from "lucide-react";
-import { authHeaders, getResume, resumeFileUrl, saveResume, saveResumeFile } from "@/lib/db";
+import { AlertTriangle, Download, PencilLine, ScanSearch, Sparkles, UploadCloud, UserRound } from "lucide-react";
+import { authHeaders, getBank, getResume, post, saveBank, saveResume, saveResumeFile, type Resume } from "@/lib/db";
+import { emptyBank, isBankEmpty, normalizeBank, profileToResume, type MasterProfile } from "@/lib/bank";
 import { cvFileName, downloadBlob, nameFromResume, resumeToPdf } from "@/lib/resumePdf";
 import { useProfileName } from "@/lib/profile";
 import { NameForm } from "@/components/ProfileName";
-import { LoadingBlock, PageHeader, PdfFrame, Segmented, Spinner, useToast } from "@/components/ui";
-
-type View = "pdf" | "text";
+import { ALL_SECTIONS, ProfileSections, type Section } from "@/components/ProfileEditor";
+import { PagePreview } from "@/components/ReportView";
+import { LoadingBlock, PageHeader, Spinner, useToast } from "@/components/ui";
 
 export default function ProfilePage() {
   const toast = useToast();
-  const [loaded, setLoaded] = useState(false);
-  const [resumeText, setResumeText] = useState("");
+  const { name, email } = useProfileName();
+  const [bank, setBank] = useState<MasterProfile | null>(null);
   const [saved, setSaved] = useState("");
+  const [resume, setResume] = useState<Resume | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
-  const [updatedAt, setUpdatedAt] = useState<string | null>(null);
-  const [fileUrl, setFileUrl] = useState<string | null>(null);
-  const [view, setView] = useState<View>("pdf");
-  const [source, setSource] = useState<"file" | "text">("file");
-  const [parsing, setParsing] = useState(false);
+  const [open, setOpen] = useState<Set<Section>>(new Set());
+  const [review, setReview] = useState(false);
+  const [started, setStarted] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [drag, setDrag] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const { name, email } = useProfileName();
 
   useEffect(() => {
-    getResume()
-      .then((r) => {
-        setResumeText(r.resume_text);
-        setSaved(r.resume_text);
+    Promise.all([getBank(), getResume()])
+      .then(([b, r]) => {
+        setBank(b);
+        setSaved(JSON.stringify(b));
+        setResume(r);
         setFileName(r.file_name);
-        setUpdatedAt(r.updated_at);
       })
-      .catch((e) => toast(e.message, true))
-      .finally(() => setLoaded(true));
-    resumeFileUrl().then(setFileUrl);
+      .catch((e) => {
+        toast((e as Error).message, true);
+        setBank(emptyBank());
+        setResume({ resume_text: "", file_name: null, updated_at: null });
+      });
   }, [toast]);
+
+  const dirty = bank !== null && JSON.stringify(bank) !== saved;
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  /** Split resume text into profile sections and open them all for checking. */
+  const fillFrom = useCallback(async (text: string) => {
+    setBusy("Sorting it into your profile…");
+    const filled = normalizeBank(await post<MasterProfile>("/api/structure", { text }));
+    setBank(filled);
+    setOpen(new Set(ALL_SECTIONS));
+    setReview(true);
+    setStarted(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
 
   async function upload(file: File | undefined) {
     if (!file) return;
-    setParsing(true);
+    if (dirty && !confirm("Uploading fills your profile again from this file. Your unsaved changes will be replaced. Continue?")) return;
+    setBusy("Reading your file…");
+    let text = "";
     try {
       const form = new FormData();
       form.append("file", file);
       const res = await fetch("/api/parse", { method: "POST", body: form, headers: await authHeaders() });
       const d = await res.json();
       if (!res.ok) throw new Error(d.error || "Couldn't read that file");
-      // Save straight away: uploading a new resume is a clear intent.
-      const r = await saveResume(d.text, d.fileName);
-      setResumeText(d.text);
-      setSaved(d.text);
+      text = d.text;
       setFileName(d.fileName);
-      setUpdatedAt(r.updated_at);
-      const kept = await saveResumeFile(file).catch(() => false);
-      setFileUrl(kept ? await resumeFileUrl() : null);
-      setSource(kept ? "file" : "text");
-      setView("pdf");
-      toast("Resume saved");
+      saveResumeFile(file).catch(() => {});
+      await fillFrom(text);
     } catch (err) {
-      toast((err as Error).message, true);
+      // The AI couldn't sort it: keep the plain text so job checks still work.
+      if (text) {
+        const r = await saveResume(text, file.name).catch(() => null);
+        if (r) setResume(r);
+        toast("Your resume is saved, but we couldn't fill the sections automatically. Try again or fill them in by hand.", true);
+        setStarted(true);
+      } else {
+        toast((err as Error).message, true);
+      }
     } finally {
-      setParsing(false);
+      setBusy(null);
       if (input.current) input.current.value = "";
     }
   }
 
+  async function fillFromSaved() {
+    if (!resume?.resume_text.trim()) return;
+    try {
+      await fillFrom(resume.resume_text);
+    } catch (e) {
+      toast((e as Error).message, true);
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function save() {
+    if (!bank) return;
     setSaving(true);
     try {
-      setUpdatedAt((await saveResume(resumeText, fileName)).updated_at);
-      setSaved(resumeText);
-      toast("Resume saved");
+      const clean = normalizeBank(bank);
+      await saveBank(clean);
+      // Job checks and tailoring read this text, made from the profile.
+      setResume(await saveResume(profileToResume(clean, name), fileName));
+      setBank(clean);
+      setSaved(JSON.stringify(clean));
+      setReview(false);
+      toast("Profile saved. Every job check now uses it.");
     } catch (e) {
       toast((e as Error).message, true);
     } finally {
@@ -81,60 +122,29 @@ export default function ProfilePage() {
     }
   }
 
-  // A clean PDF made from the saved text (used when there's no original PDF, and for download).
-  const textPdfUrl = useMemo(() => (saved.trim() ? URL.createObjectURL(resumeToPdf(saved, "Resume")) : null), [saved]);
-  useEffect(() => () => {
-    if (textPdfUrl) URL.revokeObjectURL(textPdfUrl);
-  }, [textPdfUrl]);
+  // Live CV preview, updated shortly after typing stops.
+  const cvText = useMemo(() => (bank ? profileToResume(bank, name) : ""), [bank, name]);
+  const [preview, setPreview] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setPreview(cvText), 400);
+    return () => clearTimeout(t);
+  }, [cvText]);
 
-  if (!loaded) return <LoadingBlock />;
-  const words = resumeText.trim() ? resumeText.trim().split(/\s+/).length : 0;
-  const dirty = resumeText !== saved;
-  const hasResume = Boolean(saved.trim());
-  const pdfUrl = source === "file" && fileUrl ? fileUrl : textPdfUrl;
+  if (!bank || !resume) return <LoadingBlock />;
+  const set = (patch: Partial<MasterProfile>) => setBank({ ...bank, ...patch });
+  const toggle = (s: Section) =>
+    setOpen((o) => {
+      const n = new Set(o);
+      if (n.has(s)) n.delete(s);
+      else n.add(s);
+      return n;
+    });
+  const empty = isBankEmpty(bank);
+  const hasOldResume = Boolean(resume.resume_text.trim());
+  const cvFile = cvFileName(name || nameFromResume(cvText));
 
-  const uploader = (big: boolean) => (
-    <>
-      <button
-        type="button"
-        onClick={() => input.current?.click()}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDrag(true);
-        }}
-        onDragLeave={() => setDrag(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setDrag(false);
-          upload(e.dataTransfer.files[0]);
-        }}
-        disabled={parsing}
-        className={
-          big
-            ? `flex w-full flex-col items-center rounded-3xl border-2 border-dashed bg-white px-6 py-16 text-center transition ${
-                drag ? "border-indigo-500 bg-indigo-50" : "border-slate-200 hover:border-indigo-300 hover:bg-slate-50"
-              }`
-            : "btn-secondary"
-        }
-      >
-        {parsing ? (
-          <Spinner className={big ? "h-9 w-9 text-indigo-600" : "h-4 w-4"} />
-        ) : (
-          <UploadCloud className={big ? "h-10 w-10 animate-float text-indigo-600" : "h-4 w-4"} />
-        )}
-        {big ? (
-          <>
-            <span className="mt-4 text-base font-semibold text-slate-900">{parsing ? "Reading your file…" : "Upload your resume"}</span>
-            <span className="mt-1 text-sm text-slate-500">Drop a PDF or Word file here, or click to choose</span>
-          </>
-        ) : parsing ? (
-          "Reading…"
-        ) : (
-          "Upload new"
-        )}
-      </button>
-      <input ref={input} type="file" accept=".pdf,.docx,.txt,.md" className="hidden" onChange={(e) => upload(e.target.files?.[0])} />
-    </>
+  const fileInput = (
+    <input ref={input} type="file" accept=".pdf,.docx,.txt,.md" className="hidden" onChange={(e) => upload(e.target.files?.[0])} />
   );
 
   const nameCard = (
@@ -152,135 +162,154 @@ export default function ProfilePage() {
     </div>
   );
 
-  if (!hasResume && !dirty) {
+  // ── First visit: upload to start ──────────────────────────────────────────
+  if (empty && !started && !dirty) {
     return (
       <div className="mx-auto max-w-2xl space-y-5">
-        <PageHeader icon={UserRound} title="Your profile" subtitle="Add your name and resume once. Every job check uses them." />
+        <PageHeader icon={UserRound} title="Your profile" subtitle="Set it up once. Every job check and tailored CV uses it." />
         {nameCard}
-        {uploader(true)}
-        <button className="w-full text-center text-sm font-medium text-slate-500 hover:text-slate-800" onClick={() => { setResumeText(" "); setView("text"); }}>
-          Or paste it as text
+        {hasOldResume && (
+          <div className="card flex flex-col gap-3 sm:flex-row sm:items-center">
+            <Sparkles className="h-6 w-6 shrink-0 text-violet-600" />
+            <p className="flex-1 text-sm text-slate-600">
+              You already saved a resume. Turn it into profile sections so the app always knows what is a job and what is a project.
+            </p>
+            <button className="btn-primary" onClick={fillFromSaved} disabled={busy !== null}>
+              {busy ? <Spinner /> : <Sparkles className="h-4 w-4" />} Fill from my resume
+            </button>
+          </div>
+        )}
+        <button
+          type="button"
+          onClick={() => input.current?.click()}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDrag(true);
+          }}
+          onDragLeave={() => setDrag(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDrag(false);
+            upload(e.dataTransfer.files[0]);
+          }}
+          disabled={busy !== null}
+          className={`flex w-full flex-col items-center rounded-3xl border-2 border-dashed bg-white px-6 py-16 text-center transition ${
+            drag ? "border-indigo-500 bg-indigo-50" : "border-slate-200 hover:border-indigo-300 hover:bg-slate-50"
+          }`}
+        >
+          {busy ? <Spinner className="h-9 w-9 text-indigo-600" /> : <UploadCloud className="h-10 w-10 animate-float text-indigo-600" />}
+          <span className="mt-4 text-base font-semibold text-slate-900">{busy ?? "Upload your resume"}</span>
+          <span className="mt-1 max-w-sm text-sm text-slate-500">PDF or Word. We fill in your profile from it, then you check each section.</span>
+        </button>
+        {fileInput}
+        <button
+          className="w-full text-center text-sm font-medium text-slate-500 hover:text-slate-800"
+          onClick={() => {
+            setStarted(true);
+            setOpen(new Set<Section>(["identity"]));
+          }}
+        >
+          Or fill it in by hand
         </button>
       </div>
     );
   }
 
-  const cvFile = cvFileName(name || nameFromResume(saved));
-
+  // ── Profile editor ────────────────────────────────────────────────────────
   return (
-    <div>
-      <PageHeader icon={UserRound} title="Your profile" subtitle="Your name and resume. Every job check uses them." />
+    <div className="pb-24">
+      <PageHeader icon={UserRound} title="Your profile" subtitle="Every job check and tailored CV uses this. Keep it complete and correct." />
 
-      <div className="grid gap-5 lg:grid-cols-[340px_minmax(0,1fr)] lg:items-start">
-        <div className="space-y-5 lg:sticky lg:top-20">
-          {nameCard}
-
-          <div className="card">
-            <h2 className="font-semibold text-slate-900">Your resume</h2>
-            <dl className="mt-3 space-y-2 text-sm">
-              <div className="flex items-center justify-between gap-3">
-                <dt className="text-slate-500">File</dt>
-                <dd className="flex min-w-0 items-center gap-1.5 font-medium text-slate-800">
-                  <FileText className="h-4 w-4 shrink-0 text-slate-400" />
-                  <span className="truncate">{fileName || "Pasted text"}</span>
-                </dd>
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)] lg:items-start">
+        <div className="space-y-4">
+          {review && (
+            <div className="flex gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" />
+              <div>
+                <b>Please check your profile.</b> We filled it in from {fileName || "your resume"}. Look through each section, make sure
+                jobs are under Experience and projects under Projects, fix anything wrong, then press Save.
               </div>
-              {updatedAt && hasResume && (
-                <div className="flex items-center justify-between gap-3">
-                  <dt className="text-slate-500">Saved</dt>
-                  <dd className="flex items-center gap-1.5 font-medium text-slate-800">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                    {new Date(updatedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
-                  </dd>
-                </div>
-              )}
-              <div className="flex items-center justify-between gap-3">
-                <dt className="text-slate-500">Length</dt>
-                <dd className={`font-medium ${words && (words < 300 || words > 1000) ? "text-amber-600" : "text-slate-800"}`}>{words} words</dd>
-              </div>
-            </dl>
-            <div className="mt-4 grid gap-2">
-              {uploader(false)}
-              <button className="btn-secondary" onClick={() => downloadBlob(resumeToPdf(saved, "Resume"), cvFile)} disabled={!hasResume} title={`Saves as ${cvFile}`}>
-                <Download className="h-4 w-4" /> Download ATS PDF
-              </button>
-              <Link href="/analyze" className="btn-primary">
-                <ScanSearch className="h-4 w-4" /> Analyze & Tailor a job
-              </Link>
             </div>
-          </div>
-
-          <div className="rounded-2xl border border-dashed border-slate-200 px-4 py-3 text-xs leading-relaxed text-slate-500">
-            <b className="text-slate-700">Tip:</b> strong resumes are 400 to 800 words, with Summary, Experience, Education and Skills headings, and numbers in your bullets.
+          )}
+          {empty && hasOldResume && !review && (
+            <div className="flex flex-col gap-3 rounded-2xl border border-violet-100 bg-violet-50/60 px-4 py-3 text-sm text-slate-700 sm:flex-row sm:items-center">
+              <span className="flex-1">Your saved resume isn&apos;t in these sections yet.</span>
+              <button className="btn-primary py-1.5" onClick={fillFromSaved} disabled={busy !== null}>
+                {busy ? <Spinner /> : <Sparkles className="h-4 w-4" />} Fill from my resume
+              </button>
+            </div>
+          )}
+          {busy && (
+            <div className="flex items-center gap-2 rounded-2xl bg-brand-50 px-4 py-3 text-sm font-medium text-brand-800">
+              <Spinner /> {busy}
+            </div>
+          )}
+          <ProfileSections bank={bank} set={set} open={open} toggle={toggle} />
+          <div className="flex flex-wrap gap-2 text-xs">
+            <button className="font-medium text-slate-500 hover:text-slate-800" onClick={() => setOpen(new Set(ALL_SECTIONS))}>
+              Open all
+            </button>
+            <span className="text-slate-300">·</span>
+            <button className="font-medium text-slate-500 hover:text-slate-800" onClick={() => setOpen(new Set())}>
+              Close all
+            </button>
           </div>
         </div>
 
-        <div className="card p-0">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3">
-            <Segmented
-              value={view}
-              onChange={setView}
-              options={[
-                { value: "pdf", label: "Preview" },
-                { value: "text", label: "Edit text" },
-              ]}
-            />
-            {view === "pdf" && fileUrl && (
-              <div className="flex flex-wrap items-center gap-1.5 text-sm">
-                {(
-                  [
-                    ["file", "Your file"],
-                    ["text", "Clean ATS version"],
-                  ] as const
-                ).map(([v, l]) => (
-                  <button
-                    key={v}
-                    onClick={() => setSource(v)}
-                    className={`rounded-full px-3 py-1 text-xs font-semibold transition ${source === v ? "bg-brand-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
-                  >
-                    {l}
-                  </button>
-                ))}
-              </div>
-            )}
-            {view === "text" && (
-              <div className="flex items-center gap-3">
-                {dirty && <span className="text-xs text-amber-600">Unsaved changes</span>}
-                <button className="btn-primary py-1.5" onClick={save} disabled={saving || parsing || !dirty}>
-                  {saving && <Spinner />} Save
-                </button>
-              </div>
-            )}
+        <div className="space-y-4 lg:sticky lg:top-20">
+          {nameCard}
+          <div className="card space-y-2">
+            <button className="btn-secondary w-full" onClick={() => input.current?.click()} disabled={busy !== null}>
+              {busy ? <Spinner /> : <UploadCloud className="h-4 w-4" />} Upload a resume to fill it in
+            </button>
+            {fileInput}
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                className="btn-secondary"
+                onClick={() => downloadBlob(resumeToPdf(cvText, "Resume"), cvFile)}
+                disabled={!cvText.trim()}
+                title={`Saves as ${cvFile}`}
+              >
+                <Download className="h-4 w-4" /> CV PDF
+              </button>
+              <Link href="/analyze" className="btn-primary">
+                <ScanSearch className="h-4 w-4" /> Tailor
+              </Link>
+            </div>
           </div>
-          <div className="p-4">
-            {view === "pdf" ? (
-              <>
-                {pdfUrl ? (
-                  <PdfFrame key={pdfUrl} src={pdfUrl} title="Resume PDF" className="h-[78vh]" />
-                ) : (
-                  <p className="py-16 text-center text-sm text-slate-500">Save your resume text to see it here.</p>
-                )}
-                {!fileUrl && hasResume && (
-                  <p className="mt-2 px-1 text-xs text-slate-400">A clean, ATS-friendly PDF made from your resume text. Upload a PDF to see your original file too.</p>
-                )}
-              </>
+          <div className="card p-3">
+            <div className="mb-2 flex items-center gap-1.5 px-1 text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <PencilLine className="h-3.5 w-3.5" /> Your CV from this profile
+            </div>
+            {preview.trim() ? (
+              <PagePreview text={preview} letter={false} />
             ) : (
-              <>
-                <label className="label flex items-center gap-1.5" htmlFor="resume">
-                  <PencilLine className="h-4 w-4 text-slate-400" /> Resume text (this is what the job check reads)
-                </label>
-                <textarea
-                  id="resume"
-                  className="textarea h-[70vh] font-mono text-[13px] leading-relaxed"
-                  value={resumeText}
-                  onChange={(e) => setResumeText(e.target.value)}
-                  placeholder="Paste your resume here…"
-                />
-              </>
+              <p className="py-12 text-center text-sm text-slate-400">Fill in a section to see your CV here.</p>
             )}
           </div>
         </div>
       </div>
+
+      {dirty && (
+        <div className="fixed inset-x-0 bottom-20 z-30 flex justify-center px-4 md:bottom-6">
+          <div className="flex animate-fade-up items-center gap-3 rounded-2xl border border-slate-200 bg-white/95 px-4 py-2.5 shadow-lift backdrop-blur">
+            <span className="text-sm text-slate-600">{review ? "Checked everything?" : "Unsaved changes"}</span>
+            <button
+              className="btn-ghost py-1.5 text-sm"
+              onClick={() => {
+                setBank(JSON.parse(saved));
+                setReview(false);
+              }}
+              disabled={saving}
+            >
+              Discard
+            </button>
+            <button className="btn-primary py-1.5" onClick={save} disabled={saving}>
+              {saving && <Spinner />} Save profile
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

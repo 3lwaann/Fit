@@ -1,7 +1,7 @@
-// ─── Master Profile Bank ────────────────────────────────────────────────────
-// An optional store of extra skills, summaries, roles and projects that don't
-// fit on a 1-page CV. Every field is optional. An empty bank changes nothing:
-// tailoring then uses only the uploaded resume.
+// ─── Profile ────────────────────────────────────────────────────────────────
+// The candidate's structured profile: contact, summary, roles, projects,
+// skills, education. Uploading a resume fills it in; the user checks it.
+// The resume text every job check reads is made from it (profileToResume).
 
 export const SKILL_CATEGORIES = ["Languages", "Frameworks", "Tools", "Domain knowledge", "Soft skills", "Other"] as const;
 export type SkillCategory = (typeof SKILL_CATEGORIES)[number];
@@ -40,7 +40,7 @@ export interface BankCredential {
   details: string;
 }
 export interface MasterProfile {
-  identity: { headline: string; location: string; linkedin: string; github: string; portfolio: string };
+  identity: { headline: string; email: string; phone: string; location: string; linkedin: string; github: string; portfolio: string };
   summaries: BankSummary[];
   skills: BankSkill[];
   entries: BankEntry[];
@@ -55,7 +55,7 @@ export interface BankUsed {
 }
 
 export const emptyBank = (): MasterProfile => ({
-  identity: { headline: "", location: "", linkedin: "", github: "", portfolio: "" },
+  identity: { headline: "", email: "", phone: "", location: "", linkedin: "", github: "", portfolio: "" },
   summaries: [],
   skills: [],
   entries: [],
@@ -80,6 +80,8 @@ export function normalizeBank(raw: unknown): MasterProfile {
   return {
     identity: {
       headline: s(id.headline, 200),
+      email: s(id.email, 160),
+      phone: s(id.phone, 60),
       location: s(id.location, 120),
       linkedin: s(id.linkedin, 300),
       github: s(id.github, 300),
@@ -232,4 +234,77 @@ export function detectBankUsed(original: string, bank: MasterProfile, tailored: 
     if (c.name.trim().length >= 4 && has(after, c.name) && !has(before, c.name)) items.push(c.name.trim());
   }
   return { skills: Array.from(new Set(skills)), items: Array.from(new Set(items)) };
+}
+
+// ─── Profile → resume text ──────────────────────────────────────────────────
+
+/** Which resume section an entry type belongs to. */
+export const ENTRY_SECTION: Record<BankEntry["kind"], "EXPERIENCE" | "PROJECTS" | "LEADERSHIP AND ACTIVITIES"> = {
+  Work: "EXPERIENCE",
+  Freelance: "EXPERIENCE",
+  Project: "PROJECTS",
+  Academic: "PROJECTS",
+  Extracurricular: "LEADERSHIP AND ACTIVITIES",
+  Volunteer: "LEADERSHIP AND ACTIVITIES",
+};
+
+const bulletLines = (t: string) =>
+  t
+    .split("\n")
+    .map((l) => l.trim().replace(/^[-*•◦]\s*/, ""))
+    .filter(Boolean)
+    .map((l) => `- ${l}`);
+
+/**
+ * The profile as a plain resume with standard headings, so every role sits
+ * under EXPERIENCE and every project under PROJECTS. This is the text the job
+ * checks and tailoring read.
+ */
+export function profileToResume(b: MasterProfile, name: string): string {
+  const out: string[] = [];
+  const id = b.identity;
+  if (name.trim()) out.push(name.trim());
+  if (id.headline.trim()) out.push(id.headline.trim());
+  const contact = [id.location, id.email, id.phone, id.linkedin, id.github, id.portfolio].map((x) => x.trim()).filter(Boolean);
+  if (contact.length) out.push(contact.join(" | "));
+
+  const section = (title: string, lines: string[]) => {
+    if (lines.length) out.push("", title, ...lines);
+  };
+
+  const summary = b.summaries.find((x) => x.text.trim());
+  section("SUMMARY", summary ? [summary.text.trim()] : []);
+
+  const entries = b.entries.filter((e) => e.title.trim() || e.bullets.trim());
+  for (const title of ["EXPERIENCE", "PROJECTS", "LEADERSHIP AND ACTIVITIES"] as const) {
+    const lines: string[] = [];
+    for (const e of entries.filter((x) => ENTRY_SECTION[x.kind] === title)) {
+      if (lines.length) lines.push("");
+      const dates = [e.start.trim(), e.end.trim()].filter(Boolean).join(" - ");
+      lines.push([e.title.trim(), e.org.trim(), e.location.trim(), dates].filter(Boolean).join(" | "));
+      lines.push(...bulletLines(e.bullets));
+    }
+    section(title, lines);
+  }
+
+  const creds = b.credentials.filter((c) => c.name.trim());
+  const credLines = (kinds: string[]) =>
+    creds
+      .filter((c) => kinds.includes(c.kind))
+      .flatMap((c) => [[c.name.trim(), c.issuer.trim(), c.date.trim()].filter(Boolean).join(" | "), ...(c.details.trim() ? [`- ${c.details.trim()}`] : [])]);
+  section("EDUCATION", credLines(["Degree", "Bootcamp"]));
+  section("CERTIFICATIONS AND COURSES", credLines(["Certification", "Course"]));
+  section("AWARDS", credLines(["Award"]));
+
+  const skillLines = SKILL_CATEGORIES.map((c) => {
+    const list = b.skills.filter((k) => k.category === c).map((k) => k.name);
+    return list.length ? `${c === "Languages" ? "Programming languages" : c}: ${list.join(", ")}` : "";
+  }).filter(Boolean);
+  const ex = b.extras;
+  if (ex.languages.trim()) skillLines.push(`Spoken languages: ${ex.languages.trim()}`);
+  section("SKILLS", skillLines);
+
+  section("VOLUNTEERING", ex.volunteer.trim() ? bulletLines(ex.volunteer) : []);
+  section("INTERESTS", ex.interests.trim() ? [ex.interests.trim()] : []);
+  return out.join("\n").trim();
 }

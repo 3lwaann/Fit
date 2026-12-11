@@ -1,5 +1,7 @@
 // Tests for the optional Master Profile Bank. Run with:  npm run test:bank
-import { bankToPrompt, detectBankUsed, emptyBank, isBankEmpty, normalizeBank, splitSkills } from "./bank";
+import { bankToPrompt, detectBankUsed, emptyBank, isBankEmpty, normalizeBank, profileToResume, splitSkills } from "./bank";
+import { rawToBank } from "./structure";
+import { classify } from "./resumePdf";
 import { validateRewrite } from "./rewriteGuard";
 
 let passed = 0;
@@ -87,6 +89,52 @@ assert("nothing used when the bank isn't used", detectBankUsed(resume, bank, res
 assert("bank dates pass the fact check", validateRewrite(`${resume}\n\n${prompt}`, tailored).ok, JSON.stringify(validateRewrite(`${resume}\n\n${prompt}`, tailored).violations));
 assert("without the bank, its dates fail", !validateRewrite(resume, tailored).ok);
 assert("made-up year still fails with a bank", !validateRewrite(`${resume}\n\n${prompt}`, tailored.replace("2023", "2019")).ok);
+
+// ─── Profile → resume, and resume → profile sections ─────────────────────────
+{
+  const raw = `Sara Ali
+sara@mail.com | Manama
+
+SUMMARY
+Analyst who likes data.
+
+RELEVANT EXPERIENCE
+Research Intern | Bahrain Fintech Bay | 2023
+- Analysed payment data
+
+PROJECTS
+Budget App | Personal | 2022
+- Built a budget tracker`;
+  // The AI wrongly calls the internship a project and the app a job: code puts them back.
+  const b = rawToBank(
+    {
+      identity: { email: "sara@mail.com", location: "Manama" },
+      summary: "Analyst who likes data.",
+      entries: [
+        { kind: "Project", title: "Research Intern", org: "Bahrain Fintech Bay", start: "2023", bullets: ["- Analysed payment data"] },
+        { kind: "Work", title: "Budget App", org: "Personal", start: "2022", bullets: ["Built a budget tracker"] },
+      ],
+      skills: [{ name: "Python", category: "Languages" }],
+      credentials: [{ kind: "Degree", name: "BSc Finance", issuer: "UOB", date: "2024" }],
+      languages: "Arabic, English",
+    },
+    raw,
+  );
+  assert("internship under Experience becomes Work", b.entries[0].kind === "Work", b.entries[0].kind);
+  assert("item under Projects becomes Project", b.entries[1].kind === "Project", b.entries[1].kind);
+  assert("bullet marks are stripped", b.entries[0].bullets === "Analysed payment data");
+
+  const cv = profileToResume(b, "Sara Ali");
+  const order = ["SUMMARY", "EXPERIENCE", "PROJECTS", "EDUCATION", "SKILLS"].map((h) => cv.split("\n").indexOf(h));
+  assert("sections in order", order.every((n, i) => n > 0 && (i === 0 || n > order[i - 1])), JSON.stringify(order));
+  assert("role line has title, org and date", cv.includes("Research Intern | Bahrain Fintech Bay | 2023"));
+  assert("contact line", cv.split("\n")[1] === "Manama | sara@mail.com");
+  assert("spoken languages under skills", cv.includes("Spoken languages: Arabic, English"));
+  assert("programming languages named clearly", cv.includes("Programming languages: Python"));
+  const kinds = classify(cv.split("\n"));
+  assert("PDF layout reads name and headings", kinds[0].kind === "name" && kinds.some((l) => l.kind === "heading" && l.text === "EXPERIENCE"));
+  assert("empty profile gives just the name", profileToResume(normalizeBank({}), "Sara") === "Sara");
+}
 
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

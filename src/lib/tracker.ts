@@ -286,3 +286,88 @@ export function computeMetrics(jobs: JobInput[]): Metrics {
     byStage: countBy(jobs, (j) => j.stage, 3),
   };
 }
+
+// ─── One company's history ──────────────────────────────────────────────────
+
+/** "Bahrain Fintech Bay W.L.L." and "bahrain fintech bay" are the same company. */
+export function companyKey(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9؀-ۿ]+/g, " ")
+    .replace(/\b(inc|llc|ltd|limited|co|corp|corporation|company|plc|gmbh|wll|w l l|bsc|b s c|spc|group|holding|holdings)\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export interface ContactBit {
+  text: string;
+  kind: "email" | "phone" | "link" | "text";
+}
+
+/** Split a free-text contact field into emails, phones, links and names. */
+export function contactBits(text: string): ContactBit[] {
+  const out: ContactBit[] = [];
+  for (const raw of text.split(/[\n,;]+|\s\|\s|\s\/\s/)) {
+    const t = raw.trim();
+    if (!t) continue;
+    const email = t.match(/[\w.+-]+@[\w-]+\.[\w.-]+/);
+    if (email) {
+      const rest = t.replace(email[0], "").replace(/[<>()]/g, "").trim();
+      if (rest) out.push({ text: rest, kind: "text" });
+      out.push({ text: email[0], kind: "email" });
+    } else if (/^(https?:\/\/|www\.|linkedin\.com)/i.test(t)) out.push({ text: t, kind: "link" });
+    else if (/^\+?[\d\s()-]{7,}$/.test(t)) out.push({ text: t, kind: "phone" });
+    else out.push({ text: t, kind: "text" });
+  }
+  return out;
+}
+
+export interface CompanySummary {
+  name: string;
+  jobs: Job[];
+  applied: number;
+  interviews: number;
+  offers: number;
+  rejected: number;
+  waiting: number;
+  first: string | null;
+  last: string | null;
+  contacts: ContactBit[];
+  locations: string[];
+  sources: string[];
+}
+
+/** Everything tracked for one company, newest first. */
+export function companySummary(all: Job[], company: string): CompanySummary {
+  const key = companyKey(company);
+  const jobs = all
+    .filter((j) => (key ? companyKey(j.company) === key : !j.company.trim()))
+    .sort((a, b) => (b.date_applied ?? b.created_at).localeCompare(a.date_applied ?? a.created_at));
+  const applied = jobs.filter((j) => j.status === "Applied");
+  const dates = applied.map((j) => j.date_applied).filter((d): d is string => Boolean(d)).sort();
+  const seen = new Set<string>();
+  const contacts = jobs
+    .flatMap((j) => contactBits(j.contact))
+    .filter((c) => {
+      const k = c.text.toLowerCase();
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  const list = (vals: string[]) => Array.from(new Set(vals.map((v) => v.trim()).filter(Boolean)));
+  return {
+    name: jobs[0]?.company.trim() || company.trim(),
+    jobs,
+    applied: applied.length,
+    interviews: jobs.filter((j) => j.response === "Called for interview" || j.stage === "Interview").length,
+    offers: jobs.filter((j) => j.response === "Offer").length,
+    rejected: jobs.filter((j) => j.response === "Rejected").length,
+    waiting: applied.filter((j) => j.response === "No response").length,
+    first: dates[0] ?? null,
+    last: dates[dates.length - 1] ?? null,
+    contacts,
+    locations: list(jobs.map((j) => j.location)),
+    sources: list(jobs.map((j) => j.source)),
+  };
+}

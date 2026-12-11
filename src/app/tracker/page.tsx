@@ -5,10 +5,11 @@ import Papa from "papaparse";
 import { ArrowDown, ArrowUp, ArrowUpDown, Download, ExternalLink, FileSpreadsheet, ListChecks, MapPin, Pencil, Plus, Search, SlidersHorizontal, Trash2, Upload, X } from "lucide-react";
 import { deleteJob, importJobs, listAnalyses, listJobs, updateJob, type AnalysisSummary } from "@/lib/db";
 import Link from "next/link";
-import { RESPONSES, STAGES, jobsToCsv, rowsToJobs, type Job, type JobInput } from "@/lib/tracker";
+import { RESPONSES, STAGES, companySummary, jobsToCsv, rowsToJobs, type Job, type JobInput } from "@/lib/tracker";
 import { gotOffer, reachedAssessment, reachedInterview } from "@/lib/insights";
 import { EmptyState, LoadingBlock, Modal, PageHeader, Spinner, useToast } from "@/components/ui";
 import { CompanyLogo } from "@/components/CompanyLogo";
+import { CompanyDetails } from "@/components/CompanyDetails";
 import { JOBS_CHANGED, JobForm, today, useAddJob } from "@/components/JobForm";
 
 const RESPONSE_STYLE: Record<string, string> = {
@@ -122,6 +123,7 @@ export default function TrackerPage() {
   const [jobs, setJobs] = useState<Job[] | null>(null);
   const [checks, setChecks] = useState<Map<string, AnalysisSummary>>(new Map());
   const [editing, setEditing] = useState<{ id: string; job: JobInput } | null>(null);
+  const [company, setCompany] = useState<string | null>(null);
   const addNew = useAddJob();
   const [importing, setImporting] = useState(false);
   const [query, setQuery] = useState("");
@@ -379,7 +381,9 @@ export default function TrackerPage() {
                               <CompanyLogo name={j.company} link={j.link} />
                               <div className="min-w-0 flex-1">
                                 <div className="flex min-w-0 items-center gap-1.5 font-semibold text-slate-900">
-                                  <span className="truncate" title={j.company}>{j.company || "Unknown company"}</span>
+                                  <button className="truncate hover:text-brand-700 hover:underline" title={`See everything at ${j.company || "this company"}`} onClick={() => setCompany(j.company)}>
+                                    {j.company || "Unknown company"}
+                                  </button>
                                   {j.link && (
                                     <a href={j.link} target="_blank" rel="noopener noreferrer" className="shrink-0 text-slate-400 hover:text-brand-600" aria-label="Open posting">
                                       <ExternalLink className="h-3.5 w-3.5" />
@@ -433,7 +437,9 @@ export default function TrackerPage() {
                         <CompanyLogo name={j.company} link={j.link} />
                         <div className="min-w-0 flex-1">
                           <div className="flex min-w-0 items-center gap-1.5">
-                            <span className="truncate font-semibold text-slate-900">{j.company || "Unknown company"}</span>
+                            <button className="truncate font-semibold text-slate-900 hover:text-brand-700" onClick={() => setCompany(j.company)}>
+                              {j.company || "Unknown company"}
+                            </button>
                             <TailoredChip check={checks.get(checkKey(j.company, j.job_title))} />
                           </div>
                           <div className="truncate text-sm text-slate-500">{j.job_title}</div>
@@ -460,6 +466,20 @@ export default function TrackerPage() {
           )}
         </>
       )}
+
+      <Modal open={company !== null && !editing} title="Company" onClose={() => setCompany(null)} wide>
+        {company !== null && (
+          <CompanyDetails
+            s={companySummary(jobs, company)}
+            onEdit={(j) => setEditing({ id: j.id, job: j })}
+            onAdd={() => {
+              const c = company;
+              setCompany(null);
+              addNew({ company: c });
+            }}
+          />
+        )}
+      </Modal>
 
       <Modal open={Boolean(editing)} title="Edit job" onClose={() => setEditing(null)} wide>
         {editing && (

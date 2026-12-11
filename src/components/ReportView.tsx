@@ -21,8 +21,8 @@ import { CompanyLogo } from "./CompanyLogo";
 import { classify, cvFileName, downloadBlob, letterToPdf, nameFromResume, plain, resumeToPdf, type LineKind } from "@/lib/resumePdf";
 import { useProfileName } from "@/lib/profile";
 import { ScoreGauge } from "./ScoreGauge";
-import { getBank, getResume, post, saveBankUsed, updateAnalysis } from "@/lib/db";
-import { isBankEmpty, type BankUsed, type MasterProfile } from "@/lib/bank";
+import { getResume, post, saveBankUsed, updateAnalysis } from "@/lib/db";
+import { type BankUsed } from "@/lib/bank";
 import Link from "next/link";
 import type { AtsResult } from "@/lib/ats";
 import type { SavedAnalysis, Match, Verdict, UsageInfo, VerdictLevel } from "@/lib/types";
@@ -107,7 +107,6 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
   const [rewrite, setRewrite] = useState(analysis.rewrite);
   const [rewriteViolations, setRewriteViolations] = useState<{ detail: string }[]>([]);
   const [coverLetter, setCoverLetter] = useState(analysis.cover_letter);
-  const [bank, setBank] = useState<MasterProfile | null>(null);
   const [bankUsed, setBankUsed] = useState<BankUsed | null>(analysis.bank_used ?? null);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -120,10 +119,6 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
   useEffect(() => {
     getResume()
       .then((r) => setResume(r.resume_text))
-      .catch(() => {});
-    // Optional: the Master Profile. Empty or missing just means "resume only".
-    getBank()
-      .then((b) => setBank(isBankEmpty(b) ? null : b))
       .catch(() => {});
   }, []);
 
@@ -139,7 +134,7 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
     // On phones the documents panel sits below: bring it into view.
     if (window.innerWidth < 1024) docs.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     try {
-      const d = await post(`/api/${kind}`, { resumeText: resume, jobTitle, company, jdText, report, bank });
+      const d = await post(`/api/${kind}`, { resumeText: resume, jobTitle, company, jdText, report });
       if (kind === "rewrite") {
         setRewrite(d.text);
         setRewriteViolations(d.valid ? [] : d.violations ?? []);
@@ -358,7 +353,7 @@ function BankUsedStrip({ used }: { used: BankUsed }) {
     <div className="mb-3 rounded-xl border border-violet-100 bg-violet-50/60 px-3.5 py-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-violet-800">
         <span className="inline-flex items-center gap-1.5">
-          <Sparkles className="h-3.5 w-3.5" /> Added from your Master Profile ({all.length})
+          <Sparkles className="h-3.5 w-3.5" /> Added from your profile ({all.length})
         </span>
         <Link href="/settings" className="font-medium text-violet-600 hover:text-violet-900">
           Edit profile
@@ -390,8 +385,8 @@ function DocEmpty({ kind, busy, onMake }: { kind: DocTab; busy: boolean; onMake:
       <h3 className="mt-3 font-semibold text-slate-900">{resume ? "Tailor your resume to this job" : "Write a cover letter"}</h3>
       <p className="mt-1 max-w-sm text-sm text-slate-500">
         {resume
-          ? "We rewrite your resume in this job's words and bring your best matches forward. Nothing is made up. If you filled in a Master Profile in Settings, the best extra skills and projects are added too."
-          : "A short letter for this job, based only on your resume. You can edit it before you download."}
+          ? "We rewrite your resume in this job's words and bring your best matches forward. It uses only what is in your profile and puts your best matches first. Nothing is made up."
+          : "A short letter for this job, based only on your profile. You can edit it before you download."}
       </p>
       <button className="btn-primary mt-4" disabled={busy} onClick={onMake}>
         {resume ? <Wand2 className="h-4 w-4" /> : <FileSignature className="h-4 w-4" />}
@@ -458,7 +453,7 @@ function PdfPreview({ text, letter }: { text: string; letter: boolean }) {
 }
 
 /** A paper-like preview that follows the PDF's layout rules. */
-function PagePreview({ text, letter }: { text: string; letter: boolean }) {
+export function PagePreview({ text, letter }: { text: string; letter: boolean }) {
   const lines = letter ? text.split("\n").map((t) => ({ kind: (t.trim() ? "text" : "blank") as LineKind, text: t })) : classify(plain(text).split("\n"));
   return (
     <div className="max-h-[calc(100vh-15rem)] min-h-[420px] overflow-auto rounded-xl bg-slate-100 p-3 sm:p-5">

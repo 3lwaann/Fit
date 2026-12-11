@@ -19,7 +19,7 @@ export interface RewriteCheck {
   violations: RewriteViolation[];
 }
 
-type Bucket = "experience" | "projects" | "education" | "skills" | "summary" | "other";
+export type Bucket = "experience" | "projects" | "education" | "skills" | "summary" | "other";
 
 const SECTION_HEADERS: { re: RegExp; bucket: Bucket }[] = [
   { re: /^(work\s+experience|professional\s+experience|employment(\s+history)?|experience|work\s+history|career\s+history)\b/i, bucket: "experience" },
@@ -111,12 +111,12 @@ function isSectionHeader(line: string): Bucket | null {
   return null;
 }
 
-interface Section {
+export interface Section {
   bucket: Bucket;
   body: string;
 }
 
-function parseSections(text: string): Section[] {
+export function parseSections(text: string): Section[] {
   const lines = text.split(/\r?\n/);
   const sections: Section[] = [];
   let cur: Section = { bucket: "other", body: "" };

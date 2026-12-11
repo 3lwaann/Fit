@@ -30,9 +30,13 @@ CRITICAL — non-negotiable honesty rules:
 const TAILOR_RULES = `
 YOUR JOB: rewrite the WHOLE resume so it is the strongest possible match for this specific opening.
 The goal is to pass applicant tracking systems, show as a strong match on LinkedIn, and get the candidate
-to the next stage. Do it by using what the candidate already has (resume and Master Profile) and saying it
+to the next stage. Do it by using what the candidate already has (their profile) and saying it
 in the job's words. Change the wording everywhere. A resume that comes back mostly unchanged is a failure.
 
+0. LENGTH: the input may be the candidate's full profile and run longer than one page. Keep the roles, projects,
+   skills and credentials that fit this job best and leave the weakest, least related ones out, so the result fits
+   about one page (roughly 450 to 750 words). Keep every section heading's meaning: a role stays under EXPERIENCE,
+   a project stays under PROJECTS.
 1. SUMMARY: always rewrite it for this job (add a "SUMMARY" section after the contact line if there is none).
    2 to 3 sentences. Open with the candidate's real title or field aimed at the target role, then the 3 or 4 things
    this job wants most that the candidate truly has, in the job's own words.
