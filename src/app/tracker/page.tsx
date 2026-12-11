@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Papa from "papaparse";
 import { ArrowDown, ArrowUp, ArrowUpDown, Download, ExternalLink, FileSpreadsheet, ListChecks, MapPin, Pencil, Plus, Search, SlidersHorizontal, Trash2, Upload, X } from "lucide-react";
-import { deleteJob, importJobs, listJobs, updateJob } from "@/lib/db";
+import { deleteJob, importJobs, listAnalyses, listJobs, updateJob, type AnalysisSummary } from "@/lib/db";
+import Link from "next/link";
 import { RESPONSES, STAGES, jobsToCsv, rowsToJobs, type Job, type JobInput } from "@/lib/tracker";
 import { gotOffer, reachedAssessment, reachedInterview } from "@/lib/insights";
 import { EmptyState, LoadingBlock, Modal, PageHeader, Spinner, useToast } from "@/components/ui";
@@ -98,9 +99,28 @@ async function readFile(file: File): Promise<JobInput[]> {
   throw new Error("Please choose a .csv or .xlsx file.");
 }
 
+const checkKey = (company: string, title: string) =>
+  `${company}|${title}`.toLowerCase().replace(/[^a-z0-9|]+/g, "");
+
+/** "Tailored" label linking a job to its check, with how many Master Profile items were added. */
+function TailoredChip({ check }: { check?: AnalysisSummary }) {
+  if (!check) return null;
+  const extra = (check.bank_used?.skills.length ?? 0) + (check.bank_used?.items.length ?? 0);
+  return (
+    <Link
+      href={`/analyze/${check.id}`}
+      className="shrink-0 rounded bg-violet-50 px-1.5 text-[11px] font-medium text-violet-700 hover:bg-violet-100"
+      title={extra ? `Tailored. ${extra} item${extra === 1 ? "" : "s"} added from your Master Profile.` : `Checked: fit ${check.fit}`}
+    >
+      {extra ? `Tailored · +${extra}` : `Fit ${check.fit}`}
+    </Link>
+  );
+}
+
 export default function TrackerPage() {
   const toast = useToast();
   const [jobs, setJobs] = useState<Job[] | null>(null);
+  const [checks, setChecks] = useState<Map<string, AnalysisSummary>>(new Map());
   const [editing, setEditing] = useState<{ id: string; job: JobInput } | null>(null);
   const addNew = useAddJob();
   const [importing, setImporting] = useState(false);
@@ -122,6 +142,14 @@ export default function TrackerPage() {
 
   useEffect(() => {
     reload().catch((e) => toast(e.message, true));
+    // Link jobs to past checks by company + title (newest check wins). Optional extra.
+    listAnalyses()
+      .then((list) => {
+        const m = new Map<string, AnalysisSummary>();
+        for (const a of [...list].reverse()) m.set(checkKey(a.company, a.job_title), a);
+        setChecks(m);
+      })
+      .catch(() => {});
     const p = new URLSearchParams(window.location.search);
     if (p.get("import")) setImporting(true);
     if (p.get("new") || p.get("company") || p.get("title")) {
@@ -360,6 +388,7 @@ export default function TrackerPage() {
                                   {j.status !== "Applied" && (
                                     <span className="shrink-0 rounded bg-amber-50 px-1.5 text-[11px] font-medium text-amber-700">Not applied</span>
                                   )}
+                                  <TailoredChip check={checks.get(checkKey(j.company, j.job_title))} />
                                 </div>
                                 <div className="flex min-w-0 items-center gap-2 text-xs text-slate-500">
                                   <span className="truncate" title={j.job_title}>{j.job_title}</span>
@@ -403,7 +432,10 @@ export default function TrackerPage() {
                       <div className="flex items-start gap-3">
                         <CompanyLogo name={j.company} link={j.link} />
                         <div className="min-w-0 flex-1">
-                          <div className="truncate font-semibold text-slate-900">{j.company || "Unknown company"}</div>
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <span className="truncate font-semibold text-slate-900">{j.company || "Unknown company"}</span>
+                            <TailoredChip check={checks.get(checkKey(j.company, j.job_title))} />
+                          </div>
                           <div className="truncate text-sm text-slate-500">{j.job_title}</div>
                           <div className="mt-0.5 text-xs text-slate-400">
                             {w.date}
