@@ -3,17 +3,19 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FileText, LayoutDashboard, ListChecks, LogOut, Plus, ScanSearch, ShieldCheck } from "lucide-react";
+import { FileText, LayoutDashboard, ListChecks, LogOut, Plus, ScanSearch, ShieldCheck, UserRound } from "lucide-react";
 import { useAddJob } from "./JobForm";
 import { isAdmin } from "@/lib/db";
 import { supabase } from "@/lib/supabase";
-import { Logo } from "./ui";
+import { Logo, Modal } from "./ui";
+import { NameForm } from "./ProfileName";
+import { useProfileName } from "@/lib/profile";
 
 const LINKS: { href: string; label: string; short?: string; icon: typeof ScanSearch }[] = [
   { href: "/dashboard", label: "Dashboard", short: "", icon: LayoutDashboard },
   { href: "/tracker", label: "Tracker", icon: ListChecks },
   { href: "/analyze", label: "Analyze & Tailor", short: "Tailor", icon: ScanSearch },
-  { href: "/profile", label: "Resume", icon: FileText },
+  { href: "/profile", label: "Profile", icon: FileText },
 ];
 
 export function Nav({ email }: { email: string }) {
@@ -22,6 +24,9 @@ export function Nav({ email }: { email: string }) {
   const menu = useRef<HTMLDivElement>(null);
   const [admin, setAdmin] = useState(false);
   const addJob = useAddJob();
+  const { name } = useProfileName();
+  const [profile, setProfile] = useState(false);
+  const initials = (name.trim() ? name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("") : email[0]) ?? "?";
 
   useEffect(() => {
     isAdmin().then(setAdmin);
@@ -41,7 +46,7 @@ export function Nav({ email }: { email: string }) {
           key={l.href}
           href={l.href}
           className={`flex items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-sm font-semibold transition ${
-            active ? "bg-brand-50 text-brand-700" : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
+            active ? "bg-brand-50 text-brand-700 ring-1 ring-brand-100" : "text-slate-500 hover:bg-slate-100/70 hover:text-slate-900"
           } ${mobile ? "flex-1 flex-col gap-1 px-1 py-1.5 text-[11px]" : ""}`}
         >
           <l.icon className={mobile ? "h-5 w-5" : "h-4 w-4"} />
@@ -68,14 +73,23 @@ export function Nav({ email }: { email: string }) {
               aria-label="Account menu"
               aria-expanded={open}
             >
-              {email[0] ?? "?"}
+              {initials}
             </button>
             {open && (
               <div className="absolute right-0 mt-2 w-64 animate-fade-up rounded-2xl border border-slate-100 bg-white p-2 shadow-lift">
                 <div className="px-3 py-2">
-                  <div className="text-xs text-slate-500">Signed in as</div>
-                  <div className="truncate text-sm font-semibold text-slate-900">{email}</div>
+                  <div className="truncate text-sm font-semibold text-slate-900">{name || "Add your name"}</div>
+                  <div className="truncate text-xs text-slate-500">{email}</div>
                 </div>
+                <button
+                  onClick={() => {
+                    setOpen(false);
+                    setProfile(true);
+                  }}
+                  className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  <UserRound className="h-4 w-4" /> Your profile
+                </button>
                 {admin && (
                   <Link
                     href="/admin"
@@ -96,6 +110,10 @@ export function Nav({ email }: { email: string }) {
           </div>
         </div>
       </header>
+      <Modal open={profile} title="Your profile" onClose={() => setProfile(false)}>
+        <NameForm autoFocus onSaved={() => setProfile(false)} />
+        <p className="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-400">Signed in as {email}</p>
+      </Modal>
       {/* Phone: tab bar at the bottom */}
       <nav className="fixed inset-x-0 bottom-0 z-40 flex gap-1 border-t border-slate-100 bg-white/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur md:hidden">
         {links(true)}

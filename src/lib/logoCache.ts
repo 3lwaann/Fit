@@ -88,7 +88,7 @@ async function flush() {
       .from("company_logos")
       .select("key, logo, updated_at")
       .in("key", keys.slice(i, i + 100));
-    for (const row of data ?? []) {
+    for (const row of Array.isArray(data) ? data : []) {
       const e = { logo: row.logo as string | null, t: Date.parse(row.updated_at as string) };
       if (!fresh(e)) continue;
       found.add(row.key as string);

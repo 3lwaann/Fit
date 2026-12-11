@@ -11,6 +11,7 @@ import {
   FileText,
   Link2,
   MapPin,
+  ScanSearch,
   Search,
   Sparkles,
   Trash2,
@@ -155,7 +156,7 @@ export default function AnalyzePage() {
 
   return (
     <div>
-      <PageHeader title="Analyze & Tailor" subtitle="See how well you fit a job, fix what's weak, and download a tailored resume." />
+      <PageHeader icon={ScanSearch} title="Analyze & Tailor" subtitle="See how well you fit a job, fix what's weak, and download a tailored resume." />
 
       {/* How it works */}
       <ol className="mb-6 hidden gap-2 sm:grid sm:grid-cols-3">

@@ -25,12 +25,29 @@ export function Logo({ size = 32 }: { size?: number }) {
 
 // ─── Page header ────────────────────────────────────────────────────────────
 
-export function PageHeader({ title, subtitle, actions }: { title: React.ReactNode; subtitle?: string; actions?: React.ReactNode }) {
+export function PageHeader({
+  title,
+  subtitle,
+  actions,
+  icon: Icon,
+}: {
+  title: React.ReactNode;
+  subtitle?: string;
+  actions?: React.ReactNode;
+  icon?: React.ComponentType<{ className?: string }>;
+}) {
   return (
-    <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}
+    <header className="mb-6 flex animate-fade-up flex-wrap items-end justify-between gap-4">
+      <div className="flex items-center gap-3.5">
+        {Icon && (
+          <span className="icon-chip hidden h-12 w-12 sm:flex">
+            <Icon className="h-6 w-6" />
+          </span>
+        )}
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">{title}</h1>
+          {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}
+        </div>
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </header>
@@ -74,7 +91,7 @@ export function Segmented<T extends string>({
   onChange: (v: T) => void;
 }) {
   return (
-    <div className="inline-flex rounded-xl bg-slate-100 p-1" role="tablist">
+    <div className="inline-flex rounded-xl border border-slate-200/70 bg-white p-1 shadow-sm" role="tablist">
       {options.map((o) => (
         <button
           key={o.value}
@@ -82,7 +99,7 @@ export function Segmented<T extends string>({
           aria-selected={value === o.value}
           onClick={() => onChange(o.value)}
           className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
-            value === o.value ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"
+            value === o.value ? "bg-brand-50 text-brand-700" : "text-slate-500 hover:text-slate-800"
           }`}
         >
           {o.label}
