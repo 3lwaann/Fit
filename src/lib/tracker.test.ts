@@ -1,5 +1,5 @@
 // Tests for tracker import, cleaning and metrics. Run with:  npm run test:tracker
-import { computeMetrics, jobsToCsv, normalizeDate, normalizeResponse, normalizeStage, rowsToJobs, roleCategory } from "./tracker";
+import { companyKey, companySummary, contactBits, computeMetrics, jobsToCsv, normalizeDate, normalizeResponse, normalizeStage, rowsToJobs, roleCategory } from "./tracker";
 import Papa from "papaparse";
 
 let passed = 0;
@@ -57,6 +57,28 @@ assert("role categories", roleCategory("Marketing Intern") === "Internship / Gra
 const csv = jobsToCsv(jobs);
 const back = rowsToJobs(Papa.parse<string[]>(csv).data)!;
 assert("CSV export re-imports the same jobs", JSON.stringify(back) === JSON.stringify(jobs));
+
+// Company details
+{
+  const mk = (company: string, extra: Record<string, unknown>) =>
+    ({ id: Math.random().toString(), created_at: "2024-01-01", company, job_title: "Analyst", source: "", link: "", date_applied: null, location: "", status: "Applied", response: "No response", stage: "None", contact: "", notes: "", ...extra }) as never;
+  assert("company names match across suffixes", companyKey("Bahrain Fintech Bay W.L.L.") === companyKey("bahrain fintech bay"));
+  assert("different companies stay apart", companyKey("Bank ABC") !== companyKey("ABC"));
+  const bits = contactBits("Sara Ali <sara@bfb.bh>, +973 3333 4444; https://linkedin.com/in/sara");
+  assert("contact split into kinds", JSON.stringify(bits.map((b) => b.kind)) === '["text","email","phone","link"]', JSON.stringify(bits));
+  const all = [
+    mk("Acme Inc.", { date_applied: "2024-03-01", response: "Rejected", contact: "hr@acme.com" }),
+    mk("acme", { date_applied: "2024-05-10", stage: "Interview", contact: "HR@acme.com" }),
+    mk("Acme", { status: "Not applied yet" }),
+    mk("Other", { date_applied: "2024-04-01" }),
+  ];
+  const s = companySummary(all, "ACME");
+  assert("all roles at the company found", s.jobs.length === 3);
+  assert("applied count skips not-applied", s.applied === 2);
+  assert("interviews and rejections counted", s.interviews === 1 && s.rejected === 1);
+  assert("first and last applied dates", s.first === "2024-03-01" && s.last === "2024-05-10");
+  assert("contacts deduped", s.contacts.length === 1 && s.contacts[0].kind === "email");
+}
 
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);
