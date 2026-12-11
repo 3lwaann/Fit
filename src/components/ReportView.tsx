@@ -117,6 +117,19 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
           </div>
         </div>
 
+        {score.requirementFit !== undefined && (
+          <p className="mt-3 text-xs text-slate-500">
+            How your fit is worked out: requirements met <b className="text-slate-700">{score.requirementFit}</b> (75%) + job keywords
+            in your resume <b className="text-slate-700">{score.keywordFit}</b> (25%)
+            {score.mustHaveCap !== undefined && (
+              <>
+                , capped at <b className="text-slate-700">{score.mustHaveCap}</b> because must-haves are missing
+              </>
+            )}
+            .
+          </p>
+        )}
+
         {/* Plain-English verdict */}
         {verdict && (
           <div className={`mt-5 rounded-xl border-l-4 ${lvl.border} ${lvl.bg} px-4 py-3`}>

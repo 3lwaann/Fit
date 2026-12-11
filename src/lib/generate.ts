@@ -49,7 +49,7 @@ export async function generateRewrite(
   const system = `You tailor an existing resume for a specific role, honestly.\n\n${GROUNDING}\n\n${REWRITE_STRUCTURE_RULES}\n\n${ATS_FORMAT}\n\nProduce a revised resume that better surfaces the candidate's genuine fit. Where you mirror JD phrasing, it must be backed by the candidate's real evidence.`;
   const baseUser = `Target role: ${jobTitle || "(unspecified)"} at ${company || "(unspecified)"}\n\nJob description:\n"""\n${jdText}\n"""\n\nEvidence the candidate genuinely has (do not exceed this):\n"""\n${strongEvidence(report) || "(see full resume)"}\n"""\n\nCurrent resume (the source of truth — do not add anything not here, do not restructure):\n"""\n${resumeText}\n"""\n\nReturn the tailored resume as plain text, keeping the same sections and every item in its original category.`;
 
-  const first = await callText({ system, user: baseUser, maxTokens: 6000, smart: true });
+  const first = await callText({ system, user: baseUser, maxTokens: 6000 });
   let check = validateRewrite(resumeText, first.data);
   if (check.ok) {
     return { text: first.data, usage: first.usage, violations: [], valid: true };
@@ -59,7 +59,7 @@ export async function generateRewrite(
   const fixUser = `${baseUser}\n\nYour previous attempt violated the in-place rules:\n${check.violations
     .map((v) => `- ${v.detail}`)
     .join("\n")}\n\nProduce a corrected version that keeps every item in its original section, invents no titles/employers/dates, and merges nothing.`;
-  const second = await callText({ system, user: fixUser, maxTokens: 6000, smart: true });
+  const second = await callText({ system, user: fixUser, maxTokens: 6000 });
   check = validateRewrite(resumeText, second.data);
   const usage = mergeUsage([first.usage, second.usage]);
   return { text: second.data, usage, violations: check.violations, valid: check.ok };

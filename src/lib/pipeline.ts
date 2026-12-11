@@ -2,6 +2,7 @@ import { Type, type Schema } from "@google/genai";
 import { callStructured } from "./llm";
 import {
   computeScore,
+  finalizeFit,
   deriveGaps,
   enforceEvidenceInvariant,
   buildOneLineRead,
@@ -192,7 +193,6 @@ export async function analyzeJd(
     user: `Job description:\n"""\n${jdText}\n"""\n\nCandidate resume:\n"""\n${resumeText}\n"""\n\nReturn the consolidated requirements (no more than ${MAX_REQUIREMENTS}, each with a verdict + cited evidence) and suggestions for the closeable partials.`,
     responseSchema: ANALYSIS_SCHEMA,
     maxTokens: 8192,
-    smart: true,
   });
 
   return {
@@ -245,8 +245,10 @@ export async function runAnalysis(
     resumeText,
   );
 
-  const score = computeScore(matches); // in code, deterministic.
-  const ceiling = computeCeiling(matches);
+  // In code, deterministic: requirements (75%) + keyword match (25%), capped by missing must-haves.
+  const ats = atsScore(resumeText, jdText);
+  const score = finalizeFit(computeScore(matches), ats.keywordScore);
+  const ceiling = finalizeFit(computeCeiling(matches), ats.keywordScore);
   const verdict = buildVerdict(matches, score, ceiling);
   const gaps = deriveGaps(matches);
   const oneLineRead = buildOneLineRead(matches, score);
@@ -275,7 +277,7 @@ export async function runAnalysis(
     gaps,
     suggestions,
     subjectiveTraits,
-    ats: atsScore(resumeText, jdText),
+    ats,
   };
 
   return { report, usage };

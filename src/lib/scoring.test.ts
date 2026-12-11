@@ -1,6 +1,6 @@
 // Minimal zero-dependency test runner for the deterministic scoring rubric.
 // Run with:  npm run test:scoring
-import { computeScore, enforceEvidenceInvariant, deriveGaps, matchValue } from "./scoring";
+import { computeScore, enforceEvidenceInvariant, deriveGaps, matchValue, finalizeFit } from "./scoring";
 import { enforceEvidenceInResume, quoteAppearsInSource } from "./evidence";
 import { computeCeiling, buildVerdict } from "./verdict";
 import type { Match } from "./types";
@@ -228,6 +228,31 @@ const RESUME =
     m({ type: "preferred", verdict: "strong", strength: 90, evidence: ["y"] }),
   ]);
   assert("all-strong is no longer an automatic 100", sc.fit === 83, String(sc.fit)); // (3*80+90)/4 = 82.5
+}
+
+// ── Final fit: keywords blended in, missing must-haves cap it ──
+{
+  console.log("\nFinal fit:");
+  const allStrong = computeScore([
+    m({ type: "must_have", verdict: "strong", evidence: ["x"] }),
+    m({ type: "must_have", verdict: "strong", evidence: ["y"] }),
+  ]);
+  const f = finalizeFit(allStrong, 60);
+  assert("perfect requirements + 60% keywords → 90, not 100", f.fit === 90, String(f.fit));
+  assert("keeps the parts", f.requirementFit === 100 && f.keywordFit === 60 && f.mustHaveCap === undefined);
+
+  const oneMissing = computeScore([
+    m({ type: "must_have", verdict: "strong", evidence: ["x"] }),
+    m({ type: "must_have", verdict: "strong", evidence: ["x"] }),
+    m({ type: "must_have", verdict: "none" }),
+    m({ type: "preferred", verdict: "strong", evidence: ["x"] }),
+  ]);
+  const g = finalizeFit(oneMissing, 100);
+  assert("one missing must-have caps at 75", g.fit === 75 && g.mustHaveCap === 75, `${g.fit} ${g.mustHaveCap}`);
+
+  const allMissing = computeScore([m({ type: "must_have", verdict: "none" }), m({ type: "must_have", verdict: "none" }), m({ type: "preferred", verdict: "strong", evidence: ["x"] })]);
+  const h = finalizeFit(allMissing, 90);
+  assert("all must-haves missing caps at 35", h.fit <= 35, String(h.fit));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

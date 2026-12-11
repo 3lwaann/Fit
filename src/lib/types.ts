@@ -57,6 +57,12 @@ export interface ScoreResult {
   /** Count of must_have requirements with a "strong" verdict. */
   mustHaveStrong: number;
   totalRequirements: number;
+  /** Before blending: the requirement-by-requirement score (0–100). */
+  requirementFit?: number;
+  /** The share of the job's key words found in the resume (0–100). */
+  keywordFit?: number;
+  /** The highest score allowed because must-haves are missing, if any. */
+  mustHaveCap?: number;
 }
 
 export interface Suggestion {
