@@ -96,10 +96,10 @@ export function StatTile({
         <Icon className="h-3.5 w-3.5 shrink-0 text-slate-400" />
       </div>
       <div className="mt-2.5 flex items-end justify-between gap-2">
-        <div className="figure animate-reveal text-[34px] leading-none sm:text-[40px]" style={{ animationDelay: `${delay + 80}ms` }}>
+        <div className="figure animate-reveal text-[28px] leading-none sm:text-[32px]" style={{ animationDelay: `${delay + 80}ms` }}>
           {value}
         </div>
-        {spark && spark.length > 1 && <Sparkline data={spark} color="#0f766e" />}
+        {spark && spark.length > 1 && <Sparkline data={spark} color="#1b2a4a" />}
       </div>
       {note && <div className="mt-1.5 truncate text-xs text-slate-500">{note}</div>}
     </div>
