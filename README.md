@@ -26,7 +26,7 @@ npm run dev                     # open http://localhost:3000
 GEMINI_API_KEY=your_gemini_key_here
 
 # Optional (default shown)
-GEMINI_MODEL=gemini-2.5-flash
+GEMINI_MODEL=gemini-3.5-flash-lite
 ```
 
 That's all the core app needs. The **"Research company"** and **"Find jobs"** features each need
@@ -127,7 +127,7 @@ The fit number is **computed in code from an explicit rubric — never asked of 
   adjacent evidence you have but haven't surfaced) is bumped to `strong`, while genuine no-evidence
   gaps stay at zero. It answers "even if I rewrite, is it worth it?". The **verdict** then keys off
   whether the *uncloseable* must-haves are central to the role — not the raw number.
-- The extract + match steps run at **temperature 0** (with thinking disabled) so the same JD gives
+- The extract + match steps run at **temperature 0** (with thinking disabled on Gemini 2.x) so the same JD gives
   the same score (±a small margin).
 
 Run the unit tests (114 tests across scoring/verdict, evidence + rewrite guards, retry policy,
@@ -148,7 +148,7 @@ Set these in `.env.local` (see [`.env.example`](./.env.example) for the annotate
 | Variable | Purpose | Default |
 | --- | --- | --- |
 | `GEMINI_API_KEY` | **Required.** Google Gemini key — free tier at [aistudio.google.com/apikey](https://aistudio.google.com/apikey) | — |
-| `GEMINI_MODEL` | Model for analysis | `gemini-2.5-flash` |
+| `GEMINI_MODEL` | Model for analysis | `gemini-3.5-flash-lite` |
 | `GEMINI_TEMPERATURE` | Temp for rewrite/cover letter (≤ 0.2; extract+match always 0) | `0` |
 | `SEARCH_PROVIDER` | Company research provider: `tavily` or `brave` | `tavily` |
 | `TAVILY_API_KEY` / `BRAVE_API_KEY` | Key for the chosen search provider (free tiers) — Phase 2 only | — |
