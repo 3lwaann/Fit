@@ -1,10 +1,11 @@
 "use client";
 
 import { createContext, useCallback, useContext, useState } from "react";
-import { CheckCircle2, ChevronDown, Link2, Wand2 } from "lucide-react";
+import { CheckCircle2, ChevronDown, Link2, PencilLine, Wand2 } from "lucide-react";
 import { addJob, post } from "@/lib/db";
 import { EMPTY_JOB, RESPONSES, STAGES, STATUSES, type JobInput } from "@/lib/tracker";
 import { CompanyLogo } from "./CompanyLogo";
+import { rememberLogo } from "@/lib/logoCache";
 import { Modal, Spinner, useToast } from "./ui";
 
 export const today = () => new Date().toISOString().slice(0, 10);
@@ -19,6 +20,7 @@ interface Posting {
   location: string;
   source: string;
   link: string;
+  logoData?: string | null;
 }
 
 /** The add/edit job form. Paste a link and it fills in the rest. */
@@ -38,6 +40,7 @@ export function JobForm({
   editing?: boolean;
 }) {
   const [more, setMore] = useState(editing);
+  const [mode, setMode] = useState<"link" | "manual">(editing ? "manual" : "link");
   const [filling, setFilling] = useState(false);
   const [fillMsg, setFillMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -58,6 +61,7 @@ export function JobForm({
         location: p.location || current.location,
         source: p.source || current.source,
       });
+      rememberLogo(p.company || current.company, p.link || url.trim(), p.logoData);
       setFillMsg({ ok: true, text: `Filled in from ${p.source || "the link"}. Check it looks right.` });
     } catch (e) {
       setFillMsg({ ok: false, text: (e as Error).message });
@@ -91,6 +95,31 @@ export function JobForm({
         onSave();
       }}
     >
+      {!editing && (
+        <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1" role="tablist" aria-label="How to add">
+          {(
+            [
+              ["link", "From a link", Wand2],
+              ["manual", "Type it in", PencilLine],
+            ] as const
+          ).map(([m, label, Icon]) => (
+            <button
+              key={m}
+              type="button"
+              role="tab"
+              aria-selected={mode === m}
+              onClick={() => setMode(m)}
+              className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-semibold transition ${
+                mode === m ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"
+              }`}
+            >
+              <Icon className="h-4 w-4" /> {label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {mode === "link" && (
       <div className="rounded-2xl bg-gradient-to-br from-indigo-50 to-violet-50 p-4">
         <label className="label flex items-center gap-1.5 text-indigo-900" htmlFor="f-link">
           <Wand2 className="h-4 w-4" /> Paste the job link to fill this in
@@ -102,7 +131,7 @@ export function JobForm({
               id="f-link"
               type="url"
               className="input bg-white pl-9"
-              placeholder="linkedin.com/jobs/view/… or any job page"
+              placeholder="LinkedIn, Indeed, Bayt, a company careers page…"
               value={value.link}
               autoFocus={!editing}
               onChange={set("link")}
@@ -125,14 +154,21 @@ export function JobForm({
           <p className={`mt-2 flex items-center gap-1.5 text-xs ${fillMsg.ok ? "text-emerald-700" : "text-slate-600"}`}>
             {fillMsg.ok && <CheckCircle2 className="h-3.5 w-3.5" />}
             {fillMsg.text}
+            {!fillMsg.ok && (
+              <button type="button" className="font-semibold text-indigo-700 underline" onClick={() => setMode("manual")}>
+                Type it in
+              </button>
+            )}
           </p>
         )}
+        <p className="mt-2 text-[11px] text-indigo-900/60">Works with LinkedIn, Indeed, Bayt, Greenhouse, Lever, Workday and most career pages.</p>
       </div>
+      )}
 
       <div className="flex items-center gap-3">
         <CompanyLogo name={value.company} link={value.link} size={40} />
         <div className="grid flex-1 gap-3 sm:grid-cols-2">
-          {field("company", "Company", { placeholder: "Acme" })}
+          {field("company", "Company", { placeholder: "Acme", autoFocus: mode === "manual" && !editing })}
           {field("job_title", "Job title", { placeholder: "Data Analyst" })}
         </div>
       </div>
@@ -141,6 +177,7 @@ export function JobForm({
         {field("location", "Location", { placeholder: "Dubai, Remote…", list: "locations" })}
         {field("source", "Found on", { placeholder: "LinkedIn", list: "sources" })}
       </div>
+      {mode === "manual" && field("link", "Job link (optional)", { type: "url", placeholder: "https://…" })}
       <datalist id="sources">
         {["LinkedIn", "Company website", "Indeed", "Bayt", "Email", "Referral", "Recruiter"].map((s) => <option key={s} value={s} />)}
       </datalist>

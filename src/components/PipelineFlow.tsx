@@ -257,7 +257,7 @@ function build(s: Insights, vertical: boolean) {
 
 const TIPS: Record<string, string> = {
   "Got a response":
-    "Tailor your resume to each job with Check a job, and apply early.",
+    "Tailor your resume to each job with Analyze & Tailor, and apply early.",
   "Assessment or interview":
     "Replies aren't turning into next steps. Follow up, and apply closer to your strengths.",
   Interview: "Practice for assessments and screening calls.",
