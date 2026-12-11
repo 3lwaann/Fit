@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FileText, LayoutDashboard, ListChecks, LogOut, ScanSearch, ShieldCheck } from "lucide-react";
+import { FileText, LayoutDashboard, ListChecks, LogOut, Plus, ScanSearch, ShieldCheck } from "lucide-react";
+import { useAddJob } from "./JobForm";
 import { isAdmin } from "@/lib/db";
 import { supabase } from "@/lib/supabase";
 import { Logo } from "./ui";
@@ -20,6 +21,7 @@ export function Nav({ email }: { email: string }) {
   const [open, setOpen] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
   const [admin, setAdmin] = useState(false);
+  const addJob = useAddJob();
 
   useEffect(() => {
     isAdmin().then(setAdmin);
@@ -51,12 +53,15 @@ export function Nav({ email }: { email: string }) {
   return (
     <>
       <header className="sticky top-0 z-40 border-b border-slate-100 bg-white/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-7xl items-center gap-6 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 md:gap-5 sm:px-6 lg:px-8">
           <Link href="/dashboard" aria-label="JobFit home">
             <Logo />
           </Link>
           <nav className="hidden flex-1 items-center gap-1 md:flex">{links(false)}</nav>
-          <div className="relative ml-auto" ref={menu}>
+          <button onClick={() => addJob()} className="btn-primary ml-auto px-3 py-2 sm:px-4" aria-label="Add job">
+            <Plus className="h-4 w-4" /> <span className="hidden sm:inline">Add job</span>
+          </button>
+          <div className="relative" ref={menu}>
             <button
               onClick={() => setOpen((o) => !o)}
               className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-600 text-sm font-bold uppercase text-white ring-4 ring-brand-50 transition hover:bg-brand-700"

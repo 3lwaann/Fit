@@ -23,7 +23,9 @@ import { computeInsights, RANGES, type Insights, type Range } from "@/lib/insigh
 import type { Job } from "@/lib/tracker";
 import { ChartCard, Columns, CountUp, HBars, RateBar, StatTile } from "@/components/Charts";
 import { PipelineFlow } from "@/components/PipelineFlow";
-import { EmptyState, Initial, LoadingBlock, PageHeader, Segmented } from "@/components/ui";
+import { EmptyState, LoadingBlock, PageHeader, Segmented } from "@/components/ui";
+import { CompanyLogo } from "@/components/CompanyLogo";
+import { JOBS_CHANGED, useAddJob } from "@/components/JobForm";
 
 function greeting() {
   const h = new Date().getHours();
@@ -44,9 +46,13 @@ export default function DashboardPage() {
   const [jobs, setJobs] = useState<Job[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [range, setRange] = useState<Range>("all");
+  const addJob = useAddJob();
 
   useEffect(() => {
-    listJobs().then(setJobs).catch((e) => setErr(e.message));
+    const load = () => listJobs().then(setJobs).catch((e) => setErr(e.message));
+    load();
+    window.addEventListener(JOBS_CHANGED, load);
+    return () => window.removeEventListener(JOBS_CHANGED, load);
   }, []);
 
   const s = useMemo(() => (jobs ? computeInsights(jobs, range) : null), [jobs, range]);
@@ -64,9 +70,9 @@ export default function DashboardPage() {
           text="Add the jobs you've applied to, or import your spreadsheet. Your stats, odds and forecast show up here."
           action={
             <>
-              <Link href="/tracker?new=1" className="btn-primary">
+              <button onClick={() => addJob()} className="btn-primary">
                 <Plus className="h-4 w-4" /> Add a job
-              </Link>
+              </button>
               <Link href="/tracker?import=1" className="btn-secondary">
                 <Upload className="h-4 w-4" /> Import CSV / Excel
               </Link>
@@ -93,9 +99,6 @@ export default function DashboardPage() {
         actions={
           <>
             <Segmented value={range} options={RANGES} onChange={setRange} />
-            <Link href="/tracker?new=1" className="btn-primary">
-              <Plus className="h-4 w-4" /> Add job
-            </Link>
           </>
         }
       />
@@ -385,7 +388,7 @@ function FollowUps({ s }: { s: Insights<Job> }) {
               className="flex animate-fade-up items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-slate-50"
               style={{ animationDelay: `${i * 50}ms` }}
             >
-              <Initial name={job.company} />
+              <CompanyLogo name={job.company} link={job.link} />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-semibold text-slate-900">{job.company || "Unknown company"}</div>
                 <div className="truncate text-xs text-slate-500">{job.job_title}</div>

@@ -32,6 +32,15 @@ export function enforceEvidenceInvariant(matches: Match[]): Match[] {
   });
 }
 
+/** Caps keep a "strength" honest: a partial can never count as a full match. */
+const STRENGTH_CAP: Record<Verdict, number> = { strong: 100, partial: 60, none: 0 };
+
+/** 0..1 credit for one match: the model's 0–100 strength (capped by verdict), else the verdict default. */
+export function matchValue(m: Match): number {
+  if (typeof m.strength !== "number" || Number.isNaN(m.strength)) return VERDICT_SCORE[m.verdict];
+  return Math.max(0, Math.min(m.strength, STRENGTH_CAP[m.verdict])) / 100;
+}
+
 export function computeScore(matches: Match[]): ScoreResult {
   let weightedSum = 0;
   let weightTotal = 0;
@@ -42,7 +51,7 @@ export function computeScore(matches: Match[]): ScoreResult {
 
   for (const m of matches) {
     const w = WEIGHT[m.type];
-    const s = VERDICT_SCORE[m.verdict];
+    const s = matchValue(m);
     weightedSum += w * s;
     weightTotal += w;
 
@@ -64,6 +73,32 @@ export function computeScore(matches: Match[]): ScoreResult {
     mustHaveCovered,
     mustHaveStrong,
     totalRequirements: matches.length,
+  };
+}
+
+// ─── Final fit: requirements + keywords, capped by missing must-haves ────────
+// The AI's judgement alone runs generous, so two checks done in code keep it honest:
+//  1. 25% of the score is the plain keyword match from the job text.
+//  2. Each missing must-have lowers the ceiling: one missing caps the score at 75,
+//     all missing caps it at 35.
+
+export const REQUIREMENT_WEIGHT = 0.75;
+
+export function mustHaveCap(score: ScoreResult): number | undefined {
+  const missing = score.mustHaveTotal - score.mustHaveCovered;
+  if (!score.mustHaveTotal || missing <= 0) return undefined;
+  return Math.round(75 - 40 * ((missing - 1) / Math.max(1, score.mustHaveTotal - 1)));
+}
+
+export function finalizeFit(score: ScoreResult, keywordFit: number): ScoreResult {
+  const blended = Math.round(score.fit * REQUIREMENT_WEIGHT + keywordFit * (1 - REQUIREMENT_WEIGHT));
+  const cap = mustHaveCap(score);
+  return {
+    ...score,
+    requirementFit: score.fit,
+    keywordFit,
+    mustHaveCap: cap !== undefined && cap < blended ? cap : undefined,
+    fit: cap === undefined ? blended : Math.min(blended, cap),
   };
 }
 

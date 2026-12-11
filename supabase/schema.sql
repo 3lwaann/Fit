@@ -93,3 +93,16 @@ revoke all on function public.is_admin() from public, anon;
 revoke all on function public.admin_users() from public, anon;
 grant execute on function public.is_admin() to authenticated;
 grant execute on function public.admin_users() to authenticated;
+
+-- ─── Resume files ───────────────────────────────────────────────────────────
+-- Keeps the original PDF you upload so the Resume page can show it.
+-- Each user can only read and write files in their own folder.
+
+insert into storage.buckets (id, name, public)
+values ('resumes', 'resumes', false)
+on conflict (id) do nothing;
+
+drop policy if exists "own resume files" on storage.objects;
+create policy "own resume files" on storage.objects for all to authenticated
+  using (bucket_id = 'resumes' and (storage.foldername(name))[1] = auth.uid()::text)
+  with check (bucket_id = 'resumes' and (storage.foldername(name))[1] = auth.uid()::text);

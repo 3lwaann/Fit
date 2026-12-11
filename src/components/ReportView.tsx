@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import Link from "next/link";
-import { Check, ChevronDown, Copy, FileSignature, Plus, Wand2, X } from "lucide-react";
-import { Spinner, useToast } from "./ui";
+import { useEffect, useMemo, useState } from "react";
+import { Check, ChevronDown, Copy, Download, Eye, EyeOff, FileSignature, Plus, Wand2, X } from "lucide-react";
+import { PdfFrame, Spinner, useToast } from "./ui";
+import { useAddJob } from "./JobForm";
+import { downloadBlob, letterToPdf, pdfName, resumeToPdf } from "@/lib/resumePdf";
 import { ScoreGauge } from "./ScoreGauge";
 import { getResume, post, updateAnalysis } from "@/lib/db";
 import type { AtsResult } from "@/lib/ats";
@@ -66,7 +67,7 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
   const realGaps = report.gaps.filter((g) => g.kind === "real");
   const actionable = report.suggestions.filter((s) => !s.requiresNewExperience);
   const subjective = report.subjectiveTraits ?? [];
-  const trackerLink = `/tracker?${new URLSearchParams({ company, title: jobTitle, link: analysis.source_url ?? "" })}`;
+  const addJob = useAddJob();
 
   async function action(kind: "rewrite" | "cover-letter") {
     setBusy(kind);
@@ -116,6 +117,19 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
           </div>
         </div>
 
+        {score.requirementFit !== undefined && (
+          <p className="mt-3 text-xs text-slate-500">
+            How your fit is worked out: requirements met <b className="text-slate-700">{score.requirementFit}</b> (75%) + job keywords
+            in your resume <b className="text-slate-700">{score.keywordFit}</b> (25%)
+            {score.mustHaveCap !== undefined && (
+              <>
+                , capped at <b className="text-slate-700">{score.mustHaveCap}</b> because must-haves are missing
+              </>
+            )}
+            .
+          </p>
+        )}
+
         {/* Plain-English verdict */}
         {verdict && (
           <div className={`mt-5 rounded-xl border-l-4 ${lvl.border} ${lvl.bg} px-4 py-3`}>
@@ -138,9 +152,9 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
           {busy === "cover-letter" ? <Spinner /> : <FileSignature className="h-4 w-4" />}
           {busy === "cover-letter" ? "Writing…" : "Write cover letter"}
         </button>
-        <Link className="btn-secondary" href={trackerLink}>
+        <button className="btn-secondary" onClick={() => addJob({ company, job_title: jobTitle, link: analysis.source_url ?? "" })}>
           <Plus className="h-4 w-4" /> Add to tracker
-        </Link>
+        </button>
       </div>
       {err && <div className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{err}</div>}
       {usage && (
@@ -239,7 +253,10 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
       {/* Rewrite output */}
       {rewrite && (
         <section className="card">
-          <h3 className="mb-2 font-semibold text-slate-900">Tailored resume</h3>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-semibold text-slate-900">Tailored resume</h3>
+            <PdfActions text={rewrite} kind="Resume" parts={[jobTitle, company]} />
+          </div>
           {rewriteViolations.length > 0 && (
             <div className="mb-3 rounded-xl bg-red-50 px-4 py-3 text-sm">
               <div className="font-semibold text-red-700">
@@ -256,9 +273,21 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
             </div>
           )}
           <p className="mb-2 text-xs text-slate-500">
-            Review it first. Your saved resume is not changed. Copy what you like into the Resume page.
+            Edit anything below, then download. The PDF is ATS friendly: one column, real text, standard font. Your saved resume isn&apos;t changed.
           </p>
-          <SideBySide original={resume} proposed={rewrite} />
+          <textarea
+            className="textarea h-[420px] font-mono text-[13px] leading-relaxed"
+            value={rewrite}
+            onChange={(e) => setRewrite(e.target.value)}
+            onBlur={() => updateAnalysis(id, { rewrite }).catch(() => {})}
+            aria-label="Tailored resume text"
+          />
+          <details className="mt-3">
+            <summary className="cursor-pointer text-sm font-medium text-slate-500 hover:text-slate-800">Compare with your original</summary>
+            <div className="mt-3">
+              <SideBySide original={resume} proposed={rewrite} />
+            </div>
+          </details>
         </section>
       )}
 
@@ -266,19 +295,57 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
       {coverLetter && (
         <section className="card">
           <div className="mb-3 flex items-center justify-between">
-            <h3 className="font-semibold text-slate-900">Cover letter draft</h3>
-            <button
-              className="btn-secondary py-1.5 text-xs"
-              onClick={() => navigator.clipboard.writeText(coverLetter).then(() => toast("Copied"))}
-            >
-              <Copy className="h-3.5 w-3.5" /> Copy
-            </button>
+            <h3 className="font-semibold text-slate-900">Cover letter</h3>
+            <PdfActions text={coverLetter} kind="Cover letter" parts={[jobTitle, company]} letter />
           </div>
-          <pre className="whitespace-pre-wrap rounded-xl bg-slate-50 p-4 font-sans text-sm leading-relaxed text-slate-800">{coverLetter}</pre>
+          <textarea
+            className="textarea h-80 text-sm leading-relaxed"
+            value={coverLetter}
+            onChange={(e) => setCoverLetter(e.target.value)}
+            onBlur={() => updateAnalysis(id, { cover_letter: coverLetter }).catch(() => {})}
+            aria-label="Cover letter text"
+          />
         </section>
       )}
 
     </div>
+  );
+}
+
+/** Preview, download and copy buttons for text that becomes a PDF. */
+function PdfActions({ text, kind, parts, letter = false }: { text: string; kind: string; parts: string[]; letter?: boolean }) {
+  const toast = useToast();
+  const [show, setShow] = useState(false);
+  const url = useMemo(() => {
+    if (!show) return null;
+    return URL.createObjectURL(letter ? letterToPdf(text, kind) : resumeToPdf(text, kind));
+  }, [show, text, kind, letter]);
+  useEffect(() => () => {
+    if (url) URL.revokeObjectURL(url);
+  }, [url]);
+
+  return (
+    <>
+      <div className="flex flex-wrap gap-2">
+        <button className="btn-secondary py-1.5 text-xs" onClick={() => navigator.clipboard.writeText(text).then(() => toast("Copied"))}>
+          <Copy className="h-3.5 w-3.5" /> Copy
+        </button>
+        <button className="btn-secondary py-1.5 text-xs" onClick={() => setShow((v) => !v)}>
+          {show ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />} {show ? "Hide PDF" : "Preview PDF"}
+        </button>
+        <button
+          className="btn-primary py-1.5 text-xs"
+          onClick={() => downloadBlob(letter ? letterToPdf(text, kind) : resumeToPdf(text, kind), pdfName(kind, ...parts))}
+        >
+          <Download className="h-3.5 w-3.5" /> Download PDF
+        </button>
+      </div>
+      {url && (
+        <div className="mt-3 basis-full">
+          <PdfFrame src={url} title={`${kind} PDF preview`} className="h-[560px]" />
+        </div>
+      )}
+    </>
   );
 }
 

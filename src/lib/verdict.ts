@@ -9,7 +9,7 @@ import type { Match, ScoreResult, ApplyVerdict } from "./types";
 
 export function computeCeiling(matches: Match[]): ScoreResult {
   const surfaced = matches.map((m) =>
-    m.verdict === "none" ? m : { ...m, verdict: "strong" as const },
+    m.verdict !== "partial" ? m : { ...m, verdict: "strong" as const, strength: m.strength == null ? undefined : 85 },
   );
   return computeScore(surfaced);
 }

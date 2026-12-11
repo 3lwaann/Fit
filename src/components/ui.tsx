@@ -198,3 +198,22 @@ export function LoadingBlock() {
     </div>
   );
 }
+
+/** Shows a PDF inline where the browser can (desktop), else an "Open PDF" button (most phones). */
+export function PdfFrame({ src, title, className = "" }: { src: string; title: string; className?: string }) {
+  const [inline, setInline] = useState(true);
+  useEffect(() => {
+    setInline((navigator as Navigator & { pdfViewerEnabled?: boolean }).pdfViewerEnabled !== false);
+  }, []);
+  if (!inline) {
+    return (
+      <div className="flex flex-col items-center rounded-xl border border-slate-100 bg-slate-50 px-6 py-12 text-center">
+        <p className="text-sm text-slate-600">Your browser opens PDFs in a new tab.</p>
+        <a href={src} target="_blank" rel="noopener noreferrer" className="btn-primary mt-3">
+          Open PDF
+        </a>
+      </div>
+    );
+  }
+  return <iframe src={src} title={title} className={`w-full rounded-xl border border-slate-100 bg-slate-50 ${className}`} />;
+}
