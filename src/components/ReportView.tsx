@@ -1,20 +1,27 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Check, ChevronDown, Copy, Download, Eye, EyeOff, FileSignature, Plus, Wand2, X } from "lucide-react";
-import { PdfFrame, Spinner, useToast } from "./ui";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Check,
+  Copy,
+  Download,
+  ExternalLink,
+  FileSignature,
+  FileText,
+  Lightbulb,
+  Plus,
+
+  Wand2,
+  X,
+} from "lucide-react";
+import { Spinner, useToast } from "./ui";
 import { useAddJob } from "./JobForm";
-import { downloadBlob, letterToPdf, pdfName, resumeToPdf } from "@/lib/resumePdf";
+import { CompanyLogo } from "./CompanyLogo";
+import { classify, downloadBlob, letterToPdf, pdfName, plain, resumeToPdf, type LineKind } from "@/lib/resumePdf";
 import { ScoreGauge } from "./ScoreGauge";
 import { getResume, post, updateAnalysis } from "@/lib/db";
 import type { AtsResult } from "@/lib/ats";
-import type {
-  SavedAnalysis,
-  Match,
-  Verdict,
-  UsageInfo,
-  VerdictLevel,
-} from "@/lib/types";
+import type { SavedAnalysis, Match, Verdict, UsageInfo, VerdictLevel } from "@/lib/types";
 
 const VERDICT_STYLE: Record<Verdict, { bg: string; text: string; label: string }> = {
   strong: { bg: "bg-emerald-50", text: "text-emerald-700", label: "Strong" },
@@ -37,16 +44,57 @@ function VerdictBadge({ v }: { v: Verdict }) {
 function TypeBadge({ type, ambiguous }: { type: string; ambiguous?: boolean }) {
   return (
     <span
-      className={`rounded-md px-1.5 py-0.5 text-[11px] font-medium ${
+      className={`whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-medium ${
         type === "must_have" ? "bg-slate-800 text-white" : "bg-slate-200 text-slate-700"
       }`}
-      title={ambiguous ? "Ambiguous in JD" : undefined}
+      title={ambiguous ? "Unclear in the job post" : undefined}
     >
       {type === "must_have" ? "must-have" : "preferred"}
       {ambiguous ? " (unclear)" : ""}
     </span>
   );
 }
+
+/** Underlined tabs with optional counts. */
+function Tabs<T extends string>({
+  value,
+  onChange,
+  tabs,
+}: {
+  value: T;
+  onChange: (v: T) => void;
+  tabs: { value: T; label: string; count?: number | string; tone?: string }[];
+}) {
+  return (
+    <div className="-mx-1 flex gap-1 overflow-x-auto border-b border-slate-100 px-1" role="tablist">
+      {tabs.map((t) => {
+        const on = t.value === value;
+        return (
+          <button
+            key={t.value}
+            role="tab"
+            aria-selected={on}
+            onClick={() => onChange(t.value)}
+            className={`-mb-px flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-semibold transition ${
+              on ? "border-brand-600 text-brand-700" : "border-transparent text-slate-500 hover:text-slate-800"
+            }`}
+          >
+            {t.label}
+            {t.count !== undefined && (
+              <span className={`rounded-full px-1.5 text-[11px] tabular-nums ${on ? "bg-brand-100 text-brand-700" : (t.tone ?? "bg-slate-100 text-slate-500")}`}>
+                {t.count}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+type FixTab = "wins" | "gaps" | "keywords" | "all";
+type DocTab = "resume" | "letter";
+type DocView = "pdf" | "edit" | "compare";
 
 export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage?: UsageInfo }) {
   const { id, report, job_title: jobTitle, company, jd_text: jdText } = analysis;
@@ -57,21 +105,29 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
   const [coverLetter, setCoverLetter] = useState(analysis.cover_letter);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [showAll, setShowAll] = useState(false);
-  const toast = useToast();
+  const [fixTab, setFixTab] = useState<FixTab>("wins");
+  const [docTab, setDocTab] = useState<DocTab>("resume");
+  const [view, setView] = useState<DocView>("pdf");
+  const docs = useRef<HTMLDivElement>(null);
+  const addJob = useAddJob();
 
   useEffect(() => {
-    getResume().then((r) => setResume(r.resume_text)).catch(() => {});
+    getResume()
+      .then((r) => setResume(r.resume_text))
+      .catch(() => {});
   }, []);
 
   const realGaps = report.gaps.filter((g) => g.kind === "real");
   const actionable = report.suggestions.filter((s) => !s.requiresNewExperience);
   const subjective = report.subjectiveTraits ?? [];
-  const addJob = useAddJob();
 
   async function action(kind: "rewrite" | "cover-letter") {
     setBusy(kind);
     setErr(null);
+    setDocTab(kind === "rewrite" ? "resume" : "letter");
+    setView("pdf");
+    // On phones the documents panel sits below: bring it into view.
+    if (window.innerWidth < 1024) docs.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     try {
       const d = await post(`/api/${kind}`, { resumeText: resume, jobTitle, company, jdText, report });
       if (kind === "rewrite") {
@@ -91,373 +147,450 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
   }
 
   const lvl = verdict ? LEVEL_STYLE[verdict.level] : LEVEL_STYLE.stretch;
+  const docText = docTab === "resume" ? rewrite : coverLetter;
+  const docBusy = busy === (docTab === "resume" ? "rewrite" : "cover-letter");
 
   return (
     <div className="space-y-5">
-      {/* Score + verdict header */}
+      {/* ── Summary ─────────────────────────────────────────────────────── */}
       <div className="card">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0 flex-1">
-            <h2 className="text-xl font-bold tracking-tight text-slate-900">
-              {jobTitle || "Untitled role"} {company && <span className="text-slate-400">· {company}</span>}
-            </h2>
-            <p className="mt-1 text-sm text-slate-600">{report.oneLineRead}</p>
-          </div>
-          <div className="grid w-full grid-cols-2 gap-3 sm:grid-cols-4">
-            <ScoreGauge value={score.fit} title="Current fit" />
-            {report.ats && <ScoreGauge value={report.ats.score} title="ATS score" subtitle="keywords and format" />}
-            {ceiling && (
-              <ScoreGauge value={ceiling.fit} title="Possible fit" subtitle="if you show all you have" />
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center">
+          <div className="min-w-0">
+            <div className="flex items-center gap-3">
+              <CompanyLogo name={company || jobTitle} link={analysis.source_url ?? undefined} size={44} />
+              <div className="min-w-0">
+                <h2 className="truncate text-xl font-bold tracking-tight text-slate-900">{jobTitle || "Untitled role"}</h2>
+                <div className="flex items-center gap-2 text-sm text-slate-500">
+                  <span className="truncate">{company || "No company"}</span>
+                  {analysis.source_url && (
+                    <a href={analysis.source_url} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-1 text-brand-600 hover:text-brand-800">
+                      <ExternalLink className="h-3.5 w-3.5" /> Job post
+                    </a>
+                  )}
+                </div>
+              </div>
+            </div>
+            {verdict ? (
+              <div className={`mt-4 rounded-xl border-l-4 ${lvl.border} ${lvl.bg} px-4 py-3`}>
+                <div className={`font-semibold ${lvl.text}`}>{verdict.headline}</div>
+                <p className="mt-1 text-sm text-slate-700">{verdict.reasoning}</p>
+              </div>
+            ) : (
+              <p className="mt-3 text-sm text-slate-600">{report.oneLineRead}</p>
             )}
-            <ScoreGauge
-              value={score.mustHaveCoverage}
-              title="Must-haves"
-              subtitle={`${score.mustHaveCovered} of ${score.mustHaveTotal} covered`}
-            />
+            {verdict && report.oneLineRead && <p className="mt-2 text-sm text-slate-500">{report.oneLineRead}</p>}
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:w-[440px]">
+            <ScoreGauge compact value={score.fit} title="Your fit" />
+            {report.ats && <ScoreGauge compact value={report.ats.score} title="ATS score" />}
+            {ceiling && <ScoreGauge compact value={ceiling.fit} title="Possible fit" subtitle="after tailoring" />}
+            <ScoreGauge compact value={score.mustHaveCoverage} title="Must-haves" subtitle={`${score.mustHaveCovered} of ${score.mustHaveTotal}`} />
           </div>
         </div>
-
         {score.requirementFit !== undefined && (
-          <p className="mt-3 text-xs text-slate-500">
-            How your fit is worked out: requirements met <b className="text-slate-700">{score.requirementFit}</b> (75%) + job keywords
-            in your resume <b className="text-slate-700">{score.keywordFit}</b> (25%)
+          <p className="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-500">
+            Fit = requirements met <b className="text-slate-700">{score.requirementFit}</b> (75%) + job keywords in your resume{" "}
+            <b className="text-slate-700">{score.keywordFit}</b> (25%)
             {score.mustHaveCap !== undefined && (
               <>
                 , capped at <b className="text-slate-700">{score.mustHaveCap}</b> because must-haves are missing
               </>
             )}
-            .
+            . Honest guidance, not a rule. The choice to apply is yours.
           </p>
-        )}
-
-        {/* Plain-English verdict */}
-        {verdict && (
-          <div className={`mt-5 rounded-xl border-l-4 ${lvl.border} ${lvl.bg} px-4 py-3`}>
-            <div className={`font-semibold ${lvl.text}`}>{verdict.headline}</div>
-            <p className="mt-1 text-sm text-slate-700">{verdict.reasoning}</p>
-            <p className="mt-1 text-[11px] text-slate-400">
-              Honest guidance, not a rule. The choice to apply is always yours.
-            </p>
-          </div>
         )}
       </div>
 
-      {/* Action buttons */}
-      <div className="flex flex-wrap gap-2">
+      {/* ── Actions ─────────────────────────────────────────────────────── */}
+      <div className="flex flex-wrap items-center gap-2">
         <button className="btn-primary" disabled={busy !== null} onClick={() => action("rewrite")}>
           {busy === "rewrite" ? <Spinner /> : <Wand2 className="h-4 w-4" />}
-          {busy === "rewrite" ? "Rewriting…" : "Tailor my resume"}
+          {busy === "rewrite" ? "Tailoring…" : rewrite ? "Tailor again" : "Tailor my resume"}
         </button>
         <button className="btn-secondary" disabled={busy !== null} onClick={() => action("cover-letter")}>
           {busy === "cover-letter" ? <Spinner /> : <FileSignature className="h-4 w-4" />}
-          {busy === "cover-letter" ? "Writing…" : "Write cover letter"}
+          {busy === "cover-letter" ? "Writing…" : coverLetter ? "New cover letter" : "Write cover letter"}
         </button>
         <button className="btn-secondary" onClick={() => addJob({ company, job_title: jobTitle, link: analysis.source_url ?? "" })}>
           <Plus className="h-4 w-4" /> Add to tracker
         </button>
+        {usage && (
+          <span className="ml-auto text-xs text-slate-400">
+            {usage.totalTokens.toLocaleString()} tokens on {usage.model}, free tier
+          </span>
+        )}
       </div>
       {err && <div className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{err}</div>}
-      {usage && (
-        <p className="text-xs text-slate-400">
-          Used about {usage.totalTokens.toLocaleString()} tokens on {usage.model}. Free with the Gemini free tier.
-        </p>
-      )}
 
-      {report.ats && <AtsSection ats={report.ats} />}
+      {/* ── Two columns: what to fix | your documents ──────────────────── */}
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-start">
+        <section className="card p-0">
+          <div className="px-5 pt-3">
+            <Tabs
+              value={fixTab}
+              onChange={setFixTab}
+              tabs={[
+                { value: "wins", label: "Quick wins", count: actionable.length },
+                { value: "gaps", label: "Gaps", count: realGaps.length, tone: realGaps.length ? "bg-red-50 text-red-600" : undefined },
+                ...(report.ats ? [{ value: "keywords" as FixTab, label: "Keywords", count: `${report.ats.keywordScore}%` }] : []),
+                { value: "all", label: "All requirements", count: report.matches.length },
+              ]}
+            />
+          </div>
+          <div className="max-h-none p-5 lg:max-h-[calc(100vh-9rem)] lg:overflow-y-auto">
+            {fixTab === "wins" && <QuickWins items={actionable} />}
+            {fixTab === "gaps" && <Gaps gaps={realGaps} subjective={subjective} />}
+            {fixTab === "keywords" && report.ats && <AtsSection ats={report.ats} />}
+            {fixTab === "all" && <MatchesList matches={report.matches} />}
+          </div>
+        </section>
 
-      {/* Actionable suggestions FIRST — the things a rewrite can actually fix */}
-      <section className="card">
-        <h3 className="mb-1 font-semibold text-slate-900">Quick wins: show what you already have ({actionable.length})</h3>
-        <p className="mb-3 text-xs text-slate-500">
-          Edits based on things already in your resume. Nothing made up.
-        </p>
-        {actionable.length === 0 ? (
-          <p className="text-sm text-slate-400">Nothing to add. Your strong matches already show.</p>
-        ) : (
-          <ul className="space-y-3">
-            {actionable.map((s, i) => (
-              <li key={i} className="rounded-xl border border-slate-200 p-4 text-sm">
-                <div className="font-medium text-slate-800">{s.requirement}</div>
-                <div className="mt-1 text-slate-700">{s.suggestion}</div>
-                <div className="mt-2 text-xs text-slate-500">
-                  <span className="font-medium text-slate-600">Based on:</span>
-                  <ul className="mt-1 list-disc pl-5">
-                    {s.basedOnEvidence.map((e, j) => (
-                      <li key={j} className="italic">&ldquo;{e}&rdquo;</li>
+        <section ref={docs} className="card scroll-mt-20 p-0 lg:sticky lg:top-20">
+          <div className="flex flex-wrap items-end justify-between gap-2 px-5 pt-3">
+            <div className="min-w-0 flex-1">
+              <Tabs
+                value={docTab}
+                onChange={(t) => {
+                  setDocTab(t);
+                  if (t === "letter" && view === "compare") setView("pdf");
+                }}
+                tabs={[
+                  { value: "resume", label: "Tailored resume" },
+                  { value: "letter", label: "Cover letter" },
+                ]}
+              />
+            </div>
+          </div>
+          <div className="p-5">
+            {docBusy ? (
+              <div className="flex h-[60vh] flex-col items-center justify-center gap-3 rounded-xl bg-slate-50 text-center">
+                <Spinner className="h-6 w-6 text-brand-600" />
+                <p className="text-sm font-medium text-slate-700">{docTab === "resume" ? "Tailoring your resume…" : "Writing your cover letter…"}</p>
+                <p className="text-xs text-slate-400">About 20 seconds. Only real things from your resume are used.</p>
+              </div>
+            ) : !docText ? (
+              <DocEmpty kind={docTab} busy={busy !== null} onMake={() => action(docTab === "resume" ? "rewrite" : "cover-letter")} />
+            ) : (
+              <>
+                {docTab === "resume" && rewriteViolations.length > 0 && (
+                  <div className="mb-3 rounded-xl bg-red-50 px-4 py-3 text-sm">
+                    <div className="font-semibold text-red-700">This version failed the honesty check and was not saved.</div>
+                    <ul className="mt-1 list-disc pl-5 text-xs text-red-700">
+                      {rewriteViolations.map((v, i) => (
+                        <li key={i}>{v.detail}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                <div className="mb-3 flex flex-wrap items-center gap-2">
+                  <div className="inline-flex rounded-xl bg-slate-100 p-1" role="tablist" aria-label="View">
+                    {(
+                      [
+                        ["pdf", "PDF preview"],
+                        ["edit", "Edit text"],
+                        ...(docTab === "resume" && resume ? [["compare", "Compare"]] : []),
+                      ] as [DocView, string][]
+                    ).map(([v, label]) => (
+                      <button
+                        key={v}
+                        role="tab"
+                        aria-selected={view === v}
+                        onClick={() => setView(v)}
+                        className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                          view === v ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"
+                        }`}
+                      >
+                        {label}
+                      </button>
                     ))}
-                  </ul>
+                  </div>
+                  <DocButtons text={docText} letter={docTab === "letter"} parts={[jobTitle, company]} />
+                </div>
+
+                {view === "pdf" && <PdfPreview text={docText} letter={docTab === "letter"} />}
+                {view === "edit" && (
+                  <>
+                    <textarea
+                      className={`textarea h-[calc(100vh-17rem)] min-h-[420px] leading-relaxed ${docTab === "resume" ? "font-mono text-[13px]" : "text-sm"}`}
+                      value={docText}
+                      onChange={(e) => (docTab === "resume" ? setRewrite(e.target.value) : setCoverLetter(e.target.value))}
+                      onBlur={() =>
+                        updateAnalysis(id, docTab === "resume" ? { rewrite } : { cover_letter: coverLetter }).catch(() => {})
+                      }
+                      aria-label={docTab === "resume" ? "Tailored resume text" : "Cover letter text"}
+                    />
+                    <p className="mt-2 text-xs text-slate-400">Changes save when you click away. Your saved resume isn&apos;t changed.</p>
+                  </>
+                )}
+                {view === "compare" && rewrite && <SideBySide original={resume} proposed={rewrite} />}
+              </>
+            )}
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function DocEmpty({ kind, busy, onMake }: { kind: DocTab; busy: boolean; onMake: () => void }) {
+  const resume = kind === "resume";
+  return (
+    <div className="flex min-h-[46vh] flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-200 px-6 py-10 text-center">
+      <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-600">
+        {resume ? <FileText className="h-6 w-6" /> : <FileSignature className="h-6 w-6" />}
+      </span>
+      <h3 className="mt-3 font-semibold text-slate-900">{resume ? "Tailor your resume to this job" : "Write a cover letter"}</h3>
+      <p className="mt-1 max-w-sm text-sm text-slate-500">
+        {resume
+          ? "We reorder and reword what you already have so it matches this job. Nothing is made up. You get an ATS friendly PDF."
+          : "A short letter for this job, based only on your resume. You can edit it before you download."}
+      </p>
+      <button className="btn-primary mt-4" disabled={busy} onClick={onMake}>
+        {resume ? <Wand2 className="h-4 w-4" /> : <FileSignature className="h-4 w-4" />}
+        {resume ? "Tailor my resume" : "Write cover letter"}
+      </button>
+    </div>
+  );
+}
+
+function DocButtons({ text, letter, parts }: { text: string; letter: boolean; parts: string[] }) {
+  const toast = useToast();
+  const kind = letter ? "Cover letter" : "Resume";
+  return (
+    <div className="ml-auto flex gap-2">
+      <button className="btn-secondary px-3 py-1.5 text-xs" onClick={() => navigator.clipboard.writeText(text).then(() => toast("Copied"))}>
+        <Copy className="h-3.5 w-3.5" /> Copy
+      </button>
+      <button
+        className="btn-primary px-3 py-1.5 text-xs"
+        onClick={() => downloadBlob(letter ? letterToPdf(text, kind) : resumeToPdf(text, kind), pdfName(kind, ...parts))}
+      >
+        <Download className="h-3.5 w-3.5" /> Download PDF
+      </button>
+    </div>
+  );
+}
+
+function PdfPreview({ text, letter }: { text: string; letter: boolean }) {
+  const [inline, setInline] = useState<boolean | null>(null);
+  useEffect(() => {
+    setInline((navigator as Navigator & { pdfViewerEnabled?: boolean }).pdfViewerEnabled !== false);
+  }, []);
+  const url = useMemo(() => {
+    const kind = letter ? "Cover letter" : "Resume";
+    return URL.createObjectURL(letter ? letterToPdf(text, kind) : resumeToPdf(text, kind));
+  }, [text, letter]);
+  useEffect(() => () => URL.revokeObjectURL(url), [url]);
+  if (inline === null) return <div className="h-[calc(100vh-15rem)] min-h-[480px] rounded-xl bg-slate-50" />;
+  if (inline) {
+    return (
+      <iframe
+        src={`${url}#toolbar=0&navpanes=0&view=FitH`}
+        title={letter ? "Cover letter PDF" : "Resume PDF"}
+        className="h-[calc(100vh-15rem)] min-h-[480px] w-full rounded-xl border border-slate-100 bg-slate-50"
+      />
+    );
+  }
+  // No built-in PDF viewer (most phones): show the same layout as a page.
+  return (
+    <div className="space-y-3">
+      <PagePreview text={text} letter={letter} />
+      <a href={url} target="_blank" rel="noopener noreferrer" className="btn-secondary w-full">
+        <ExternalLink className="h-4 w-4" /> Open the PDF
+      </a>
+    </div>
+  );
+}
+
+/** A paper-like preview that follows the PDF's layout rules. */
+function PagePreview({ text, letter }: { text: string; letter: boolean }) {
+  const lines = letter ? text.split("\n").map((t) => ({ kind: (t.trim() ? "text" : "blank") as LineKind, text: t })) : classify(plain(text).split("\n"));
+  return (
+    <div className="max-h-[calc(100vh-15rem)] min-h-[420px] overflow-auto rounded-xl bg-slate-100 p-3 sm:p-5">
+      <div className="mx-auto max-w-[640px] bg-white px-6 py-8 font-[Helvetica,Arial,sans-serif] text-[12px] leading-snug text-slate-900 shadow-sm sm:px-10">
+        {lines.map((l, i) => {
+          switch (l.kind) {
+            case "name":
+              return <div key={i} className="text-center text-xl font-bold">{l.text}</div>;
+            case "contact":
+              return <div key={i} className="text-center text-[11px] text-slate-600">{l.text}</div>;
+            case "heading":
+              return <div key={i} className="mb-1 mt-4 border-b border-slate-300 pb-0.5 text-[12px] font-bold tracking-wide">{l.text}</div>;
+            case "role":
+              return <div key={i} className="mt-2 font-bold">{l.text}</div>;
+            case "bullet":
+              return <div key={i} className="relative pl-4 before:absolute before:left-1 before:content-['•']">{l.text}</div>;
+            case "blank":
+              return <div key={i} className="h-2" />;
+            default:
+              return <div key={i}>{l.text}</div>;
+          }
+        })}
+      </div>
+    </div>
+  );
+}
+
+function QuickWins({ items }: { items: { requirement: string; suggestion: string; basedOnEvidence: string[] }[] }) {
+  if (items.length === 0) return <p className="text-sm text-slate-500">Nothing to add. Your strong matches already show.</p>;
+  return (
+    <>
+      <p className="mb-3 flex items-center gap-1.5 text-xs text-slate-500">
+        <Lightbulb className="h-3.5 w-3.5 text-amber-500" /> Things you already have but don&apos;t show well. Tailoring fixes these.
+      </p>
+      <ul className="space-y-2.5">
+        {items.map((s, i) => (
+          <li key={i} className="rounded-xl border border-slate-100 bg-slate-50/60 p-3.5 text-sm">
+            <div className="font-semibold text-slate-800">{s.requirement}</div>
+            <div className="mt-1 text-slate-600">{s.suggestion}</div>
+            {s.basedOnEvidence.length > 0 && (
+              <div className="mt-2 border-l-2 border-slate-200 pl-2.5 text-xs italic text-slate-500">
+                {s.basedOnEvidence.map((e, j) => (
+                  <div key={j}>&ldquo;{e}&rdquo;</div>
+                ))}
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function Gaps({ gaps, subjective }: { gaps: { requirement: string; reasoning: string; type: string }[]; subjective: string[] }) {
+  return (
+    <div className="space-y-5">
+      <div>
+        <p className="mb-2 text-xs text-slate-500">
+          Your resume has no proof of these. A rewrite can&apos;t fix them. Build the skill, or mention related work in a cover letter.
+        </p>
+        {gaps.length === 0 ? (
+          <p className="text-sm text-emerald-700">No real gaps. Nice.</p>
+        ) : (
+          <ul className="space-y-2">
+            {gaps.map((g, i) => (
+              <li key={i} className="flex items-start gap-2.5 rounded-xl bg-red-50/60 p-3 text-sm">
+                <X className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />
+                <div className="min-w-0">
+                  <div className="font-medium text-slate-800">
+                    {g.requirement} {g.type === "must_have" && <TypeBadge type="must_have" />}
+                  </div>
+                  {g.reasoning && <div className="mt-0.5 text-xs text-slate-500">{g.reasoning}</div>}
                 </div>
               </li>
             ))}
           </ul>
         )}
-      </section>
-
-      {/* Real gaps — collapsed into ONE grouped list, not re-listed per item */}
-      {realGaps.length > 0 && (
-        <section className="card">
-          <h3 className="mb-1 font-semibold text-red-700">
-            Gaps a rewrite can't fix ({realGaps.length})
-          </h3>
-          <p className="mb-2 text-xs text-slate-500">
-            Your resume has no proof of these. Build the skill or mention it in a cover letter. Don&apos;t make it up.
-          </p>
-          <ul className="flex flex-wrap gap-2">
-            {realGaps.map((g, i) => (
-              <li
-                key={i}
-                className="rounded-lg bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700"
-                title={g.reasoning}
-              >
-                {g.requirement}
-                {g.type === "must_have" && <span className="ml-1 font-semibold">(must-have)</span>}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {/* Subjective traits — assessed at interview, never scored */}
+      </div>
       {subjective.length > 0 && (
-        <section className="card">
-          <h3 className="mb-1 font-semibold text-slate-700">Judged at interview, not scored ({subjective.length})</h3>
-          <p className="mb-2 text-xs text-slate-500">
-            Traits the job asks for that no resume can prove. Left out of the score on purpose.
-          </p>
-          <ul className="flex flex-wrap gap-2">
+        <div>
+          <div className="mb-1 text-xs font-semibold uppercase text-slate-500">Judged at interview, not scored</div>
+          <ul className="flex flex-wrap gap-1.5">
             {subjective.map((t, i) => (
               <li key={i} className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">
                 {t}
               </li>
             ))}
           </ul>
-        </section>
-      )}
-
-      {/* Full per-requirement detail — shown ONCE, collapsible to reduce noise */}
-      <section className="card">
-        <button
-          className="flex w-full items-center justify-between text-left"
-          onClick={() => setShowAll((v) => !v)}
-        >
-          <h3 className="font-semibold text-slate-900">Every requirement ({report.matches.length})</h3>
-          <ChevronDown className={`h-5 w-5 text-slate-400 transition ${showAll ? "rotate-180" : ""}`} />
-        </button>
-        {showAll && (
-          <div className="mt-3">
-            <MatchesTable matches={report.matches} />
-          </div>
-        )}
-      </section>
-
-      {/* Rewrite output */}
-      {rewrite && (
-        <section className="card">
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-semibold text-slate-900">Tailored resume</h3>
-            <PdfActions text={rewrite} kind="Resume" parts={[jobTitle, company]} />
-          </div>
-          {rewriteViolations.length > 0 && (
-            <div className="mb-3 rounded-xl bg-red-50 px-4 py-3 text-sm">
-              <div className="font-semibold text-red-700">
-                This rewrite failed the honesty check and was not saved.
-              </div>
-              <p className="mt-1 text-xs text-red-700">
-                It restructured or invented content. Don&apos;t use it as-is:
-              </p>
-              <ul className="mt-1 list-disc pl-5 text-xs text-red-700">
-                {rewriteViolations.map((v, i) => (
-                  <li key={i}>{v.detail}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-          <p className="mb-2 text-xs text-slate-500">
-            Edit anything below, then download. The PDF is ATS friendly: one column, real text, standard font. Your saved resume isn&apos;t changed.
-          </p>
-          <textarea
-            className="textarea h-[420px] font-mono text-[13px] leading-relaxed"
-            value={rewrite}
-            onChange={(e) => setRewrite(e.target.value)}
-            onBlur={() => updateAnalysis(id, { rewrite }).catch(() => {})}
-            aria-label="Tailored resume text"
-          />
-          <details className="mt-3">
-            <summary className="cursor-pointer text-sm font-medium text-slate-500 hover:text-slate-800">Compare with your original</summary>
-            <div className="mt-3">
-              <SideBySide original={resume} proposed={rewrite} />
-            </div>
-          </details>
-        </section>
-      )}
-
-      {/* Cover letter output */}
-      {coverLetter && (
-        <section className="card">
-          <div className="mb-3 flex items-center justify-between">
-            <h3 className="font-semibold text-slate-900">Cover letter</h3>
-            <PdfActions text={coverLetter} kind="Cover letter" parts={[jobTitle, company]} letter />
-          </div>
-          <textarea
-            className="textarea h-80 text-sm leading-relaxed"
-            value={coverLetter}
-            onChange={(e) => setCoverLetter(e.target.value)}
-            onBlur={() => updateAnalysis(id, { cover_letter: coverLetter }).catch(() => {})}
-            aria-label="Cover letter text"
-          />
-        </section>
-      )}
-
-    </div>
-  );
-}
-
-/** Preview, download and copy buttons for text that becomes a PDF. */
-function PdfActions({ text, kind, parts, letter = false }: { text: string; kind: string; parts: string[]; letter?: boolean }) {
-  const toast = useToast();
-  const [show, setShow] = useState(false);
-  const url = useMemo(() => {
-    if (!show) return null;
-    return URL.createObjectURL(letter ? letterToPdf(text, kind) : resumeToPdf(text, kind));
-  }, [show, text, kind, letter]);
-  useEffect(() => () => {
-    if (url) URL.revokeObjectURL(url);
-  }, [url]);
-
-  return (
-    <>
-      <div className="flex flex-wrap gap-2">
-        <button className="btn-secondary py-1.5 text-xs" onClick={() => navigator.clipboard.writeText(text).then(() => toast("Copied"))}>
-          <Copy className="h-3.5 w-3.5" /> Copy
-        </button>
-        <button className="btn-secondary py-1.5 text-xs" onClick={() => setShow((v) => !v)}>
-          {show ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />} {show ? "Hide PDF" : "Preview PDF"}
-        </button>
-        <button
-          className="btn-primary py-1.5 text-xs"
-          onClick={() => downloadBlob(letter ? letterToPdf(text, kind) : resumeToPdf(text, kind), pdfName(kind, ...parts))}
-        >
-          <Download className="h-3.5 w-3.5" /> Download PDF
-        </button>
-      </div>
-      {url && (
-        <div className="mt-3 basis-full">
-          <PdfFrame src={url} title={`${kind} PDF preview`} className="h-[560px]" />
         </div>
       )}
-    </>
+    </div>
   );
 }
 
 function AtsSection({ ats }: { ats: AtsResult }) {
   return (
-    <section className="card">
-      <h3 className="mb-1 font-semibold text-slate-900">ATS check: {ats.score}/100</h3>
-      <p className="mb-3 text-xs text-slate-500">
-        Resume filters look for the job&apos;s key words. {ats.keywordScore}% of them are in your resume. Only add a missing
-        word if it&apos;s true for you.
+    <div className="space-y-4">
+      <p className="text-xs text-slate-500">
+        Resume filters look for the job&apos;s key words. {ats.keywordScore}% of them are in your resume. Only add a missing word if it&apos;s true for you.
       </p>
-      <div className="grid gap-4 md:grid-cols-2">
-        <div>
-          <div className="mb-1 text-xs font-semibold uppercase text-slate-500">Found in your resume ({ats.matched.length})</div>
-          <ul className="flex flex-wrap gap-1.5">
-            {ats.matched.map((k) => (
-              <li key={k} className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700"><Check className="h-3 w-3" /> {k}</li>
-            ))}
-          </ul>
-          <div className="mb-1 mt-3 text-xs font-semibold uppercase text-slate-500">Missing ({ats.missing.length})</div>
-          <ul className="flex flex-wrap gap-1.5">
-            {ats.missing.map((k) => (
-              <li key={k} className="inline-flex items-center gap-1 rounded-lg bg-red-50 px-2 py-1 text-xs font-medium text-red-700"><X className="h-3 w-3" /> {k}</li>
-            ))}
-          </ul>
-        </div>
-        <div>
-          <div className="mb-1 text-xs font-semibold uppercase text-slate-500">Format checks</div>
-          <ul className="space-y-1 text-sm">
-            {ats.checks.map((c) => (
-              <li key={c.label} className="flex gap-2">
-                <span className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${c.ok ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"}`}>
-                  {c.ok ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
-                </span>
-                <span className={c.ok ? "text-slate-700" : "text-slate-900"}>
-                  {c.label}
-                  {!c.ok && <span className="block text-xs text-slate-500">{c.tip}</span>}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
+      <div>
+        <div className="mb-1.5 text-xs font-semibold uppercase text-slate-500">Missing ({ats.missing.length})</div>
+        <ul className="flex flex-wrap gap-1.5">
+          {ats.missing.map((k) => (
+            <li key={k} className="inline-flex items-center gap-1 rounded-lg bg-red-50 px-2 py-1 text-xs font-medium text-red-700">
+              <X className="h-3 w-3" /> {k}
+            </li>
+          ))}
+        </ul>
       </div>
-    </section>
+      <div>
+        <div className="mb-1.5 text-xs font-semibold uppercase text-slate-500">Found ({ats.matched.length})</div>
+        <ul className="flex flex-wrap gap-1.5">
+          {ats.matched.map((k) => (
+            <li key={k} className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700">
+              <Check className="h-3 w-3" /> {k}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div>
+        <div className="mb-1.5 text-xs font-semibold uppercase text-slate-500">Format checks</div>
+        <ul className="grid gap-1.5 text-sm sm:grid-cols-2">
+          {ats.checks.map((c) => (
+            <li key={c.label} className="flex gap-2">
+              <span
+                className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full ${
+                  c.ok ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"
+                }`}
+              >
+                {c.ok ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
+              </span>
+              <span className={c.ok ? "text-slate-600" : "text-slate-900"}>
+                {c.label}
+                {!c.ok && <span className="block text-xs text-slate-500">{c.tip}</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
   );
 }
 
-function MatchesTable({ matches }: { matches: Match[] }) {
-  // must-haves first, then by verdict strength
+function MatchesList({ matches }: { matches: Match[] }) {
+  // Must-haves first, then weakest first.
   const order: Record<Verdict, number> = { none: 0, partial: 1, strong: 2 };
   const sorted = [...matches].sort((a, b) => {
     if (a.type !== b.type) return a.type === "must_have" ? -1 : 1;
     return order[a.verdict] - order[b.verdict];
   });
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b border-slate-200 text-left text-xs uppercase text-slate-500">
-            <th className="py-2 pr-3">Requirement</th>
-            <th className="py-2 pr-3">Type</th>
-            <th className="py-2 pr-3">Verdict</th>
-            <th className="py-2">Evidence</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sorted.map((m, i) => (
-            <tr key={i} className="border-b border-slate-100 align-top">
-              <td className="py-2 pr-3">
-                <div className="text-slate-800">{m.requirement}</div>
-                <div className="text-xs text-slate-400">{m.reasoning}</div>
-              </td>
-              <td className="py-2 pr-3 whitespace-nowrap">
-                <TypeBadge type={m.type} ambiguous={m.ambiguous} />
-              </td>
-              <td className="py-2 pr-3">
-                <VerdictBadge v={m.verdict} />
-              </td>
-              <td className="py-2">
-                {m.evidence.length === 0 ? (
-                  <span className="text-xs text-slate-400">No proof found</span>
-                ) : (
-                  <ul className="space-y-1">
-                    {m.evidence.map((e, j) => (
-                      <li key={j} className="text-xs italic text-slate-600">&ldquo;{e}&rdquo;</li>
-                    ))}
-                  </ul>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <ul className="divide-y divide-slate-100">
+      {sorted.map((m, i) => (
+        <li key={i} className="py-3 first:pt-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <VerdictBadge v={m.verdict} />
+            <TypeBadge type={m.type} ambiguous={m.ambiguous} />
+            <span className="text-sm font-medium text-slate-800">{m.requirement}</span>
+          </div>
+          {m.reasoning && <div className="mt-1 text-xs text-slate-500">{m.reasoning}</div>}
+          {m.evidence.length > 0 && (
+            <div className="mt-1.5 border-l-2 border-slate-200 pl-2.5 text-xs italic text-slate-500">
+              {m.evidence.map((e, j) => (
+                <div key={j}>&ldquo;{e}&rdquo;</div>
+              ))}
+            </div>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }
 
 function SideBySide({ original, proposed }: { original: string; proposed: string }) {
   return (
     <div className="grid gap-3 md:grid-cols-2">
-      <div>
-        <div className="mb-1 text-xs font-semibold uppercase text-slate-500">Original</div>
-        <pre className="h-96 overflow-auto whitespace-pre-wrap rounded-xl bg-slate-50 p-4 text-xs leading-relaxed text-slate-700">
-          {original}
-        </pre>
-      </div>
-      <div>
-        <div className="mb-1 text-xs font-semibold uppercase text-slate-500">Tailored</div>
-        <pre className="h-96 overflow-auto whitespace-pre-wrap rounded-xl bg-brand-50 p-4 text-xs leading-relaxed text-slate-800">
-          {proposed}
-        </pre>
-      </div>
+      {[
+        ["Original", original, "bg-slate-50 text-slate-700"],
+        ["Tailored", proposed, "bg-brand-50 text-slate-800"],
+      ].map(([label, text, tone]) => (
+        <div key={label} className="min-w-0">
+          <div className="mb-1 text-xs font-semibold uppercase text-slate-500">{label}</div>
+          <pre className={`h-[calc(100vh-17rem)] min-h-[420px] overflow-auto whitespace-pre-wrap rounded-xl p-4 text-xs leading-relaxed ${tone}`}>{text}</pre>
+        </div>
+      ))}
     </div>
   );
 }
+

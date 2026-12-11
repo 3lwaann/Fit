@@ -4,13 +4,24 @@ function band(score: number): { color: string; label: string } {
   return { color: "#dc2626", label: "Low" };
 }
 
-export function ScoreGauge({ value, title, subtitle }: { value: number; title: string; subtitle?: string }) {
+export function ScoreGauge({
+  value,
+  title,
+  subtitle,
+  compact = false,
+}: {
+  value: number;
+  title: string;
+  subtitle?: string;
+  compact?: boolean;
+}) {
   const { color, label } = band(value);
   const r = 40;
   const circ = 2 * Math.PI * r;
+  const px = compact ? 76 : 104;
   return (
-    <div className="flex flex-col items-center rounded-2xl bg-slate-50 px-4 py-4">
-      <svg width="104" height="104" viewBox="0 0 104 104" role="img" aria-label={`${title}: ${value} out of 100`}>
+    <div className={`flex flex-col items-center rounded-2xl bg-slate-50 ${compact ? "px-2 py-3" : "px-4 py-4"}`}>
+      <svg width={px} height={px} viewBox="0 0 104 104" role="img" aria-label={`${title}: ${value} out of 100`}>
         <circle cx="52" cy="52" r={r} fill="none" stroke="#e2e8f0" strokeWidth="9" />
         <circle
           cx="52"
@@ -29,8 +40,8 @@ export function ScoreGauge({ value, title, subtitle }: { value: number; title: s
           {value}
         </text>
       </svg>
-      <div className="mt-2 text-center">
-        <div className="text-sm font-semibold text-slate-800">{title}</div>
+      <div className={`text-center ${compact ? "mt-1" : "mt-2"}`}>
+        <div className={`${compact ? "text-xs" : "text-sm"} font-semibold text-slate-800`}>{title}</div>
         <div className="text-xs font-semibold" style={{ color }}>
           {label}
         </div>

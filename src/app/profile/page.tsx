@@ -158,7 +158,7 @@ export default function ProfilePage() {
               <Download className="h-4 w-4" /> ATS PDF
             </button>
             <Link href="/analyze" className="btn-primary">
-              <ScanSearch className="h-4 w-4" /> Check a job
+              <ScanSearch className="h-4 w-4" /> Analyze & Tailor
             </Link>
           </>
         }

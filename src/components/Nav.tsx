@@ -9,10 +9,10 @@ import { isAdmin } from "@/lib/db";
 import { supabase } from "@/lib/supabase";
 import { Logo } from "./ui";
 
-const LINKS = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+const LINKS: { href: string; label: string; short?: string; icon: typeof ScanSearch }[] = [
+  { href: "/dashboard", label: "Dashboard", short: "", icon: LayoutDashboard },
   { href: "/tracker", label: "Tracker", icon: ListChecks },
-  { href: "/analyze", label: "Analyze", icon: ScanSearch },
+  { href: "/analyze", label: "Analyze & Tailor", short: "Tailor", icon: ScanSearch },
   { href: "/profile", label: "Resume", icon: FileText },
 ];
 
@@ -45,7 +45,7 @@ export function Nav({ email }: { email: string }) {
           } ${mobile ? "flex-1 flex-col gap-1 px-1 py-1.5 text-[11px]" : ""}`}
         >
           <l.icon className={mobile ? "h-5 w-5" : "h-4 w-4"} />
-          {l.label}
+          {(mobile && l.short) || l.label}
         </Link>
       );
     });

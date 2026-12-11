@@ -106,3 +106,19 @@ drop policy if exists "own resume files" on storage.objects;
 create policy "own resume files" on storage.objects for all to authenticated
   using (bucket_id = 'resumes' and (storage.foldername(name))[1] = auth.uid()::text)
   with check (bucket_id = 'resumes' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- ─── Company logos ──────────────────────────────────────────────────────────
+-- Logos found once are saved here, so the app doesn't look them up again.
+-- logo is a small image (data URL), or null when none was found (tried again later).
+
+create table if not exists public.company_logos (
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  key text not null,
+  logo text check (logo is null or (logo like 'data:image/%' and length(logo) < 250000)),
+  updated_at timestamptz not null default now(),
+  primary key (user_id, key)
+);
+alter table public.company_logos enable row level security;
+drop policy if exists "own logos" on public.company_logos;
+create policy "own logos" on public.company_logos for all to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());

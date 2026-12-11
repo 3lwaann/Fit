@@ -1,5 +1,5 @@
 // Tests for reading job links. Run with:  npm run test:jobpage
-import { htmlToText, linkedInJobId, parseGenericJobPage, parseLinkedIn, sourceFromUrl } from "./jobpage";
+import { apiRouteFor, companyFromHost, htmlToText, linkedInJobId, normalizeIndeed, parseGenericJobPage, parseLinkedIn, sourceFromUrl } from "./jobpage";
 
 let passed = 0;
 let failed = 0;
@@ -58,6 +58,23 @@ const fallback = parseGenericJobPage(
 );
 assert("meta fallback", fallback.title === "Analyst role" && fallback.company === "Initech" && fallback.description.length > 200);
 assert("htmlToText", htmlToText("<p>A</p><ul><li>B</li></ul>") === "A\n- B", JSON.stringify(htmlToText("<p>A</p><ul><li>B</li></ul>")));
+
+// Any site: hiring systems with JSON APIs
+assert("Greenhouse API", apiRouteFor("https://job-boards.greenhouse.io/acme/jobs/4567")?.api === "https://boards-api.greenhouse.io/v1/boards/acme/jobs/4567");
+assert("Lever API", apiRouteFor("https://jobs.lever.co/acme/abc-123")?.api === "https://api.lever.co/v0/postings/acme/abc-123");
+assert("SmartRecruiters API", apiRouteFor("https://jobs.smartrecruiters.com/Acme/744000012345-data-analyst")?.api === "https://api.smartrecruiters.com/v1/companies/Acme/postings/744000012345");
+assert("Workday API", apiRouteFor("https://acme.wd3.myworkdayjobs.com/en-US/Careers/job/Dubai/Data-Analyst_R123")?.api === "https://acme.wd3.myworkdayjobs.com/wday/cxs/acme/Careers/job/Dubai/Data-Analyst_R123");
+assert("Workable API", apiRouteFor("https://apply.workable.com/acme/j/ABC123/")?.api === "https://apply.workable.com/api/v2/accounts/acme/jobs/ABC123");
+assert("plain site has no API", apiRouteFor("https://acme.com/careers/1") === null);
+const gh = apiRouteFor("https://boards.greenhouse.io/acme/jobs/1")!.parse({ title: "Analyst", company_name: "Acme", location: { name: "Dubai" }, content: "&lt;p&gt;Do things&lt;/p&gt;" });
+assert("Greenhouse parse", gh.title === "Analyst" && gh.location === "Dubai" && gh.description === "Do things", JSON.stringify(gh));
+assert("Indeed link cleaned", normalizeIndeed("https://ae.indeed.com/jobs?q=data&vjk=abc123") === "https://ae.indeed.com/viewjob?jk=abc123");
+assert("company from host", companyFromHost("https://careers.initech.com/jobs/1") === "Initech" && companyFromHost("https://www.indeed.com/viewjob?jk=1") === "");
+const indeed = parseGenericJobPage(
+  `<html><head><title>Data Analyst - Dubai - Indeed.com</title></head><body><nav>Menu</nav><h1>Data Analyst</h1><div class="sidebar">Similar jobs</div><div id="jobDescriptionText"><p>${"Analyse sales data. ".repeat(20)}</p><ul><li>SQL</li></ul></div></body></html>`,
+  "https://ae.indeed.com/viewjob?jk=1",
+);
+assert("Indeed page text", indeed.title === "Data Analyst" && indeed.description.includes("- SQL") && !indeed.description.includes("Menu"), indeed.title);
 
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);
