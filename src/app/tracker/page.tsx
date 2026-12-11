@@ -23,7 +23,7 @@ const RESPONSE_STYLE: Record<string, string> = {
 
 const STAGE_STYLE: Record<string, string> = {
   None: "bg-white text-slate-400 ring-1 ring-slate-200",
-  Assessment: "bg-violet-50 text-violet-700",
+  Assessment: "bg-brand-50 text-brand-700",
   Interview: "bg-amber-50 text-amber-700",
   Other: "bg-sky-50 text-sky-700",
 };
@@ -72,6 +72,29 @@ const FILTERS: { value: Filter; label: string; test: (j: Job) => boolean }[] = [
   { value: "saved", label: "Not applied yet", test: (j) => j.status !== "Applied" },
 ];
 
+const DOT: Record<string, string> = {
+  Waiting: "bg-slate-300",
+  "Not applied": "bg-amber-400",
+  "Called for interview": "bg-brand-500",
+  Interview: "bg-brand-500",
+  Assessment: "bg-sky-500",
+  Offer: "bg-emerald-500",
+  Rejected: "bg-red-500",
+  "Not interested": "bg-amber-500",
+  Other: "bg-sky-400",
+};
+const DOT_TEXT: Record<string, string> = {
+  Waiting: "text-slate-500",
+  "Not applied": "text-amber-700",
+  "Called for interview": "text-brand-700",
+  Interview: "text-brand-700",
+  Assessment: "text-sky-700",
+  Offer: "text-emerald-700",
+  Rejected: "text-red-600",
+  "Not interested": "text-amber-700",
+  Other: "text-sky-700",
+};
+
 const DAY = 86_400_000;
 function when(d: string | null) {
   if (!d) return { date: "No date", ago: "" };
@@ -112,7 +135,7 @@ function TailoredChip({ check }: { check?: AnalysisSummary }) {
   return (
     <Link
       href={`/analyze/${check.id}`}
-      className="shrink-0 rounded bg-violet-50 px-1.5 text-[11px] font-medium text-violet-700 hover:bg-violet-100"
+      className="shrink-0 rounded bg-brand-50 px-1.5 text-[11px] font-medium text-brand-700 hover:bg-brand-100"
       title={extra ? `Tailored. ${extra} item${extra === 1 ? "" : "s"} added from your Master Profile.` : `Checked: fit ${check.fit}`}
     >
       {extra ? `Tailored · +${extra}` : `Fit ${check.fit}`}
@@ -126,6 +149,7 @@ export default function TrackerPage() {
   const [checks, setChecks] = useState<Map<string, AnalysisSummary>>(new Map());
   const [editing, setEditing] = useState<{ id: string; job: JobInput } | null>(null);
   const [company, setCompany] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<Job | null>(null);
   const addNew = useAddJob();
   const [importing, setImporting] = useState(false);
   const [query, setQuery] = useState("");
@@ -248,10 +272,10 @@ export default function TrackerPage() {
         actions={
           <>
             <button className="btn-secondary" onClick={() => setImporting(true)}>
-              <Upload className="h-4 w-4" /> Import
+              <Upload className="h-4 w-4" /> <span className="hidden sm:inline">Import</span>
             </button>
             <button className="btn-secondary" onClick={exportCsv} disabled={!jobs.length}>
-              <Download className="h-4 w-4" /> Export
+              <Download className="h-4 w-4" /> <span className="hidden sm:inline">Export</span>
             </button>
           </>
         }
@@ -275,13 +299,13 @@ export default function TrackerPage() {
         />
       ) : (
         <>
-          <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="mb-3 flex flex-col gap-2 lg:mb-4 lg:flex-row lg:items-center lg:justify-between lg:gap-3">
             <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
               {FILTERS.filter((f) => f.value === "all" || counts[f.value] > 0).map((f) => (
                 <button
                   key={f.value}
                   onClick={() => setFilter(f.value)}
-                  className={`flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition ${
+                  className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-[13px] font-medium transition sm:px-3.5 sm:py-1.5 sm:text-sm ${
                     filter === f.value ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                   }`}
                 >
@@ -296,13 +320,13 @@ export default function TrackerPage() {
                 <input className="input pl-9" placeholder="Search jobs…" value={query} onChange={(e) => setQuery(e.target.value)} />
               </div>
               <button
-                className={`btn-secondary relative ${showFilters || activeFilters ? "border-indigo-200 bg-indigo-50 text-indigo-700" : ""}`}
+                className={`btn-secondary relative ${showFilters || activeFilters ? "border-brand-200 bg-brand-50 text-brand-700" : ""}`}
                 onClick={() => setShowFilters((v) => !v)}
                 aria-expanded={showFilters}
               >
-                <SlidersHorizontal className="h-4 w-4" /> Filters
+                <SlidersHorizontal className="h-4 w-4" /> <span className="hidden sm:inline">Filters</span>
                 {activeFilters > 0 && (
-                  <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-indigo-600 px-1 text-[11px] font-bold text-white">{activeFilters}</span>
+                  <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-600 px-1 text-[11px] font-bold text-white">{activeFilters}</span>
                 )}
               </button>
             </div>
@@ -429,34 +453,30 @@ export default function TrackerPage() {
                 </table>
               </div>
 
-              {/* Phone cards */}
-              <ul className="space-y-3 md:hidden">
+              {/* Phone: compact rows. Tap one to update it. */}
+              <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200/80 bg-white md:hidden">
                 {shown.map((j) => {
                   const w = when(j.date_applied);
+                  const label = j.status !== "Applied" ? "Not applied" : j.response !== "No response" ? j.response : j.stage !== "None" ? j.stage : "Waiting";
                   return (
-                    <li key={j.id} className="card p-4">
-                      <div className="flex items-start gap-3">
+                    <li key={j.id}>
+                      <button className="flex w-full items-center gap-3 px-3 py-2.5 text-left active:bg-slate-50" onClick={() => setSheet(j)}>
                         <CompanyLogo name={j.company} link={j.link} />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex min-w-0 items-center gap-1.5">
-                            <button className="truncate font-semibold text-slate-900 hover:text-brand-700" onClick={() => setCompany(j.company)}>
-                              {j.company || "Unknown company"}
-                            </button>
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-center gap-1.5">
+                            <span className="truncate text-sm font-semibold text-slate-900">{j.company || "Unknown company"}</span>
                             <TailoredChip check={checks.get(checkKey(j.company, j.job_title))} />
-                          </div>
-                          <div className="truncate text-sm text-slate-500">{j.job_title}</div>
-                          <div className="mt-0.5 text-xs text-slate-400">
-                            {w.date}
-                            {j.location && ` · ${j.location}`}
-                            {j.source && ` · ${j.source}`}
-                          </div>
-                        </div>
-                        <RowActions onEdit={() => setEditing({ id: j.id, job: j })} onDelete={() => remove(j)} />
-                      </div>
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        <PillSelect value={j.response} options={RESPONSES} className={RESPONSE_STYLE[j.response]} onChange={(v) => quickUpdate(j, { response: v })} label="Response" />
-                        <PillSelect value={j.stage} options={STAGES} className={STAGE_STYLE[j.stage]} onChange={(v) => quickUpdate(j, { stage: v })} label="Stage" />
-                      </div>
+                          </span>
+                          <span className="block truncate text-xs text-slate-500">{j.job_title}</span>
+                        </span>
+                        <span className="flex shrink-0 flex-col items-end gap-1">
+                          <span className={`flex items-center gap-1 text-[11px] font-semibold ${DOT_TEXT[label] ?? "text-slate-500"}`}>
+                            <span className={`h-1.5 w-1.5 rounded-full ${DOT[label] ?? "bg-slate-300"}`} />
+                            {label === "Called for interview" ? "Interview" : label}
+                          </span>
+                          <span className="text-[11px] text-slate-400">{w.ago || w.date}</span>
+                        </span>
+                      </button>
                     </li>
                   );
                 })}
@@ -468,6 +488,22 @@ export default function TrackerPage() {
           )}
         </>
       )}
+
+      <Modal open={sheet !== null && !editing && company === null} title={sheet?.company || "Job"} onClose={() => setSheet(null)}>
+        {sheet && (
+          <JobSheet
+            job={jobs.find((x) => x.id === sheet.id) ?? sheet}
+            onUpdate={(patch) => quickUpdate(jobs.find((x) => x.id === sheet.id) ?? sheet, patch)}
+            onEdit={() => setEditing({ id: sheet.id, job: jobs.find((x) => x.id === sheet.id) ?? sheet })}
+            onCompany={() => setCompany(sheet.company)}
+            onDelete={() => {
+              const j = jobs.find((x) => x.id === sheet.id) ?? sheet;
+              setSheet(null);
+              remove(j);
+            }}
+          />
+        )}
+      </Modal>
 
       <Modal open={company !== null && !editing} title="Company" onClose={() => setCompany(null)} wide>
         {company !== null && (
@@ -522,7 +558,7 @@ function SortHeader({
     <th className={`px-4 py-2 ${className}`} aria-sort={active ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>
       <button
         onClick={() => onSort(k)}
-        className={`-mx-1.5 inline-flex items-center gap-1 rounded-md px-1.5 py-1 transition hover:bg-slate-100 ${active ? "text-indigo-700" : ""}`}
+        className={`-mx-1.5 inline-flex items-center gap-1 rounded-md px-1.5 py-1 transition hover:bg-slate-100 ${active ? "text-brand-700" : ""}`}
       >
         {label}
         <Icon className={`h-3.5 w-3.5 ${active ? "" : "opacity-40"}`} />
@@ -546,7 +582,7 @@ function FilterSelect({
   return (
     <div>
       <label className="label text-xs" htmlFor={id}>{label}</label>
-      <select id={id} className={`input py-2 ${value ? "border-indigo-300 bg-indigo-50/40" : ""}`} value={value} onChange={(e) => onChange(e.target.value)}>
+      <select id={id} className={`input py-2 ${value ? "border-brand-300 bg-brand-50/40" : ""}`} value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">Any</option>
         {options.map((o) => (
           <option key={o} value={o}>{o === "None" ? "No stage" : o}</option>
@@ -671,6 +707,79 @@ function ImportPanel({ existing, onDone }: { existing: Job[]; onDone: (msg: stri
       <button className="btn-primary w-full" onClick={run} disabled={!file || busy}>
         {busy && <Spinner />} Import {file ? `${file.jobs.length} jobs` : ""}
       </button>
+    </div>
+  );
+}
+
+/** Phone: a job's details with one-tap updates. */
+function JobSheet({
+  job: j,
+  onUpdate,
+  onEdit,
+  onCompany,
+  onDelete,
+}: {
+  job: Job;
+  onUpdate: (patch: Partial<JobInput>) => void;
+  onEdit: () => void;
+  onCompany: () => void;
+  onDelete: () => void;
+}) {
+  const w = when(j.date_applied);
+  const chips = <T extends string>(list: readonly T[], value: string, key: "response" | "stage", style: Record<string, string>) => (
+    <div className="flex flex-wrap gap-1.5">
+      {list.map((v) => (
+        <button
+          key={v}
+          onClick={() => onUpdate({ [key]: v })}
+          className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+            value === v ? `${style[v] ?? "bg-slate-100 text-slate-700"} ring-2 ring-brand-500` : "bg-slate-50 text-slate-500 ring-1 ring-slate-200"
+          }`}
+        >
+          {v === "None" ? "No stage" : v}
+        </button>
+      ))}
+    </div>
+  );
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-3">
+        <CompanyLogo name={j.company} link={j.link} />
+        <div className="min-w-0 flex-1">
+          <div className="truncate font-semibold text-slate-900">{j.job_title || "Untitled role"}</div>
+          <div className="truncate text-xs text-slate-500">
+            {[j.status === "Applied" ? `Applied ${w.date}` : "Not applied yet", j.location, j.source].filter(Boolean).join(" · ")}
+          </div>
+        </div>
+        {j.link && (
+          <a href={j.link} target="_blank" rel="noopener noreferrer" className="btn-ghost" aria-label="Open posting">
+            <ExternalLink className="h-4 w-4" />
+          </a>
+        )}
+      </div>
+      <div>
+        <div className="eyebrow mb-1.5">Response</div>
+        {chips(RESPONSES, j.response, "response", RESPONSE_STYLE)}
+      </div>
+      <div>
+        <div className="eyebrow mb-1.5">Stage</div>
+        {chips(STAGES, j.stage, "stage", STAGE_STYLE)}
+      </div>
+      {j.status !== "Applied" && (
+        <button className="btn-secondary w-full" onClick={() => onUpdate({ status: "Applied", date_applied: j.date_applied ?? today() })}>
+          Mark as applied today
+        </button>
+      )}
+      {j.notes.trim() && <p className="whitespace-pre-line rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">{j.notes}</p>}
+      <div className="grid grid-cols-3 gap-2">
+        <button className="btn-secondary px-2" onClick={onCompany}>Company</button>
+        <button className="btn-secondary px-2" onClick={onEdit}>
+          <Pencil className="h-4 w-4" /> Edit
+        </button>
+        <button className="btn-danger px-2" onClick={onDelete}>
+          <Trash2 className="h-4 w-4" /> Delete
+        </button>
+      </div>
     </div>
   );
 }

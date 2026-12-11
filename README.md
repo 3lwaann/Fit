@@ -9,6 +9,7 @@ Track your job applications and check how well your resume fits a job.
 - **Analyze & Tailor**: paste a job link or description to get a fit score, an **ATS score** (keywords + format checks), tips, a tailored resume and a cover letter, each shown as a PDF preview next to your tips and downloadable as a clean ATS-friendly PDF. Each requirement is rated 0 to 100 against a strict rubric, then the fit score mixes in the job's keyword match (25%) and is capped when must-haves are missing, so scores are realistic instead of always 100.
 - **Profile**: the single source for every job check. Upload a PDF/DOCX resume and the app fills in the sections (contact, summary, Experience, Projects, Leadership, Skills, Education, Languages). You check and fix them, then save. The CV the app reads is built from these sections, so a job is never mistaken for a project. A live CV preview and a `your_name_cv.pdf` download are on the same page.
 - **Account settings** (avatar menu): your name and sign-in.
+- **Phone layout**: bottom tab bar (Home, Tracker, + Add job, Tailor, Profile), compact job rows with a quick-update sheet, and charts folded behind one button on Home.
 - **Tracker company details**: click a company name to see how many times you applied, interviews, offers, contacts (emails, phones, links) and every role there.
 - **Login**: each user signs in with email and password and sees only their own data.
 

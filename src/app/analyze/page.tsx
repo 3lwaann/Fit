@@ -168,7 +168,7 @@ export default function AnalyzePage() {
           const I = Icon as typeof Link2;
           return (
             <li key={i} className="flex items-center gap-3 rounded-2xl border border-slate-100 bg-white px-4 py-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-violet-500 text-white">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-500 text-white">
                 <I className="h-4 w-4" />
               </span>
               <div className="min-w-0">
@@ -182,7 +182,7 @@ export default function AnalyzePage() {
         })}
       </ol>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-6">
         <div className="card relative space-y-5">
           {busy === "analyze" && <Progress step={step} />}
 
@@ -203,10 +203,10 @@ export default function AnalyzePage() {
               <div className="flex items-center gap-2 rounded-xl bg-emerald-50/70 px-3 py-2 text-sm text-emerald-900">
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
                 <span className="min-w-0 truncate">
-                  Using your resume{resume.file ? <b className="font-semibold"> {resume.file}</b> : ""}
+                  Using your <b className="font-semibold">profile</b>
                 </span>
                 <Link href="/profile" className="ml-auto shrink-0 font-semibold text-emerald-700 hover:text-emerald-900">
-                  Change
+                  Edit
                 </Link>
               </div>
             )

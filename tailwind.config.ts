@@ -10,18 +10,21 @@ const config: Config = {
       colors: {
         // One accent color for the whole app.
         brand: {
-          50: "#eef2ff",
-          100: "#e0e7ff",
-          200: "#c7d2fe",
-          500: "#6366f1",
-          600: "#4f46e5",
-          700: "#4338ca",
-          900: "#312e81",
+          50: "#f0fdfa",
+          100: "#ccfbf1",
+          200: "#99f6e4",
+          300: "#5eead4",
+          400: "#2dd4bf",
+          500: "#14b8a6",
+          600: "#0f766e",
+          700: "#115e59",
+          800: "#134e4a",
+          900: "#042f2e",
         },
       },
       boxShadow: {
-        card: "0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px -6px rgba(15, 23, 42, 0.08)",
-        lift: "0 10px 30px -12px rgba(15, 23, 42, 0.18)",
+        card: "0 1px 2px rgba(15, 23, 42, 0.04)",
+        lift: "0 12px 32px -12px rgba(15, 23, 42, 0.22)",
       },
       keyframes: {
         "fade-up": { from: { opacity: "0", transform: "translateY(6px)" }, to: { opacity: "1", transform: "none" } },

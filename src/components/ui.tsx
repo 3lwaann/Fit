@@ -11,8 +11,8 @@ export function Logo({ size = 32 }: { size?: number }) {
       <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden>
         <defs>
           <linearGradient id="logo-g" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#6366f1" />
-            <stop offset="100%" stopColor="#8b5cf6" />
+            <stop offset="0%" stopColor="#14b8a6" />
+            <stop offset="100%" stopColor="#0f766e" />
           </linearGradient>
         </defs>
         <rect width="32" height="32" rx="9" fill="url(#logo-g)" />
@@ -37,16 +37,16 @@ export function PageHeader({
   icon?: React.ComponentType<{ className?: string }>;
 }) {
   return (
-    <header className="mb-6 flex animate-fade-up flex-wrap items-end justify-between gap-4">
-      <div className="flex items-center gap-3.5">
+    <header className="mb-4 flex animate-fade-up flex-wrap items-center justify-between gap-x-3 gap-y-2 md:mb-5 md:items-end">
+      <div className="flex min-w-0 items-center gap-3">
         {Icon && (
-          <span className="icon-chip hidden h-12 w-12 sm:flex">
-            <Icon className="h-6 w-6" />
+          <span className="icon-chip hidden h-10 w-10 sm:flex">
+            <Icon className="h-5 w-5" />
           </span>
         )}
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">{title}</h1>
-          {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}
+        <div className="min-w-0">
+          <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">{title}</h1>
+          {subtitle && <p className="mt-0.5 hidden text-sm text-slate-500 sm:block">{subtitle}</p>}
         </div>
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -91,15 +91,15 @@ export function Segmented<T extends string>({
   onChange: (v: T) => void;
 }) {
   return (
-    <div className="inline-flex rounded-xl border border-slate-200/70 bg-white p-1 shadow-sm" role="tablist">
+    <div className="inline-flex rounded-lg border border-slate-200/80 bg-white p-0.5" role="tablist">
       {options.map((o) => (
         <button
           key={o.value}
           role="tab"
           aria-selected={value === o.value}
           onClick={() => onChange(o.value)}
-          className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
-            value === o.value ? "bg-brand-50 text-brand-700" : "text-slate-500 hover:text-slate-800"
+          className={`rounded-md px-2.5 py-1 text-[13px] font-medium transition sm:px-3 sm:text-sm ${
+            value === o.value ? "bg-brand-600 text-white" : "text-slate-500 hover:text-slate-800"
           }`}
         >
           {o.label}
@@ -140,12 +140,13 @@ export function Modal({
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal aria-label={title}>
       <div className="absolute inset-0 bg-slate-900/30 backdrop-blur-[2px]" onClick={onClose} />
       <div
-        className={`relative max-h-[92vh] w-full animate-fade-up overflow-y-auto rounded-t-3xl bg-white p-6 shadow-lift sm:rounded-3xl ${
+        className={`relative max-h-[88vh] w-full animate-fade-up overflow-y-auto rounded-t-2xl bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-lift sm:rounded-2xl sm:p-6 ${
           wide ? "sm:max-w-2xl" : "sm:max-w-md"
         }`}
       >
-        <div className="mb-5 flex items-center justify-between">
-          <h2 className="text-lg font-bold text-slate-900">{title}</h2>
+        <div className="mx-auto -mt-1 mb-3 h-1 w-10 rounded-full bg-slate-200 sm:hidden" aria-hidden />
+        <div className="mb-3 flex items-center justify-between gap-3 sm:mb-5">
+          <h2 className="truncate text-base font-bold text-slate-900 sm:text-lg">{title}</h2>
           <button className="btn-ghost -mr-2" onClick={onClose} aria-label="Close">
             <X className="h-5 w-5" />
           </button>

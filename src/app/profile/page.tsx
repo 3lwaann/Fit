@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, Download, PencilLine, ScanSearch, Sparkles, UploadCloud, UserRound } from "lucide-react";
+import { AlertTriangle, Download, Eye, PencilLine, ScanSearch, Sparkles, UploadCloud, UserRound } from "lucide-react";
 import { authHeaders, getBank, getResume, post, saveBank, saveResume, saveResumeFile, type Resume } from "@/lib/db";
 import { emptyBank, isBankEmpty, normalizeBank, profileToResume, type MasterProfile } from "@/lib/bank";
 import { cvFileName, downloadBlob, nameFromResume, resumeToPdf } from "@/lib/resumePdf";
@@ -10,7 +10,7 @@ import { useProfileName } from "@/lib/profile";
 import { NameForm } from "@/components/ProfileName";
 import { ALL_SECTIONS, ProfileSections, type Section } from "@/components/ProfileEditor";
 import { PagePreview } from "@/components/ReportView";
-import { LoadingBlock, PageHeader, Spinner, useToast } from "@/components/ui";
+import { LoadingBlock, Modal, PageHeader, Spinner, useToast } from "@/components/ui";
 
 export default function ProfilePage() {
   const toast = useToast();
@@ -25,6 +25,7 @@ export default function ProfilePage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [drag, setDrag] = useState(false);
+  const [showPreview, setShowPreview] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -170,7 +171,7 @@ export default function ProfilePage() {
         {nameCard}
         {hasOldResume && (
           <div className="card flex flex-col gap-3 sm:flex-row sm:items-center">
-            <Sparkles className="h-6 w-6 shrink-0 text-violet-600" />
+            <Sparkles className="h-6 w-6 shrink-0 text-brand-600" />
             <p className="flex-1 text-sm text-slate-600">
               You already saved a resume. Turn it into profile sections so the app always knows what is a job and what is a project.
             </p>
@@ -194,10 +195,10 @@ export default function ProfilePage() {
           }}
           disabled={busy !== null}
           className={`flex w-full flex-col items-center rounded-3xl border-2 border-dashed bg-white px-6 py-16 text-center transition ${
-            drag ? "border-indigo-500 bg-indigo-50" : "border-slate-200 hover:border-indigo-300 hover:bg-slate-50"
+            drag ? "border-brand-500 bg-brand-50" : "border-slate-200 hover:border-brand-300 hover:bg-slate-50"
           }`}
         >
-          {busy ? <Spinner className="h-9 w-9 text-indigo-600" /> : <UploadCloud className="h-10 w-10 animate-float text-indigo-600" />}
+          {busy ? <Spinner className="h-9 w-9 text-brand-600" /> : <UploadCloud className="h-10 w-10 animate-float text-brand-600" />}
           <span className="mt-4 text-base font-semibold text-slate-900">{busy ?? "Upload your resume"}</span>
           <span className="mt-1 max-w-sm text-sm text-slate-500">PDF or Word. We fill in your profile from it, then you check each section.</span>
         </button>
@@ -220,8 +221,8 @@ export default function ProfilePage() {
     <div className="pb-24">
       <PageHeader icon={UserRound} title="Your profile" subtitle="Every job check and tailored CV uses this. Keep it complete and correct." />
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)] lg:items-start">
-        <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)] lg:items-start lg:gap-5">
+        <div className="order-2 min-w-0 space-y-3 lg:order-none lg:space-y-4">
           {review && (
             <div className="flex gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
               <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" />
@@ -232,7 +233,7 @@ export default function ProfilePage() {
             </div>
           )}
           {empty && hasOldResume && !review && (
-            <div className="flex flex-col gap-3 rounded-2xl border border-violet-100 bg-violet-50/60 px-4 py-3 text-sm text-slate-700 sm:flex-row sm:items-center">
+            <div className="flex flex-col gap-3 rounded-2xl border border-brand-100 bg-brand-50/60 px-4 py-3 text-sm text-slate-700 sm:flex-row sm:items-center">
               <span className="flex-1">Your saved resume isn&apos;t in these sections yet.</span>
               <button className="btn-primary py-1.5" onClick={fillFromSaved} disabled={busy !== null}>
                 {busy ? <Spinner /> : <Sparkles className="h-4 w-4" />} Fill from my resume
@@ -267,9 +268,26 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        <div className="space-y-4 lg:sticky lg:top-20">
-          {nameCard}
-          <div className="card space-y-2">
+        <div className="order-1 min-w-0 space-y-4 lg:sticky lg:top-20 lg:order-none">
+          <div className="hidden lg:block">{nameCard}</div>
+          {/* Phone: one compact row of actions */}
+          <div className="grid grid-cols-4 gap-1.5 lg:hidden">
+            {(
+              [
+                ["Upload", UploadCloud, () => input.current?.click()],
+                ["Preview", Eye, () => setShowPreview(true)],
+                ["PDF", Download, () => downloadBlob(resumeToPdf(cvText, "Resume"), cvFile)],
+              ] as const
+            ).map(([label, Icon, go]) => (
+              <button key={label} onClick={go} disabled={busy !== null || (label !== "Upload" && !cvText.trim())} className="flex flex-col items-center gap-1 rounded-xl border border-slate-200 bg-white py-2 text-[11px] font-semibold text-slate-600 active:bg-slate-50 disabled:opacity-50">
+                {label === "Upload" && busy ? <Spinner /> : <Icon className="h-4 w-4" />} {label}
+              </button>
+            ))}
+            <Link href="/analyze" className="flex flex-col items-center gap-1 rounded-xl bg-brand-600 py-2 text-[11px] font-semibold text-white">
+              <ScanSearch className="h-4 w-4" /> Tailor
+            </Link>
+          </div>
+          <div className="card hidden space-y-2 lg:block">
             <button className="btn-secondary w-full" onClick={() => input.current?.click()} disabled={busy !== null}>
               {busy ? <Spinner /> : <UploadCloud className="h-4 w-4" />} Upload a resume to fill it in
             </button>
@@ -288,7 +306,7 @@ export default function ProfilePage() {
               </Link>
             </div>
           </div>
-          <div className="card p-3">
+          <div className="card hidden p-3 lg:block">
             <div className="mb-2 flex items-center gap-1.5 px-1 text-xs font-semibold uppercase tracking-wide text-slate-500">
               <PencilLine className="h-3.5 w-3.5" /> Your CV from this profile
             </div>
@@ -300,6 +318,10 @@ export default function ProfilePage() {
           </div>
         </div>
       </div>
+
+      <Modal open={showPreview} title="Your CV" onClose={() => setShowPreview(false)} wide>
+        {cvText.trim() ? <PagePreview text={cvText} letter={false} /> : <p className="py-10 text-center text-sm text-slate-400">Fill in a section first.</p>}
+      </Modal>
 
       {dirty && (
         <div className="fixed inset-x-0 bottom-20 z-30 flex justify-center px-4 md:bottom-6">
