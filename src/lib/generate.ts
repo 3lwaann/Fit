@@ -1,6 +1,20 @@
 import { callText, mergeUsage } from "./llm";
 import { summaryText, unchangedShare, validateRewrite, type RewriteViolation } from "./rewriteGuard";
 import type { AnalysisReport, UsageInfo } from "./types";
+import { bankToPrompt, detectBankUsed, isBankEmpty, type BankUsed, type MasterProfile } from "./bank";
+
+const BANK_RULES = `
+MASTER PROFILE (extra material from the same candidate, written by them):
+- It is a second source of TRUE facts about the candidate, on top of the resume.
+- Pick only what helps for THIS job: at most 15 to 20 of its skills, and only the 1 to 3 roles or projects that match best.
+- Weave them in naturally: a matching project goes under Projects (or the closest existing section), a work role under
+  Experience in date order, skills into the Skills section, a credential under Education or Certifications.
+- You may use a summary version from it as the starting point for the SUMMARY.
+- Ignore everything in it that doesn't help for this job. The final resume must still fit on about one page
+  (roughly 450 to 750 words). Cut weak, unrelated bullets to make room.
+`.trim();
+
+const words = (t: string) => (t.trim() ? t.trim().split(/\s+/).length : 0);
 
 // ─── Tailored rewrite + cover letter ─────────────────────────────────────────
 // Both are grounded ONLY in the candidate's existing resume evidence.
@@ -82,8 +96,26 @@ export async function generateRewrite(
   company: string,
   jdText: string,
   report: AnalysisReport,
-): Promise<{ text: string; usage: UsageInfo; violations: RewriteViolation[]; valid: boolean }> {
-  const system = `You are an expert resume writer who tailors resumes to job openings, honestly.\n\n${GROUNDING}\n\n${TAILOR_RULES}\n\n${ATS_FORMAT}`;
+  bank?: MasterProfile | null,
+): Promise<{
+  text: string;
+  usage: UsageInfo;
+  violations: RewriteViolation[];
+  valid: boolean;
+  bankUsed: BankUsed | null;
+}> {
+  const bankText = bank && !isBankEmpty(bank) ? bankToPrompt(bank) : "";
+  const system = `You are an expert resume writer who tailors resumes to job openings, honestly.\n\n${GROUNDING}\n\n${TAILOR_RULES}${
+    bankText ? `\n\n${BANK_RULES}` : ""
+  }\n\n${ATS_FORMAT}`;
+  // Facts the rewrite may use: the resume, plus the Master Profile when there is one.
+  const facts = bankText ? `${resumeText}\n\n${bankText}` : resumeText;
+  const maxWords = bankText ? Math.max(800, Math.round(words(resumeText) * 1.3)) : Infinity;
+  const used = (text: string) => {
+    if (!bank || !bankText) return null;
+    const u = detectBankUsed(resumeText, bank, text);
+    return u.skills.length || u.items.length ? u : null;
+  };
   const gaps = nothingMissing(report);
   const baseUser = [
     `Target role: ${jobTitle || "(unspecified)"} at ${company || "(unspecified)"}`,
@@ -92,17 +124,20 @@ export async function generateRewrite(
     quickWins(report) && `Edits to make:\n${quickWins(report)}`,
     keywordBrief(report),
     gaps && `The candidate does NOT have these. Do not claim them: ${gaps}`,
-    `Current resume (the only source of facts):\n"""\n${resumeText}\n"""`,
+    `Current resume (${bankText ? "the base to tailor" : "the only source of facts"}):\n"""\n${resumeText}\n"""`,
+    bankText &&
+      `Master Profile (optional extra facts; pick only the most relevant):\n"""\n${bankText}\n"""`,
     `Return the full tailored resume as plain text. Rewrite the summary and every bullet for this job.`,
   ]
     .filter(Boolean)
     .join("\n\n");
 
   const first = await callText({ system, user: baseUser, maxTokens: 6000, temperature: 0.5 });
-  let check = validateRewrite(resumeText, first.data);
+  let check = validateRewrite(facts, first.data);
   const issues = tailorProblems(resumeText, first.data);
+  if (words(first.data) > maxWords) issues.push(`It is ${words(first.data)} words. Keep it to one page: under ${maxWords} words.`);
   if (check.ok && issues.length === 0) {
-    return { text: first.data, usage: first.usage, violations: [], valid: true };
+    return { text: first.data, usage: first.usage, violations: [], valid: true, bankUsed: used(first.data) };
   }
 
   // One corrective retry: feed the problems back so the model fixes them.
@@ -111,13 +146,13 @@ export async function generateRewrite(
     .map((p) => `- ${p}`)
     .join("\n")}\n\nWrite it again. Fix every problem above. Keep the facts, change the wording.`;
   const second = await callText({ system, user: fixUser, maxTokens: 6000, temperature: 0.5 });
-  check = validateRewrite(resumeText, second.data);
+  check = validateRewrite(facts, second.data);
   const usage = mergeUsage([first.usage, second.usage]);
   // If the retry broke a fact rule but the first try didn't, keep the first try.
-  if (!check.ok && validateRewrite(resumeText, first.data).ok) {
-    return { text: first.data, usage, violations: [], valid: true };
+  if (!check.ok && validateRewrite(facts, first.data).ok) {
+    return { text: first.data, usage, violations: [], valid: true, bankUsed: used(first.data) };
   }
-  return { text: second.data, usage, violations: check.violations, valid: check.ok };
+  return { text: second.data, usage, violations: check.violations, valid: check.ok, bankUsed: check.ok ? used(second.data) : null };
 }
 
 /** Ways the rewrite isn't tailored enough (empty when it's fine). */
@@ -149,10 +184,15 @@ export async function generateCoverLetter(
   company: string,
   jdText: string,
   report: AnalysisReport,
+  bank?: MasterProfile | null,
 ): Promise<{ text: string; usage: UsageInfo }> {
+  const bankText = bank && !isBankEmpty(bank) ? bankToPrompt(bank, 8000) : "";
+  const extra = bankText
+    ? `\n\nMaster Profile (more true facts from the candidate; use at most one or two items that fit this job best):\n"""\n${bankText}\n"""`
+    : "";
   const { data, usage } = await callText({
-    system: `You write a concise, honest cover letter grounded only in the candidate's real resume.\n\n${GROUNDING}\n\nThe letter should connect the candidate's genuine strengths to the role's needs, acknowledge fit honestly, and avoid generic filler. ~250-350 words.`,
-    user: `Role: ${jobTitle || "(unspecified)"} at ${company || "(unspecified)"}\n\nJob description:\n"""\n${jdText}\n"""\n\nHow the candidate matches the job:\n"""\n${matchBrief(report) || "(see full resume)"}\n"""\n\nResume (source of truth):\n"""\n${resumeText}\n"""\n\nWrite the cover letter as plain text.`,
+    system: `You write a concise, honest cover letter grounded only in the candidate's real resume${bankText ? " and Master Profile" : ""}.\n\n${GROUNDING}\n\nThe letter should connect the candidate's genuine strengths to the role's needs, acknowledge fit honestly, and avoid generic filler. ~250-350 words.`,
+    user: `Role: ${jobTitle || "(unspecified)"} at ${company || "(unspecified)"}\n\nJob description:\n"""\n${jdText}\n"""\n\nHow the candidate matches the job:\n"""\n${matchBrief(report) || "(see full resume)"}\n"""\n\nResume (source of truth):\n"""\n${resumeText}\n"""${extra}\n\nWrite the cover letter as plain text.`,
     maxTokens: 2000,
     temperature: 0.5,
   });

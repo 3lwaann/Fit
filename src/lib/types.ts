@@ -125,6 +125,8 @@ export interface SavedAnalysis {
   report: AnalysisReport;
   rewrite: string | null;
   cover_letter: string | null;
+  /** Master Profile items the tailored resume used (null/absent when none). */
+  bank_used?: { skills: string[]; items: string[] } | null;
   created_at: string;
 }
 

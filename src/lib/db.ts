@@ -3,6 +3,7 @@
 import { supabase } from "./supabase";
 import type { AnalysisReport, SavedAnalysis } from "./types";
 import { jobKey, type Job, type JobInput } from "./tracker";
+import { emptyBank, normalizeBank, type BankUsed, type MasterProfile } from "./bank";
 
 /** Throw on a database error, else return the data. */
 function check<T>(res: { data: T | null; error: { message: string } | null }): T {
@@ -39,15 +40,17 @@ export async function saveResume(resume_text: string, file_name: string | null):
 export type AnalysisSummary = Pick<SavedAnalysis, "id" | "job_title" | "company" | "created_at"> & {
   fit: number;
   ats: number | null;
+  bank_used?: BankUsed | null;
 };
 
+const SUMMARY_COLS = "id, job_title, company, created_at, fit:report->score->fit, ats:report->ats->score";
+
 export async function listAnalyses(): Promise<AnalysisSummary[]> {
-  const rows = check(
-    await supabase
-      .from("analyses")
-      .select("id, job_title, company, created_at, fit:report->score->fit, ats:report->ats->score")
-      .order("created_at", { ascending: false }),
-  );
+  const order = { ascending: false };
+  // bank_used is added by a later schema update; work without it until then.
+  const withBank = await supabase.from("analyses").select(`${SUMMARY_COLS}, bank_used`).order("created_at", order);
+  if (!withBank.error) return withBank.data as unknown as AnalysisSummary[];
+  const rows = check(await supabase.from("analyses").select(SUMMARY_COLS).order("created_at", order));
   return rows as unknown as AnalysisSummary[];
 }
 
@@ -69,8 +72,35 @@ export async function updateAnalysis(id: string, patch: Partial<Pick<SavedAnalys
   check(await supabase.from("analyses").update(patch).eq("id", id));
 }
 
+/** Remember which Master Profile items a tailored resume used. Never fails loudly. */
+export async function saveBankUsed(id: string, used: BankUsed | null) {
+  await supabase.from("analyses").update({ bank_used: used }).eq("id", id);
+}
+
 export async function deleteAnalysis(id: string) {
   check(await supabase.from("analyses").delete().eq("id", id));
+}
+
+// ─── Master Profile (optional) ──────────────────────────────────────────────
+
+/** The user's Master Profile, or an empty one (also when the table isn't set up yet). */
+export async function getBank(): Promise<MasterProfile> {
+  const { data, error } = await supabase.from("master_profiles").select("data").maybeSingle();
+  if (error || !data) return emptyBank();
+  return normalizeBank(data.data);
+}
+
+export async function saveBank(bank: MasterProfile): Promise<void> {
+  const { error } = await supabase
+    .from("master_profiles")
+    .upsert({ data: normalizeBank(bank), updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+  if (error) {
+    throw new Error(
+      /master_profiles/.test(error.message)
+        ? "Settings can't be saved yet. Run supabase/schema.sql in Supabase once, then try again."
+        : error.message,
+    );
+  }
 }
 
 // ─── Jobs ───────────────────────────────────────────────────────────────────

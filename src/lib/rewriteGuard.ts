@@ -79,14 +79,35 @@ function dateRanges(text: string): Set<string> {
 
 // ── Section parsing ─────────────────────────────────────────────────────────────
 
+// Words that name a section anywhere in a short heading ("Relevant Experience",
+// "Internships & Work", "Academic Projects"). Checked in this order.
+const HEADER_WORDS: { re: RegExp; bucket: Bucket }[] = [
+  { re: /\b(summary|profile|objective|about me)\b/i, bucket: "summary" },
+  { re: /\b(experience|experiences|employment|internships?|work history|career history|positions?|jobs?)\b/i, bucket: "experience" },
+  { re: /\bprojects?\b|\bportfolio\b/i, bucket: "projects" },
+  { re: /\b(education|academic background|qualifications?)\b/i, bucket: "education" },
+  { re: /\b(skills?|competenc(y|ies)|tools|technologies|expertise)\b/i, bucket: "skills" },
+  { re: /\b(certifications?|certificates?|licen[cs]es?|awards?|honou?rs|achievements|languages?|volunteer(ing)?|activities|leadership|interests|courses|training|publications|references|extracurricular)\b/i, bucket: "other" },
+];
+
+const ROLE_WORDS =
+  /\b(manager|coordinator|intern|trainee|analyst|assistant|officer|lead|engineer|designer|developer|specialist|associate|consultant|director|executive|head|representative|administrator|scientist|researcher|accountant|advisor|ambassador|member|president|founder|volunteer at)\b/i;
+
 function isSectionHeader(line: string): Bucket | null {
-  const t = line.trim();
-  if (!t || t.length > 40) return null;
-  const wordCount = t.split(/\s+/).length;
-  if (wordCount > 4) return null;
-  // A header usually has no sentence punctuation / bullets.
-  if (/^[-*•◦\d]/.test(t)) return null;
+  const t = line.trim().replace(/:$/, "");
+  if (!t || t.length > 48) return null;
+  if (t.split(/\s+/).length > 5) return null;
+  // A header has no sentence punctuation, separators or bullets.
+  if (/^[-*•◦\d]/.test(t) || /[|,.;]|\s[–—-]\s/.test(t) || /\b(19|20)\d{2}\b/.test(t)) return null;
   for (const h of SECTION_HEADERS) if (h.re.test(t)) return h.bucket;
+  // Headings are usually in capitals or title case; only then guess from the words.
+  const letters = t.replace(/[^A-Za-z]/g, "");
+  const caps = letters.length >= 3 && letters === letters.toUpperCase();
+  const title = t.split(/\s+/).every((w) => /^[A-Z&/(]/.test(w) || /^(and|of|the|&|in|for)$/i.test(w));
+  if (!caps && !title) return null;
+  // "Project Manager" or "Experience Designer" is a job title, not a heading.
+  if (ROLE_WORDS.test(t)) return null;
+  for (const h of HEADER_WORDS) if (h.re.test(t)) return h.bucket;
   return null;
 }
 
@@ -201,7 +222,13 @@ export function validateRewrite(original: string, proposed: string): RewriteChec
   // with Experience/Skills/etc.) so shared skills like "SQL" never trip the check.
   const origSecs = parseSections(original);
   const propSecs = parseSections(proposed);
-  const origProjectAnchors = anchors(bucketText(origSecs, "projects"));
+  // Project NAMES only (title lines), not the verbs that start their bullets.
+  const titleLines = (t: string) =>
+    t
+      .split(/\r?\n/)
+      .filter((l) => l.trim() && !/^\s*[-*•◦▪]/.test(l))
+      .join("\n");
+  const origProjectAnchors = anchors(titleLines(bucketText(origSecs, "projects")));
   const elsewhere = new Set<string>([
     ...anchors(bucketText(origSecs, "experience")),
     ...anchors(bucketText(origSecs, "skills")),
@@ -209,7 +236,9 @@ export function validateRewrite(original: string, proposed: string): RewriteChec
     ...anchors(bucketText(origSecs, "other")),
     ...anchors(bucketText(origSecs, "summary")),
   ]);
-  const projectsOnly = [...origProjectAnchors].filter((a) => !elsewhere.has(a));
+  // Without an Experience section in the original we can't tell where things belonged.
+  const origHasExperience = bucketText(origSecs, "experience").trim().length > 0;
+  const projectsOnly = origHasExperience ? [...origProjectAnchors].filter((a) => !elsewhere.has(a)) : [];
   const propExperienceText = normWs(bucketText(propSecs, "experience"));
   for (const a of projectsOnly) {
     if (a.length >= 3 && propExperienceText.includes(a)) {

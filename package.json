@@ -19,7 +19,8 @@
     "test:jobpage": "tsx src/lib/jobpage.test.ts",
     "test:pdf": "tsx src/lib/resumePdf.test.ts",
     "test:insights": "tsx src/lib/insights.test.ts",
-    "test": "tsx src/lib/scoring.test.ts && tsx src/lib/rewriteGuard.test.ts && tsx src/lib/llm.test.ts && tsx src/lib/tracker.test.ts && tsx src/lib/ats.test.ts && tsx src/lib/insights.test.ts && tsx src/lib/jobpage.test.ts && tsx src/lib/resumePdf.test.ts",
+    "test:bank": "tsx src/lib/bank.test.ts",
+    "test": "tsx src/lib/scoring.test.ts && tsx src/lib/rewriteGuard.test.ts && tsx src/lib/llm.test.ts && tsx src/lib/tracker.test.ts && tsx src/lib/ats.test.ts && tsx src/lib/insights.test.ts && tsx src/lib/jobpage.test.ts && tsx src/lib/resumePdf.test.ts && tsx src/lib/bank.test.ts",
     "check:extract": "tsx scripts/check-extraction.ts"
   },
   "dependencies": {
