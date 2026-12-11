@@ -3,12 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FileText, LayoutDashboard, ListChecks, LogOut, Plus, ScanSearch, ShieldCheck, UserRound } from "lucide-react";
+import { FileText, LayoutDashboard, ListChecks, LogOut, Plus, ScanSearch, Settings, ShieldCheck } from "lucide-react";
 import { useAddJob } from "./JobForm";
 import { isAdmin } from "@/lib/db";
 import { supabase } from "@/lib/supabase";
-import { Logo, Modal } from "./ui";
-import { NameForm } from "./ProfileName";
+import { Logo } from "./ui";
 import { useProfileName } from "@/lib/profile";
 
 const LINKS: { href: string; label: string; short?: string; icon: typeof ScanSearch }[] = [
@@ -25,7 +24,6 @@ export function Nav({ email }: { email: string }) {
   const [admin, setAdmin] = useState(false);
   const addJob = useAddJob();
   const { name } = useProfileName();
-  const [profile, setProfile] = useState(false);
   const initials = (name.trim() ? name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("") : email[0]) ?? "?";
 
   useEffect(() => {
@@ -81,15 +79,13 @@ export function Nav({ email }: { email: string }) {
                   <div className="truncate text-sm font-semibold text-slate-900">{name || "Add your name"}</div>
                   <div className="truncate text-xs text-slate-500">{email}</div>
                 </div>
-                <button
-                  onClick={() => {
-                    setOpen(false);
-                    setProfile(true);
-                  }}
+                <Link
+                  href="/settings"
+                  onClick={() => setOpen(false)}
                   className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 >
-                  <UserRound className="h-4 w-4" /> Your profile
-                </button>
+                  <Settings className="h-4 w-4" /> Account settings
+                </Link>
                 {admin && (
                   <Link
                     href="/admin"
@@ -110,10 +106,6 @@ export function Nav({ email }: { email: string }) {
           </div>
         </div>
       </header>
-      <Modal open={profile} title="Your profile" onClose={() => setProfile(false)}>
-        <NameForm autoFocus onSaved={() => setProfile(false)} />
-        <p className="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-400">Signed in as {email}</p>
-      </Modal>
       {/* Phone: tab bar at the bottom */}
       <nav className="fixed inset-x-0 bottom-0 z-40 flex gap-1 border-t border-slate-100 bg-white/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur md:hidden">
         {links(true)}

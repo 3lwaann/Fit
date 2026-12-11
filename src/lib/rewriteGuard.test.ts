@@ -167,5 +167,61 @@ SQL, Python, Tableau, Stakeholder communication
   assert("full rewrite passes the guard (soft skill added)", validateRewrite(withSummary, rewritten).ok, JSON.stringify(validateRewrite(withSummary, rewritten).violations));
 }
 
+
+// ── Headings the old check missed ("Relevant Experience" after "Projects") ──
+{
+  const original = `Ali Nadeer
+ali@x.com | Bahrain
+
+ACADEMIC PROJECTS
+Market Entry Study | University of Bahrain (2023)
+- Analysed the fintech market for a new product
+
+RELEVANT EXPERIENCE
+Business Development Analyst | Bahrain FinTech Bay | 2024 - Present
+- Prepared partner reports
+Research Intern | Nadher Media | 2023 - 2024
+- Researched audience trends
+Events Management Intern | INJAZ Bahrain | 2022 - 2023
+- Ran a youth program for 200 students
+
+SKILLS
+Excel, Research`;
+  const rewritten = `Ali Nadeer
+ali@x.com | Bahrain
+
+SUMMARY
+Business development analyst with fintech research and partner reporting experience.
+
+EXPERIENCE
+Business Development Analyst | Bahrain FinTech Bay | 2024 - Present
+- Delivered partner performance reporting
+Research Intern | Nadher Media | 2023 - 2024
+- Analysed audience trends to guide content
+Events Management Intern | INJAZ Bahrain | 2022 - 2023
+- Led a youth program for 200 students
+
+PROJECTS
+Market Entry Study | University of Bahrain (2023)
+- Assessed the fintech market for a new product
+
+SKILLS
+Microsoft Excel, Market Research, Stakeholder communication`;
+  const r = validateRewrite(original, rewritten);
+  assert("internships under 'Relevant Experience' aren't called projects", r.ok, JSON.stringify(r.violations));
+  const moved = rewritten.replace("EXPERIENCE\nBusiness", "EXPERIENCE\nMarket Entry Study | University of Bahrain | 2023\n- Led the study\nBusiness");
+  assert("a real project moved into Experience is still caught", !validateRewrite(original, moved).ok);
+  const pm = `Jane Doe
+jane@x.com
+
+EXPERIENCE
+Project Manager | Acme | 2020 - 2022
+- Ran projects
+
+SKILLS
+Planning`;
+  assert("'Project Manager' is a role, not a heading", validateRewrite(pm, pm.replace("Ran projects", "Delivered projects on time")).ok);
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

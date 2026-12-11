@@ -9,6 +9,7 @@ import {
   FileSignature,
   FileText,
   Lightbulb,
+  Sparkles,
   Plus,
 
   Wand2,
@@ -20,7 +21,9 @@ import { CompanyLogo } from "./CompanyLogo";
 import { classify, cvFileName, downloadBlob, letterToPdf, nameFromResume, plain, resumeToPdf, type LineKind } from "@/lib/resumePdf";
 import { useProfileName } from "@/lib/profile";
 import { ScoreGauge } from "./ScoreGauge";
-import { getResume, post, updateAnalysis } from "@/lib/db";
+import { getBank, getResume, post, saveBankUsed, updateAnalysis } from "@/lib/db";
+import { isBankEmpty, type BankUsed, type MasterProfile } from "@/lib/bank";
+import Link from "next/link";
 import type { AtsResult } from "@/lib/ats";
 import type { SavedAnalysis, Match, Verdict, UsageInfo, VerdictLevel } from "@/lib/types";
 
@@ -104,6 +107,8 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
   const [rewrite, setRewrite] = useState(analysis.rewrite);
   const [rewriteViolations, setRewriteViolations] = useState<{ detail: string }[]>([]);
   const [coverLetter, setCoverLetter] = useState(analysis.cover_letter);
+  const [bank, setBank] = useState<MasterProfile | null>(null);
+  const [bankUsed, setBankUsed] = useState<BankUsed | null>(analysis.bank_used ?? null);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [fixTab, setFixTab] = useState<FixTab>("wins");
@@ -115,6 +120,10 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
   useEffect(() => {
     getResume()
       .then((r) => setResume(r.resume_text))
+      .catch(() => {});
+    // Optional: the Master Profile. Empty or missing just means "resume only".
+    getBank()
+      .then((b) => setBank(isBankEmpty(b) ? null : b))
       .catch(() => {});
   }, []);
 
@@ -130,12 +139,16 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
     // On phones the documents panel sits below: bring it into view.
     if (window.innerWidth < 1024) docs.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     try {
-      const d = await post(`/api/${kind}`, { resumeText: resume, jobTitle, company, jdText, report });
+      const d = await post(`/api/${kind}`, { resumeText: resume, jobTitle, company, jdText, report, bank });
       if (kind === "rewrite") {
         setRewrite(d.text);
         setRewriteViolations(d.valid ? [] : d.violations ?? []);
         // Only keep a rewrite that passed the honesty/structure guard.
-        if (d.valid) await updateAnalysis(id, { rewrite: d.text });
+        if (d.valid) {
+          await updateAnalysis(id, { rewrite: d.text });
+          setBankUsed(d.bankUsed ?? null);
+          saveBankUsed(id, d.bankUsed ?? null).catch(() => {});
+        }
       } else {
         setCoverLetter(d.text);
         await updateAnalysis(id, { cover_letter: d.text });
@@ -273,14 +286,31 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
               <DocEmpty kind={docTab} busy={busy !== null} onMake={() => action(docTab === "resume" ? "rewrite" : "cover-letter")} />
             ) : (
               <>
+                {docTab === "resume" && bankUsed && <BankUsedStrip used={bankUsed} />}
                 {docTab === "resume" && rewriteViolations.length > 0 && (
-                  <div className="mb-3 rounded-xl bg-red-50 px-4 py-3 text-sm">
-                    <div className="font-semibold text-red-700">This version failed the honesty check and was not saved.</div>
-                    <ul className="mt-1 list-disc pl-5 text-xs text-red-700">
-                      {rewriteViolations.map((v, i) => (
+                  <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                    <div className="font-semibold">Please check this version before you use it</div>
+                    <p className="mt-0.5 text-xs">Our fact check thinks a few things may not match your original CV:</p>
+                    <ul className="mt-1 list-disc pl-5 text-xs">
+                      {rewriteViolations.slice(0, 5).map((v, i) => (
                         <li key={i}>{v.detail}</li>
                       ))}
+                      {rewriteViolations.length > 5 && <li>and {rewriteViolations.length - 5} more</li>}
                     </ul>
+                    <div className="mt-2.5 flex flex-wrap gap-2">
+                      <button className="btn-secondary px-3 py-1.5 text-xs" disabled={busy !== null} onClick={() => action("rewrite")}>
+                        <Wand2 className="h-3.5 w-3.5" /> Try again
+                      </button>
+                      <button
+                        className="btn-secondary px-3 py-1.5 text-xs"
+                        onClick={() => {
+                          setRewriteViolations([]);
+                          updateAnalysis(id, { rewrite }).catch(() => {});
+                        }}
+                      >
+                        <Check className="h-3.5 w-3.5" /> It&apos;s correct, keep it
+                      </button>
+                    </div>
                   </div>
                 )}
                 <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -333,6 +363,35 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
   );
 }
 
+/** Which Master Profile items the tailored resume pulled in. */
+function BankUsedStrip({ used }: { used: BankUsed }) {
+  const all = [...used.items, ...used.skills];
+  return (
+    <div className="mb-3 rounded-xl border border-violet-100 bg-violet-50/60 px-3.5 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-violet-800">
+        <span className="inline-flex items-center gap-1.5">
+          <Sparkles className="h-3.5 w-3.5" /> Added from your Master Profile ({all.length})
+        </span>
+        <Link href="/settings" className="font-medium text-violet-600 hover:text-violet-900">
+          Edit profile
+        </Link>
+      </div>
+      <ul className="mt-2 flex flex-wrap gap-1.5">
+        {used.items.map((t) => (
+          <li key={t} className="rounded-md bg-white px-2 py-0.5 text-xs font-medium text-violet-800 ring-1 ring-violet-200">
+            {t}
+          </li>
+        ))}
+        {used.skills.map((t) => (
+          <li key={t} className="rounded-md bg-violet-100/70 px-2 py-0.5 text-xs text-violet-700">
+            {t}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function DocEmpty({ kind, busy, onMake }: { kind: DocTab; busy: boolean; onMake: () => void }) {
   const resume = kind === "resume";
   return (
@@ -343,7 +402,7 @@ function DocEmpty({ kind, busy, onMake }: { kind: DocTab; busy: boolean; onMake:
       <h3 className="mt-3 font-semibold text-slate-900">{resume ? "Tailor your resume to this job" : "Write a cover letter"}</h3>
       <p className="mt-1 max-w-sm text-sm text-slate-500">
         {resume
-          ? "We reorder and reword what you already have so it matches this job. Nothing is made up. You get an ATS friendly PDF."
+          ? "We rewrite your resume in this job's words and bring your best matches forward. Nothing is made up. If you filled in a Master Profile in Settings, the best extra skills and projects are added too."
           : "A short letter for this job, based only on your resume. You can edit it before you download."}
       </p>
       <button className="btn-primary mt-4" disabled={busy} onClick={onMake}>

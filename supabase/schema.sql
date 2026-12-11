@@ -122,3 +122,20 @@ alter table public.company_logos enable row level security;
 drop policy if exists "own logos" on public.company_logos;
 create policy "own logos" on public.company_logos for all to authenticated
   using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- ─── Master Profile (optional) ──────────────────────────────────────────────
+-- Extra skills, summaries, roles and projects that don't fit on a 1-page CV.
+-- Everything is optional: an empty profile ({}) means tailoring uses only the resume.
+
+create table if not exists public.master_profiles (
+  user_id    uuid primary key default auth.uid() references auth.users on delete cascade,
+  data       jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+alter table public.master_profiles enable row level security;
+drop policy if exists "own master profile" on public.master_profiles;
+create policy "own master profile" on public.master_profiles for all to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- Which Master Profile items a tailored resume used (null when none). Optional.
+alter table public.analyses add column if not exists bank_used jsonb;

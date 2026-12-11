@@ -1,0 +1,235 @@
+// ─── Master Profile Bank ────────────────────────────────────────────────────
+// An optional store of extra skills, summaries, roles and projects that don't
+// fit on a 1-page CV. Every field is optional. An empty bank changes nothing:
+// tailoring then uses only the uploaded resume.
+
+export const SKILL_CATEGORIES = ["Languages", "Frameworks", "Tools", "Domain knowledge", "Soft skills", "Other"] as const;
+export type SkillCategory = (typeof SKILL_CATEGORIES)[number];
+export const SKILL_LEVELS = ["", "Beginner", "Intermediate", "Advanced", "Expert"] as const;
+
+export const ENTRY_KINDS = ["Work", "Freelance", "Project", "Academic", "Extracurricular", "Volunteer"] as const;
+export const CRED_KINDS = ["Degree", "Bootcamp", "Course", "Certification", "Award"] as const;
+
+export interface BankSkill {
+  name: string;
+  category: SkillCategory;
+  level?: string;
+  years?: number | null;
+}
+export interface BankSummary {
+  label: string;
+  text: string;
+}
+export interface BankEntry {
+  id: string;
+  kind: (typeof ENTRY_KINDS)[number];
+  title: string;
+  org: string;
+  location: string;
+  start: string;
+  end: string;
+  bullets: string;
+  tags: string[];
+}
+export interface BankCredential {
+  id: string;
+  kind: (typeof CRED_KINDS)[number];
+  name: string;
+  issuer: string;
+  date: string;
+  details: string;
+}
+export interface MasterProfile {
+  identity: { headline: string; location: string; linkedin: string; github: string; portfolio: string };
+  summaries: BankSummary[];
+  skills: BankSkill[];
+  entries: BankEntry[];
+  credentials: BankCredential[];
+  extras: { languages: string; interests: string; volunteer: string };
+}
+
+/** What a tailored resume took from the bank (shown as badges). */
+export interface BankUsed {
+  skills: string[];
+  items: string[];
+}
+
+export const emptyBank = (): MasterProfile => ({
+  identity: { headline: "", location: "", linkedin: "", github: "", portfolio: "" },
+  summaries: [],
+  skills: [],
+  entries: [],
+  credentials: [],
+  extras: { languages: "", interests: "", volunteer: "" },
+});
+
+export const newId = () => Math.random().toString(36).slice(2, 10);
+
+const s = (v: unknown, max = 2000) => (typeof v === "string" ? v.slice(0, max) : "");
+const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+const oneOf = <T extends readonly string[]>(list: T, v: unknown, fallback: T[number]): T[number] =>
+  (list as readonly string[]).includes(v as string) ? (v as T[number]) : fallback;
+
+/** Clean any stored value into a full MasterProfile (never throws). */
+export function normalizeBank(raw: unknown): MasterProfile {
+  const r = obj(raw);
+  const id = obj(r.identity);
+  const ex = obj(r.extras);
+  const seen = new Set<string>();
+  return {
+    identity: {
+      headline: s(id.headline, 200),
+      location: s(id.location, 120),
+      linkedin: s(id.linkedin, 300),
+      github: s(id.github, 300),
+      portfolio: s(id.portfolio, 300),
+    },
+    summaries: arr(r.summaries)
+      .map((x) => ({ label: s(obj(x).label, 60), text: s(obj(x).text, 1500) }))
+      .slice(0, 12),
+    skills: arr(r.skills)
+      .map((x) => {
+        const o = obj(x);
+        const years = typeof o.years === "number" && o.years >= 0 && o.years < 60 ? Math.round(o.years * 10) / 10 : null;
+        return {
+          name: s(o.name, 80).trim(),
+          category: oneOf(SKILL_CATEGORIES, o.category, "Other"),
+          level: oneOf(SKILL_LEVELS, o.level, ""),
+          years,
+        };
+      })
+      .filter((k) => {
+        const key = k.name.toLowerCase();
+        if (!key || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .slice(0, 400),
+    entries: arr(r.entries)
+      .map((x) => {
+        const o = obj(x);
+        return {
+          id: s(o.id, 20) || newId(),
+          kind: oneOf(ENTRY_KINDS, o.kind, "Project"),
+          title: s(o.title, 120),
+          org: s(o.org, 120),
+          location: s(o.location, 120),
+          start: s(o.start, 40),
+          end: s(o.end, 40),
+          bullets: s(o.bullets, 4000),
+          tags: arr(o.tags).map((t) => s(t, 40).trim()).filter(Boolean).slice(0, 20),
+        };
+      })
+      .slice(0, 60),
+    credentials: arr(r.credentials)
+      .map((x) => {
+        const o = obj(x);
+        return {
+          id: s(o.id, 20) || newId(),
+          kind: oneOf(CRED_KINDS, o.kind, "Course"),
+          name: s(o.name, 160),
+          issuer: s(o.issuer, 120),
+          date: s(o.date, 40),
+          details: s(o.details, 600),
+        };
+      })
+      .slice(0, 60),
+    extras: { languages: s(ex.languages, 500), interests: s(ex.interests, 800), volunteer: s(ex.volunteer, 1500) },
+  };
+}
+
+/** True when the bank has nothing the AI could use. */
+export function isBankEmpty(b: MasterProfile): boolean {
+  return (
+    b.summaries.every((x) => !x.text.trim()) &&
+    b.skills.length === 0 &&
+    b.entries.every((e) => !e.title.trim() && !e.bullets.trim()) &&
+    b.credentials.every((c) => !c.name.trim()) &&
+    !b.extras.languages.trim() &&
+    !b.extras.interests.trim() &&
+    !b.extras.volunteer.trim() &&
+    !b.identity.headline.trim()
+  );
+}
+
+/** "Python, SQL; Excel\nTableau" → ["Python", "SQL", "Excel", "Tableau"] */
+export function splitSkills(text: string): string[] {
+  return text
+    .split(/[,;\n\t•]+/)
+    .map((t) => t.replace(/^[-*\s]+/, "").trim())
+    .filter((t) => t.length > 0 && t.length <= 80);
+}
+
+export const entryLabel = (e: { title: string; org: string }) => [e.title.trim(), e.org.trim()].filter(Boolean).join(" at ");
+
+/** The bank as plain text for the AI, capped so prompts stay small. */
+export function bankToPrompt(b: MasterProfile, maxChars = 14_000): string {
+  const parts: string[] = [];
+  const id = b.identity;
+  if (id.headline) parts.push(`Headline: ${id.headline}`);
+  const summaries = b.summaries.filter((x) => x.text.trim());
+  if (summaries.length) parts.push(`SUMMARY VERSIONS\n${summaries.map((x) => `- [${x.label || "General"}] ${x.text.trim()}`).join("\n")}`);
+  if (b.skills.length) {
+    const byCat = SKILL_CATEGORIES.map((c) => {
+      const list = b.skills.filter((k) => k.category === c);
+      if (!list.length) return "";
+      return `${c}: ${list.map((k) => [k.name, k.level, k.years ? `${k.years} yrs` : ""].filter(Boolean).join(" ")).join(", ")}`;
+    }).filter(Boolean);
+    parts.push(`SKILLS\n${byCat.join("\n")}`);
+  }
+  const entries = b.entries.filter((e) => e.title.trim() || e.bullets.trim());
+  if (entries.length) {
+    parts.push(
+      `EXPERIENCE AND PROJECTS\n${entries
+        .map((e) => {
+          const head = [`[${e.kind}] ${e.title}`, e.org, e.location, [e.start, e.end].filter(Boolean).join(" - ")].filter(Boolean).join(" | ");
+          const bullets = e.bullets
+            .split("\n")
+            .map((l) => l.trim().replace(/^[-*•]\s*/, ""))
+            .filter(Boolean)
+            .map((l) => `  - ${l}`)
+            .join("\n");
+          return `${head}${e.tags.length ? ` (tags: ${e.tags.join(", ")})` : ""}\n${bullets}`;
+        })
+        .join("\n")}`,
+    );
+  }
+  const creds = b.credentials.filter((c) => c.name.trim());
+  if (creds.length) {
+    parts.push(`EDUCATION, CERTIFICATIONS AND AWARDS\n${creds.map((c) => `- [${c.kind}] ${[c.name, c.issuer, c.date].filter(Boolean).join(" | ")}${c.details ? `: ${c.details}` : ""}`).join("\n")}`);
+  }
+  const ex = b.extras;
+  if (ex.languages.trim()) parts.push(`Languages spoken: ${ex.languages.trim()}`);
+  if (ex.volunteer.trim()) parts.push(`Volunteering: ${ex.volunteer.trim()}`);
+  if (ex.interests.trim()) parts.push(`Interests: ${ex.interests.trim()}`);
+  const text = parts.join("\n\n");
+  return text.length > maxChars ? `${text.slice(0, maxChars)}\n(…more in the bank, cut for length)` : text;
+}
+
+const norm = (t: string) => ` ${t.toLowerCase().replace(/[^a-z0-9+#.]+/g, " ").replace(/\s+/g, " ").trim()} `;
+const has = (hay: string, needle: string) => {
+  const n = norm(needle);
+  return n.trim().length > 0 && hay.includes(n);
+};
+
+/**
+ * What the tailored resume took from the bank: bank skills that appear in the
+ * result but not in the original resume, and bank roles/projects/credentials
+ * whose names appear in the result but not in the resume. Worked out in code,
+ * not taken from the AI's word.
+ */
+export function detectBankUsed(original: string, bank: MasterProfile, tailored: string): BankUsed {
+  const before = norm(original);
+  const after = norm(tailored);
+  const skills = bank.skills.map((k) => k.name).filter((n) => has(after, n) && !has(before, n));
+  const items: string[] = [];
+  for (const e of bank.entries) {
+    const key = e.title.trim().length >= 4 ? e.title : "";
+    if (key && has(after, key) && !has(before, key)) items.push(entryLabel(e));
+  }
+  for (const c of bank.credentials) {
+    if (c.name.trim().length >= 4 && has(after, c.name) && !has(before, c.name)) items.push(c.name.trim());
+  }
+  return { skills: Array.from(new Set(skills)), items: Array.from(new Set(items)) };
+}
