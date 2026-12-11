@@ -2,8 +2,8 @@
 // Pure functions only (no database), so they are easy to test.
 
 export const STATUSES = ["Applied", "Not applied yet"] as const;
-export const RESPONSES = ["No response", "Called for interview", "Offer", "Rejected", "Not interested"] as const;
-export const STAGES = ["None", "Assessment", "Interview"] as const;
+export const RESPONSES = ["No response", "Called for interview", "Offer", "Rejected", "Not interested", "Other"] as const;
+export const STAGES = ["None", "Assessment", "Interview", "Other"] as const;
 
 export interface JobInput {
   company: string;
@@ -49,6 +49,7 @@ export function normalizeResponse(v: unknown): string {
   if (s.includes("not interested")) return "Not interested";
   if (/offer|accept|got in|hired/.test(s)) return "Offer";
   if (/interview|intreview|called/.test(s)) return "Called for interview";
+  if (s === "other") return "Other";
   return "No response";
 }
 
@@ -56,6 +57,7 @@ export function normalizeStage(v: unknown): string {
   const s = str(v).toLowerCase();
   if (s.includes("interview") || s.includes("intreview")) return "Interview";
   if (/ass?ess?ment|asses|test|task/.test(s)) return "Assessment";
+  if (s === "other") return "Other";
   return "None";
 }
 
@@ -283,7 +285,7 @@ export function computeMetrics(jobs: JobInput[]): Metrics {
     byLocation: countBy(jobs, (j) => j.location),
     bySource: countBy(jobs, (j) => j.source),
     byRole: countBy(jobs, (j) => roleCategory(j.job_title), 7),
-    byStage: countBy(jobs, (j) => j.stage, 3),
+    byStage: countBy(jobs, (j) => j.stage, 4),
   };
 }
 

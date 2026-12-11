@@ -28,6 +28,7 @@ const SCHEMA: Schema = {
           location: str,
           start: str,
           end: str,
+          other: str,
           bullets: { type: Type.ARRAY, items: str },
         },
         required: ["kind", "title", "bullets"],
@@ -37,7 +38,7 @@ const SCHEMA: Schema = {
       type: Type.ARRAY,
       items: {
         type: Type.OBJECT,
-        properties: { name: str, category: { type: Type.STRING, enum: [...SKILL_CATEGORIES] } },
+        properties: { name: str, category: { type: Type.STRING, enum: [...SKILL_CATEGORIES] }, other: str },
         required: ["name", "category"],
       },
     },
@@ -45,7 +46,7 @@ const SCHEMA: Schema = {
       type: Type.ARRAY,
       items: {
         type: Type.OBJECT,
-        properties: { kind: { type: Type.STRING, enum: [...CRED_KINDS] }, name: str, issuer: str, date: str, details: str },
+        properties: { kind: { type: Type.STRING, enum: [...CRED_KINDS] }, name: str, issuer: str, date: str, details: str, other: str },
         required: ["kind", "name"],
       },
     },
@@ -64,10 +65,14 @@ You copy a resume into structured fields. Copy, don't write.
     Use "Freelance" only when the item itself says freelance or contract.
   - Anything under Projects or Portfolio: kind "Project". "Academic" only for a university or class project.
   - Leadership, activities, clubs, societies: "Extracurricular". Volunteering: "Volunteer".
+  - Any other section (Publications, Research, Competitions…): kind "Other", with other = that section's heading.
 - title is the role or project name; org is the company, client, club or school.
 - Degrees go in credentials as "Degree" (name = degree, issuer = school, details = grade or honours).
+  High school, A-Levels, IB and similar are "School" (issuer = school name).
   Certificates are "Certification", short courses "Course", prizes and scholarships "Award".
-- Skills: every skill listed, one per item. "Languages" means programming languages.
+  Anything else: "Other", with other = what it is.
+- Skills: every skill listed, one per item. If the resume groups skills under a heading that fits none of the
+  categories, use "Other" with other = that heading. "Languages" means programming languages.
   Spoken languages go in the languages field, not skills.
 - summary: the resume's summary or profile paragraph, word for word.
 - headline: a title line under the name if there is one (not the summary).
@@ -76,9 +81,9 @@ You copy a resume into structured fields. Copy, don't write.
 type Raw = {
   identity?: Record<string, string>;
   summary?: string;
-  entries?: { kind: string; title: string; org?: string; location?: string; start?: string; end?: string; bullets?: string[] }[];
-  skills?: { name: string; category: string }[];
-  credentials?: { kind: string; name: string; issuer?: string; date?: string; details?: string }[];
+  entries?: { kind: string; title: string; org?: string; location?: string; start?: string; end?: string; other?: string; bullets?: string[] }[];
+  skills?: { name: string; category: string; other?: string }[];
+  credentials?: { kind: string; name: string; issuer?: string; date?: string; details?: string; other?: string }[];
   languages?: string;
   interests?: string;
 };
@@ -125,6 +130,7 @@ export function rawToBank(raw: Raw, resumeText: string): MasterProfile {
       end: e.end ?? "",
       bullets: (e.bullets ?? []).map((b) => b.trim().replace(/^[-*•◦]\s*/, "")).filter(Boolean).join("\n"),
       tags: [],
+      other: e.other ?? "",
     })),
     credentials: (raw.credentials ?? []).map((c) => ({ id: newId(), ...c })),
     extras: { languages: raw.languages ?? "", interests: raw.interests ?? "", volunteer: "" },

@@ -213,6 +213,6 @@ export function computeInsights<T extends JobInput>(allJobs: T[], range: Range =
     monthly: m.monthly,
     byLocation: m.byLocation,
     byRole: m.byRole,
-    byStage: countBy(jobs, (j) => j.stage, 3),
+    byStage: countBy(jobs, (j) => j.stage, 4),
   };
 }

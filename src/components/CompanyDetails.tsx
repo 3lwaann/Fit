@@ -14,6 +14,7 @@ const RESPONSE_TONE: Record<string, string> = {
   Offer: "bg-emerald-50 text-emerald-700",
   Rejected: "bg-red-50 text-red-700",
   "Not interested": "bg-amber-50 text-amber-700",
+  Other: "bg-sky-50 text-sky-700",
 };
 
 function Contact({ c }: { c: ContactBit }) {
