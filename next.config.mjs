@@ -1,9 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // better-sqlite3 and pdf-parse are native/CJS deps that must run server-side only.
-  // Keep them external so Next doesn't try to bundle them into the server build.
+  // pdf-parse is a CJS dep that must run server-side only.
   experimental: {
-    serverComponentsExternalPackages: ["better-sqlite3", "pdf-parse"],
+    serverComponentsExternalPackages: ["pdf-parse"],
   },
 };
 
