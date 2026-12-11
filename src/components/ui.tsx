@@ -45,7 +45,7 @@ export function PageHeader({
           </span>
         )}
         <div className="min-w-0">
-          <h1 className="animate-reveal text-[22px] font-semibold leading-tight tracking-[-0.03em] text-slate-950 sm:text-[28px]">{title}</h1>
+          <h1 className="animate-reveal font-display text-[30px] font-normal leading-[1.05] tracking-[-0.01em] text-slate-950 sm:text-[40px]">{title}</h1>
           {subtitle && <p className="mt-0.5 hidden text-sm text-slate-500 sm:block">{subtitle}</p>}
         </div>
       </div>
@@ -69,7 +69,7 @@ export function EmptyState({
 }) {
   return (
     <div className="card flex flex-col items-center px-6 py-14 text-center">
-      <div className="mb-4 rounded-2xl bg-brand-50 p-3.5 text-brand-600">
+      <div className="mb-4 rounded-2xl bg-slate-100 p-3.5 text-slate-600">
         <Icon className="h-7 w-7" />
       </div>
       <h3 className="text-base font-semibold text-slate-900">{title}</h3>
@@ -99,7 +99,7 @@ export function Segmented<T extends string>({
           aria-selected={value === o.value}
           onClick={() => onChange(o.value)}
           className={`rounded-md px-2.5 py-1 text-[13px] font-medium transition sm:px-3 sm:text-sm ${
-            value === o.value ? "bg-brand-600 text-white" : "text-slate-500 hover:text-slate-800"
+            value === o.value ? "bg-slate-900 text-white" : "text-slate-500 hover:text-slate-800"
           }`}
         >
           {o.label}

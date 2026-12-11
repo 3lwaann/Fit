@@ -7,10 +7,9 @@
 }
 
 body {
-  @apply bg-slate-50 text-[15px] text-slate-700 antialiased;
-  font-feature-settings: "ss01", "cv11";
+  @apply bg-stone-50 text-[15px] text-slate-700 antialiased;
+  font-feature-settings: "cv11", "ss03";
   text-rendering: optimizeLegibility;
-  background-image: radial-gradient(900px 320px at 50% -160px, rgba(20, 184, 166, 0.07), transparent 70%);
   background-attachment: fixed;
   -webkit-tap-highlight-color: transparent;
 }
@@ -68,11 +67,11 @@ h3 {
     @apply input leading-relaxed;
   }
   .eyebrow {
-    @apply font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-slate-500;
+    @apply text-[11px] font-medium uppercase tracking-[0.07em] text-slate-500;
   }
   /* A big, tight number: stats, scores, counts. */
   .figure {
-    @apply font-semibold tabular-nums tracking-[-0.035em] text-slate-950;
+    @apply font-display font-normal tabular-nums tracking-[-0.01em] text-slate-950;
   }
   /* Fitts's law: phones get 44px tap targets. */
   .tap {

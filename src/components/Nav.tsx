@@ -42,7 +42,7 @@ export function Nav({ email }: { email: string }) {
       key={l.href}
       href={l.href}
       className={`flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-semibold transition ${
-        isActive(l.href) ? "bg-brand-50 text-brand-700" : "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+        isActive(l.href) ? "bg-slate-900 text-white" : "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
       }`}
     >
       <l.icon className="h-4 w-4" />
@@ -55,10 +55,10 @@ export function Nav({ email }: { email: string }) {
       <Link
         key={l.href}
         href={l.href}
-        className={`flex flex-1 flex-col items-center gap-0.5 py-1 text-[10.5px] font-semibold transition ${active ? "text-brand-700" : "text-slate-400"}`}
+        className={`flex flex-1 flex-col items-center gap-0.5 py-1 text-[10.5px] font-semibold transition ${active ? "text-slate-900" : "text-slate-400"}`}
         aria-current={active ? "page" : undefined}
       >
-        <span className={`flex h-7 w-12 items-center justify-center rounded-full transition ${active ? "bg-brand-50" : ""}`}>
+        <span className={`flex h-7 w-12 items-center justify-center rounded-full transition ${active ? "bg-slate-100" : ""}`}>
           <l.icon className="h-[18px] w-[18px]" strokeWidth={active ? 2.4 : 2} />
         </span>
         {l.short || l.label}
@@ -80,7 +80,7 @@ export function Nav({ email }: { email: string }) {
           <div className="relative ml-auto md:ml-0" ref={menu}>
             <button
               onClick={() => setOpen((o) => !o)}
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-600 text-xs font-bold uppercase text-white ring-2 ring-brand-100 transition hover:bg-brand-700"
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-900 text-xs font-semibold uppercase text-white ring-2 ring-slate-200 transition hover:bg-slate-700"
               aria-label="Account menu"
               aria-expanded={open}
             >
