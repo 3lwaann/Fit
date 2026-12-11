@@ -4,9 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import type { Count } from "@/lib/tracker";
 
 // Each chart shows one series, so one flat color. Text always uses text colors.
-const BAR = "#0f766e";
-const BAR_X = "#0f766e";
-const BAR_SOFT = "#cbd5e1";
+// 60-30-10: charts use the ink colour; teal is kept for actions and highlights.
+const BAR = "#1e293b";
+const BAR_X = "#334155";
+const BAR_SOFT = "#d6d3d1";
 
 /** Counts up to the target, for a bit of life. Respects reduced motion. */
 export function useCountUp(target: number, ms = 700) {
@@ -95,7 +96,7 @@ export function StatTile({
         <Icon className="h-3.5 w-3.5 shrink-0 text-slate-400" />
       </div>
       <div className="mt-2.5 flex items-end justify-between gap-2">
-        <div className="figure animate-reveal text-[26px] leading-none sm:text-[32px]" style={{ animationDelay: `${delay + 80}ms` }}>
+        <div className="figure animate-reveal text-[34px] leading-none sm:text-[40px]" style={{ animationDelay: `${delay + 80}ms` }}>
           {value}
         </div>
         {spark && spark.length > 1 && <Sparkline data={spark} color="#0f766e" />}

@@ -28,7 +28,6 @@
     "@supabase/supabase-js": "^2.120.0",
     "@xyflow/react": "^13.1.0",
     "cheerio": "^1.0.0",
-    "geist": "^1.10.0",
     "jspdf": "^4.2.1",
     "lucide-react": "^1.90.0",
     "mammoth": "^1.8.0",

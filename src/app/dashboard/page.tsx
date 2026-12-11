@@ -207,7 +207,7 @@ function OddsCard({ s }: { s: Insights }) {
         </h3>
         {s.perInterview ? (
           <div className="mt-2 flex flex-wrap items-baseline gap-x-2">
-            <span className="figure animate-reveal text-4xl">
+            <span className="figure animate-reveal text-5xl">
               1 in {s.perInterview}
             </span>
             <span className="text-sm text-slate-600">apps lands an interview</span>
@@ -227,7 +227,7 @@ function OddsCard({ s }: { s: Insights }) {
               ] as const
             ).map(([label, v, color]) => (
               <div key={label}>
-                <div className={`figure text-xl ${color}`}>~{v}</div>
+                <div className={`figure text-2xl ${color}`}>~{v}</div>
                 <div className="text-xs text-slate-500">{label}</div>
               </div>
             ))}
@@ -382,9 +382,9 @@ function TailorCard() {
   return (
     <section className="card flex flex-col justify-between gap-3 border-slate-900 bg-slate-900 text-white">
       <div>
-        <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-slate-400">Analyze & Tailor</div>
-        <h3 className="mt-2 flex items-center gap-2 text-[20px] font-semibold tracking-[-0.02em] !text-white">
-          <ScanSearch className="h-4 w-4 text-brand-300" /> Found a job?
+        <div className="text-[11px] font-medium uppercase tracking-[0.07em] text-slate-400">Analyze & Tailor</div>
+        <h3 className="mt-2 font-display text-[30px] font-normal leading-tight tracking-[-0.01em] !text-white">
+          Found a job?
         </h3>
         <p className="mt-1 text-sm text-slate-300">Paste the link. See your fit and get a tailored CV in a minute.</p>
       </div>

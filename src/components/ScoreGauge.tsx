@@ -25,7 +25,7 @@ export function ScoreGauge({
     >
       <div className="eyebrow truncate">{title}</div>
       <div className="mt-1.5 flex items-baseline gap-1.5">
-        <span className={`figure animate-reveal ${compact ? "text-[26px]" : "text-[32px]"} leading-none`}>{value}</span>
+        <span className={`figure animate-reveal ${compact ? "text-[32px]" : "text-[40px]"} leading-none`}>{value}</span>
         <span className="font-mono text-[11px] text-slate-400">/100</span>
         <span className={`ml-auto text-[12px] font-medium ${text}`}>{label}</span>
       </div>
