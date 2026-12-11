@@ -114,6 +114,28 @@ export async function importJobs(jobs: JobInput[], existing: Job[]): Promise<{ a
   return { added: fresh.length, skipped: jobs.length - fresh.length };
 }
 
+// ─── Admin ──────────────────────────────────────────────────────────────────
+
+export interface AdminUser {
+  id: string;
+  email: string;
+  signed_up: string;
+  last_sign_in: string | null;
+  confirmed: boolean;
+  jobs: number;
+  analyses: number;
+}
+
+/** True when the signed-in user is in the admins table. False if the admin SQL isn't set up. */
+export async function isAdmin(): Promise<boolean> {
+  const { data, error } = await supabase.rpc("is_admin");
+  return !error && data === true;
+}
+
+export async function listUsers(): Promise<AdminUser[]> {
+  return check(await supabase.rpc("admin_users")) ?? [];
+}
+
 // ─── API helper ─────────────────────────────────────────────────────────────
 
 export async function authHeaders(): Promise<Record<string, string>> {

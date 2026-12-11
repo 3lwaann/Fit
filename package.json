@@ -23,6 +23,7 @@
   "dependencies": {
     "@google/genai": "^2.7.0",
     "@supabase/supabase-js": "^2.120.0",
+    "@xyflow/react": "^13.1.0",
     "cheerio": "^1.0.0",
     "lucide-react": "^1.90.0",
     "mammoth": "^1.8.0",

@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FileText, LayoutDashboard, ListChecks, LogOut, ScanSearch } from "lucide-react";
+import { FileText, LayoutDashboard, ListChecks, LogOut, ScanSearch, ShieldCheck } from "lucide-react";
+import { isAdmin } from "@/lib/db";
 import { supabase } from "@/lib/supabase";
 import { Logo } from "./ui";
 
@@ -18,6 +19,11 @@ export function Nav({ email }: { email: string }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
+  const [admin, setAdmin] = useState(false);
+
+  useEffect(() => {
+    isAdmin().then(setAdmin);
+  }, []);
 
   useEffect(() => {
     const close = (e: MouseEvent) => menu.current && !menu.current.contains(e.target as Node) && setOpen(false);
@@ -65,6 +71,15 @@ export function Nav({ email }: { email: string }) {
                   <div className="text-xs text-slate-500">Signed in as</div>
                   <div className="truncate text-sm font-semibold text-slate-900">{email}</div>
                 </div>
+                {admin && (
+                  <Link
+                    href="/admin"
+                    onClick={() => setOpen(false)}
+                    className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    <ShieldCheck className="h-4 w-4" /> Admin
+                  </Link>
+                )}
                 <button
                   onClick={() => supabase.auth.signOut()}
                   className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"

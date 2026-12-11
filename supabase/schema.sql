@@ -52,3 +52,44 @@ drop policy if exists "own jobs"     on public.jobs;
 create policy "own profile"  on public.profiles for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 create policy "own analyses" on public.analyses for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 create policy "own jobs"     on public.jobs     for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- ─── Admin ──────────────────────────────────────────────────────────────────
+-- Admins can see the list of users on the /admin page. Nobody can read or change
+-- this table through the app; you add admins yourself in the SQL Editor:
+--   insert into public.admins (user_id) select id from auth.users where email = 'you@example.com';
+
+create table if not exists public.admins (
+  user_id uuid primary key references auth.users on delete cascade
+);
+alter table public.admins enable row level security;
+
+create or replace function public.is_admin()
+returns boolean
+language sql stable security definer set search_path = public
+as $$ select exists (select 1 from public.admins where user_id = auth.uid()) $$;
+
+-- Returns every user for admins, and nothing for anyone else.
+create or replace function public.admin_users()
+returns table (
+  id uuid,
+  email text,
+  signed_up timestamptz,
+  last_sign_in timestamptz,
+  confirmed boolean,
+  jobs bigint,
+  analyses bigint
+)
+language sql stable security definer set search_path = public
+as $$
+  select u.id, u.email::text, u.created_at, u.last_sign_in_at, u.email_confirmed_at is not null,
+         (select count(*) from public.jobs j where j.user_id = u.id),
+         (select count(*) from public.analyses a where a.user_id = u.id)
+  from auth.users u
+  where public.is_admin()
+  order by u.created_at desc
+$$;
+
+revoke all on function public.is_admin() from public, anon;
+revoke all on function public.admin_users() from public, anon;
+grant execute on function public.is_admin() to authenticated;
+grant execute on function public.admin_users() to authenticated;

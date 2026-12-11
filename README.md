@@ -2,8 +2,8 @@
 
 Track your job applications and check how well your resume fits a job.
 
-- **Dashboard**: response, interview and offer rates, your odds ("1 interview per N applications", "for every 50 applications"), a 30-day forecast, a funnel, weekly activity and streaks, jobs to follow up on, which sources work best, and charts by month, location and role type. Filter by 30 days, 90 days, 1 year or all time.
-- **Tracker**: add, edit and delete jobs. Filter, search, and update a job's response or stage in one click. Import a CSV or Excel file (columns like Company, Job Title, Date Applied, Location, Source, Update, Stage). Export to CSV.
+- **Dashboard**: a pipeline view of where your applications go (built with React Flow), response, interview and offer rates, your odds ("1 interview per N applications", "for every 50 applications"), a 30-day forecast, a funnel, weekly activity and streaks, jobs to follow up on, which sources work best, and charts by month, location and role type. Filter by 7 days, 30 days, 90 days, 1 year or all time.
+- **Tracker**: add, edit and delete jobs. Sort by any column, filter by source, location, response, stage or date, search, and update a job's response or stage in one click. Import a CSV or Excel file (columns like Company, Job Title, Date Applied, Location, Source, Update, Stage). Export to CSV.
 - **Analyze**: paste a job description to get a fit score, an **ATS score** (keywords + format checks), tips, a tailored resume and a cover letter.
 - **Resume**: upload a PDF/DOCX or paste your resume.
 - **Login**: each user signs in with email and password and sees only their own data.
@@ -63,3 +63,15 @@ Next.js (App Router) · TypeScript · Tailwind · Supabase · Google Gemini (`@g
 ## License
 
 [MIT](./LICENSE)
+
+
+## Admin page
+
+The `/admin` page lists every user, when they signed up and when they last signed in.
+To make yourself an admin, run this once in Supabase (SQL Editor), using your own login email:
+
+```sql
+insert into public.admins (user_id) select id from auth.users where email = 'you@example.com';
+```
+
+Then sign out and in again. An **Admin** link shows up in your account menu (top right).
