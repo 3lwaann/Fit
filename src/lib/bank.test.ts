@@ -125,12 +125,12 @@ Budget App | Personal | 2022
   assert("bullet marks are stripped", b.entries[0].bullets === "Analysed payment data");
 
   const cv = profileToResume(b, "Sara Ali");
-  const order = ["SUMMARY", "EXPERIENCE", "PROJECTS", "EDUCATION", "SKILLS"].map((h) => cv.split("\n").indexOf(h));
+  const order = ["SUMMARY", "HIGHLIGHTED SKILLS", "EXPERIENCE", "PROJECTS", "EDUCATION"].map((h) => cv.split("\n").indexOf(h));
   assert("sections in order", order.every((n, i) => n > 0 && (i === 0 || n > order[i - 1])), JSON.stringify(order));
   assert("role line has title, org and date", cv.includes("Research Intern | Bahrain Fintech Bay | 2023"));
   assert("contact line", cv.split("\n")[1] === "Manama | sara@mail.com");
-  assert("spoken languages under skills", cv.includes("Spoken languages: Arabic, English"));
-  assert("programming languages named clearly", cv.includes("Programming languages: Python"));
+  assert("spoken languages under skills", cv.includes("Languages: Arabic, English"));
+  assert("programming languages named clearly", cv.includes("Programming Languages: Python"));
   const kinds = classify(cv.split("\n"));
   assert("PDF layout reads name and headings", kinds[0].kind === "name" && kinds.some((l) => l.kind === "heading" && l.text === "EXPERIENCE"));
   assert("empty profile gives just the name", profileToResume(normalizeBank({}), "Sara") === "Sara");
@@ -150,7 +150,29 @@ Budget App | Personal | 2022
   assert("other entry under its own heading", /PUBLICATIONS\nPaper on payments/.test(cv), cv);
   assert("school under Education", /EDUCATION\nIB Diploma \| Bahrain School \| 2020/.test(cv), cv);
   assert("other credential under its own heading", /DIPLOMA\nDiploma in Banking \| BIBF/.test(cv));
+  assert("other skill groups named (with | between items)", /Creative: Arabic calligraphy/.test(cv));
   assert("other skill groups named", cv.includes("Creative: Arabic calligraphy") && cv.includes("Other: Chess"));
+}
+
+// Newest first, education inline, skills with | between items
+{
+  const b = normalizeBank({
+    entries: [
+      { kind: "Work", title: "Old Job", org: "A", start: "Jan 2019", end: "Dec 2019" },
+      { kind: "Work", title: "Current Job", org: "B", start: "Mar 2023", end: "Present" },
+      { kind: "Work", title: "Mid Job", org: "C", start: "Feb 2021", end: "Jun 2022" },
+    ],
+    credentials: [{ kind: "Degree", name: "BSc Finance", issuer: "UOB", date: "2024", details: "GPA 3.7" }],
+    skills: [{ name: "SQL", category: "Tools" }, { name: "Excel", category: "Tools" }],
+    identity: { nationality: "Bahraini", phone: "+973 1111", headline: "Data Analyst | Fintech" },
+  });
+  const cv = profileToResume(b, "Sara");
+  assert("reverse chronological", cv.indexOf("Current Job") < cv.indexOf("Mid Job") && cv.indexOf("Mid Job") < cv.indexOf("Old Job"));
+  assert("education detail inline", cv.includes("BSc Finance | UOB | 2024 (GPA 3.7)"));
+  assert("skills joined with |", cv.includes("Tools: SQL | Excel"));
+  assert("titles then nationality line", cv.split("\n")[1] === "Data Analyst | Fintech" && cv.split("\n")[2].startsWith("Bahraini | +973 1111"));
+  const kinds = classify(cv.split("\n"));
+  assert("skills line isn't styled as a role", kinds.find((l) => l.text.startsWith("Tools:"))?.kind === "text");
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

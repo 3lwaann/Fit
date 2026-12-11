@@ -46,7 +46,7 @@ export interface BankCredential {
   other?: string;
 }
 export interface MasterProfile {
-  identity: { headline: string; email: string; phone: string; location: string; linkedin: string; github: string; portfolio: string };
+  identity: { headline: string; nationality: string; email: string; phone: string; location: string; linkedin: string; github: string; portfolio: string };
   summaries: BankSummary[];
   skills: BankSkill[];
   entries: BankEntry[];
@@ -61,7 +61,7 @@ export interface BankUsed {
 }
 
 export const emptyBank = (): MasterProfile => ({
-  identity: { headline: "", email: "", phone: "", location: "", linkedin: "", github: "", portfolio: "" },
+  identity: { headline: "", nationality: "", email: "", phone: "", location: "", linkedin: "", github: "", portfolio: "" },
   summaries: [],
   skills: [],
   entries: [],
@@ -86,6 +86,7 @@ export function normalizeBank(raw: unknown): MasterProfile {
   return {
     identity: {
       headline: s(id.headline, 200),
+      nationality: s(id.nationality, 60),
       email: s(id.email, 160),
       phone: s(id.phone, 60),
       location: s(id.location, 120),
@@ -278,71 +279,83 @@ export function profileToResume(b: MasterProfile, name: string): string {
   const id = b.identity;
   if (name.trim()) out.push(name.trim());
   if (id.headline.trim()) out.push(id.headline.trim());
-  const contact = [id.location, id.email, id.phone, id.linkedin, id.github, id.portfolio].map((x) => x.trim()).filter(Boolean);
+  const contact = [id.nationality, id.location, id.phone, id.email, id.linkedin, id.github, id.portfolio].map((x) => x.trim()).filter(Boolean);
   if (contact.length) out.push(contact.join(" | "));
 
   const section = (title: string, lines: string[]) => {
     if (lines.length) out.push("", title, ...lines);
   };
+  const entryLines = (list: BankEntry[]) => {
+    const lines: string[] = [];
+    for (const e of newestFirst(list)) {
+      if (lines.length) lines.push("");
+      const dates = [e.start.trim(), e.end.trim()].filter(Boolean).join(" - ");
+      lines.push([e.title.trim(), e.org.trim(), e.location.trim(), dates].filter(Boolean).join(" | "));
+      lines.push(...bulletLines(e.bullets));
+    }
+    return lines;
+  };
+  const ex = b.extras;
 
+  // Order from the coaching guide: contact, brand statement, highlighted skills, experience, projects, education.
   const summary = b.summaries.find((x) => x.text.trim());
   section("SUMMARY", summary ? [summary.text.trim()] : []);
 
-  const entries = b.entries.filter((e) => e.title.trim() || e.bullets.trim());
-  for (const title of ["EXPERIENCE", "PROJECTS", "LEADERSHIP AND ACTIVITIES"] as const) {
-    const lines: string[] = [];
-    for (const e of entries.filter((x) => ENTRY_SECTION[x.kind] === title)) {
-      if (lines.length) lines.push("");
-      const dates = [e.start.trim(), e.end.trim()].filter(Boolean).join(" - ");
-      lines.push([e.title.trim(), e.org.trim(), e.location.trim(), dates].filter(Boolean).join(" | "));
-      lines.push(...bulletLines(e.bullets));
-    }
-    section(title, lines);
-  }
-  // "Other" items, grouped under the section names the user gave them.
-  const otherEntries = entries.filter((e) => e.kind === "Other");
-  for (const heading of Array.from(new Set(otherEntries.map((e) => otherHeading(e.other, "ADDITIONAL EXPERIENCE"))))) {
-    const lines: string[] = [];
-    for (const e of otherEntries.filter((x) => otherHeading(x.other, "ADDITIONAL EXPERIENCE") === heading)) {
-      if (lines.length) lines.push("");
-      const dates = [e.start.trim(), e.end.trim()].filter(Boolean).join(" - ");
-      lines.push([e.title.trim(), e.org.trim(), e.location.trim(), dates].filter(Boolean).join(" | "));
-      lines.push(...bulletLines(e.bullets));
-    }
-    section(heading, lines);
-  }
-
-  const creds = b.credentials.filter((c) => c.name.trim());
-  const credLines = (kinds: string[]) =>
-    creds
-      .filter((c) => kinds.includes(c.kind))
-      .flatMap((c) => [[c.name.trim(), c.issuer.trim(), c.date.trim()].filter(Boolean).join(" | "), ...(c.details.trim() ? [`- ${c.details.trim()}`] : [])]);
-  section("EDUCATION", credLines(["Degree", "School", "Bootcamp"]));
-  section("CERTIFICATIONS AND COURSES", credLines(["Certification", "Course"]));
-  section("AWARDS", credLines(["Award"]));
-  const otherCreds = creds.filter((c) => c.kind === "Other");
-  for (const heading of Array.from(new Set(otherCreds.map((c) => otherHeading(c.other, "ADDITIONAL"))))) {
-    section(
-      heading,
-      otherCreds
-        .filter((c) => otherHeading(c.other, "ADDITIONAL") === heading)
-        .flatMap((c) => [[c.name.trim(), c.issuer.trim(), c.date.trim()].filter(Boolean).join(" | "), ...(c.details.trim() ? [`- ${c.details.trim()}`] : [])]),
-    );
-  }
-
   const skillLines = SKILL_CATEGORIES.filter((c) => c !== "Other").map((c) => {
     const list = b.skills.filter((k) => k.category === c).map((k) => k.name);
-    return list.length ? `${c === "Languages" ? "Programming languages" : c}: ${list.join(", ")}` : "";
+    return list.length ? `${c === "Languages" ? "Programming Languages" : c.replace(/\b[a-z]/g, (m) => m.toUpperCase())}: ${list.join(" | ")}` : "";
   }).filter(Boolean);
   const otherSkills = b.skills.filter((k) => k.category === "Other");
   for (const group of Array.from(new Set(otherSkills.map((k) => k.other?.trim() || "Other")))) {
-    skillLines.push(`${group}: ${otherSkills.filter((k) => (k.other?.trim() || "Other") === group).map((k) => k.name).join(", ")}`);
+    skillLines.push(`${group}: ${otherSkills.filter((k) => (k.other?.trim() || "Other") === group).map((k) => k.name).join(" | ")}`);
   }
-  const ex = b.extras;
-  if (ex.languages.trim()) skillLines.push(`Spoken languages: ${ex.languages.trim()}`);
-  section("SKILLS", skillLines);
+  if (ex.languages.trim()) skillLines.push(`Languages: ${ex.languages.trim()}`);
+  section("HIGHLIGHTED SKILLS", skillLines);
 
+  const entries = b.entries.filter((e) => e.title.trim() || e.bullets.trim());
+  section("EXPERIENCE", entryLines(entries.filter((e) => ENTRY_SECTION[e.kind] === "EXPERIENCE")));
+  section("PROJECTS", entryLines(entries.filter((e) => ENTRY_SECTION[e.kind] === "PROJECTS")));
+
+  const creds = b.credentials.filter((c) => c.name.trim());
+  const credLines = (list: BankCredential[]) =>
+    list.map((c) => [c.name.trim(), c.issuer.trim(), c.date.trim()].filter(Boolean).join(" | ") + (c.details.trim() ? ` (${c.details.trim()})` : ""));
+  section("EDUCATION", credLines(creds.filter((c) => ["Degree", "Bootcamp", "School"].includes(c.kind))));
+  section("CERTIFICATIONS", credLines(creds.filter((c) => c.kind === "Certification" || c.kind === "Course")));
+
+  section("LEADERSHIP AND ACTIVITIES", entryLines(entries.filter((e) => ENTRY_SECTION[e.kind] === "LEADERSHIP AND ACTIVITIES")));
   section("VOLUNTEERING", ex.volunteer.trim() ? bulletLines(ex.volunteer) : []);
+  section("AWARDS", credLines(creds.filter((c) => c.kind === "Award")));
+
+  // "Other" items, under the section names the user gave them.
+  const otherEntries = entries.filter((e) => e.kind === "Other");
+  for (const heading of Array.from(new Set(otherEntries.map((e) => otherHeading(e.other, "ADDITIONAL EXPERIENCE"))))) {
+    section(heading, entryLines(otherEntries.filter((x) => otherHeading(x.other, "ADDITIONAL EXPERIENCE") === heading)));
+  }
+  const otherCreds = creds.filter((c) => c.kind === "Other");
+  for (const heading of Array.from(new Set(otherCreds.map((c) => otherHeading(c.other, "ADDITIONAL"))))) {
+    section(heading, credLines(otherCreds.filter((c) => otherHeading(c.other, "ADDITIONAL") === heading)));
+  }
   section("INTERESTS", ex.interests.trim() ? [ex.interests.trim()] : []);
   return out.join("\n").trim();
+}
+
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+/** A sortable number for a free-text date ("Present" is newest). -1 when unknown. */
+export function dateRank(t: string): number {
+  const s = t.toLowerCase();
+  if (/present|current|now|ongoing/.test(s)) return 999_999;
+  const y = s.match(/\b(19|20)\d{2}\b/);
+  if (!y) return -1;
+  const m = MONTHS.findIndex((x) => s.includes(x));
+  const num = s.match(/\b(\d{1,2})[/.-](19|20)\d{2}\b/);
+  return Number(y[0]) * 100 + (m >= 0 ? m + 1 : num ? Number(num[1]) : 0);
+}
+
+/** Reverse chronological, by end date then start date. Undated items keep their place at the end. */
+function newestFirst<T extends { start: string; end: string }>(list: T[]): T[] {
+  const key = (e: T) => Math.max(dateRank(e.end), e.end.trim() ? -1 : dateRank(e.start));
+  return list
+    .map((e, i) => ({ e, i, k: key(e), s: dateRank(e.start) }))
+    .sort((a, b) => (a.k === -1 && b.k === -1 ? a.i - b.i : a.k === -1 ? 1 : b.k === -1 ? -1 : b.k - a.k || b.s - a.s || a.i - b.i))
+    .map((x) => x.e);
 }

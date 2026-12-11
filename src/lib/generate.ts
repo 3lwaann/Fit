@@ -1,5 +1,5 @@
 import { callText, mergeUsage } from "./llm";
-import { summaryText, unchangedShare, validateRewrite, type RewriteViolation } from "./rewriteGuard";
+import { borrowedTerms, dropUnknownSkills, summaryText, unchangedShare, unknownSkills, validateRewrite, type RewriteViolation } from "./rewriteGuard";
 import type { AnalysisReport, UsageInfo } from "./types";
 import { bankToPrompt, detectBankUsed, isBankEmpty, type BankUsed, type MasterProfile } from "./bank";
 
@@ -20,49 +20,78 @@ const words = (t: string) => (t.trim() ? t.trim().split(/\s+/).length : 0);
 // Both are grounded ONLY in the candidate's existing resume evidence.
 
 const GROUNDING = `
-CRITICAL — non-negotiable honesty rules:
-- Use ONLY facts, skills, employers, dates, and accomplishments present in the candidate's resume.
-- You may re-order, re-emphasize, re-phrase, and mirror the job's keyword phrasing WHERE THE CANDIDATE LEGITIMATELY QUALIFIES.
-- NEVER add a skill, tool, metric, employer, or experience the resume does not contain.
-- Do NOT close real gaps by inventing experience. If the candidate lacks something, simply omit it — do not fabricate.
+STRICT DATA RULES (break one and the resume is rejected):
+- Use ONLY what is in the candidate's profile: their roles, projects, skills, tools, schools, dates and results.
+- NEVER add a skill, tool, method, domain, soft skill, number, result, title or employer that the profile does not state.
+  This includes soft skills: list one only if the profile lists it.
+- Do not stretch a fact. "Made weekly reports" can become "Produced weekly reports for managers", not
+  "Led stakeholder reporting strategy". If you are unsure a claim is in the profile, leave it out.
+- The job description tells you what to bring forward and which words to use. It is NOT a source of facts.
+- If the candidate lacks something the job wants, leave it out. Never close a gap with words.
+`.trim();
+
+// Resume rules from a career-coaching guide (personal branding and ATS resumes).
+const SUMMARY_RULES = `
+PROFILE SUMMARY (the personal brand statement):
+- One paragraph, 3 sentences, at most 5 lines (about 50 to 75 words). Third person without pronouns:
+  start with the title, e.g. "Data analyst who…", never "I" or "He/She".
+- Follow PRESENT + PAST + FUTURE:
+  1. Present: who the candidate is, using a title they can truly claim (from their roles, degree, training or
+     projects), pointed at this job. "A data analyst who turns transaction data into clear business reports."
+  2. Past: what they bring: background and the tools they really used, the ones this job asks for first.
+     "With a background in financial operations and hands-on SQL, Power BI and Python from 4 projects."
+  3. Future: what they want to do, tied to this job's work, naming 2 or 3 real strengths.
+     "Keen to bring dashboarding and data cleaning skills to help [the company's area] make faster decisions."
+- Concrete and specific. No "fresh graduate", "entry-level", "aspiring", or empty filler stacked together.
+- Every skill and domain named must be in the profile.
+Good examples (style only, not facts to copy):
+- "Results-oriented analyst who solves complex problems with data-based thinking to deliver actionable insights.
+  Strong presenter and cross-functional team member with 3 years in financial services and expertise in data
+  visualization. Ready to bring analytics and reporting skills to support smarter lending decisions."
+- "Data analyst with a background in Business Informatics and hands-on SQL, Python, Tableau, Excel and Power BI
+  from purposeful projects. Proficient in data acquisition, cleaning and visualization. A problem solver and team
+  player ready to drive insights for solid business decisions."
 `.trim();
 
 const TAILOR_RULES = `
-YOUR JOB: rewrite the WHOLE resume so it is the strongest possible match for this specific opening.
-The goal is to pass applicant tracking systems, show as a strong match on LinkedIn, and get the candidate
-to the next stage. Do it by using what the candidate already has (their profile) and saying it
-in the job's words. Change the wording everywhere. A resume that comes back mostly unchanged is a failure.
+YOUR JOB: tailor the resume to this opening so it passes applicant tracking systems and gets the candidate to the
+next stage, using only what the profile already has. Customize these five things:
+1. TITLES: under the name, up to 3 titles separated by " | ", closest to this job first. Use only titles the
+   candidate can claim from their roles, degree, bootcamp or projects. Use the job's exact title only if the
+   candidate has done that work.
+2. PROFILE SUMMARY: write a new one for this job (rules below).
+3. HIGHLIGHTED SKILLS: only skills from the profile. Group them into short categories that fit this job
+   (e.g. "Data Analytics: SQL | Python | Excel"), job-relevant ones first, using the job's spelling of the same
+   skill ("MS Excel" → "Excel"). Include "Soft Skills" only with soft skills the profile lists, and "Languages"
+   with spoken languages. No self-ratings, no stars, no skill the profile lacks.
+4. EXPERIENCE AND PROJECT ORDER: reverse chronological inside each section. Keep the 2 or 3 projects that best fit
+   this job and drop weak, unrelated items so it fits about one page (450 to 750 words). A job stays under
+   EXPERIENCE and a project under PROJECTS. Never turn a project into a job or merge roles.
+5. RELEVANT CERTIFICATES: keep the ones that fit this job; drop unrelated ones only if space is short.
 
-0. LENGTH: the input may be the candidate's full profile and run longer than one page. Keep the roles, projects,
-   skills and credentials that fit this job best and leave the weakest, least related ones out, so the result fits
-   about one page (roughly 450 to 750 words). Keep every section heading's meaning: a role stays under EXPERIENCE,
-   a project stays under PROJECTS.
-1. SUMMARY: always rewrite it for this job (add a "SUMMARY" section after the contact line if there is none).
-   2 to 3 sentences. Open with the candidate's real title or field aimed at the target role, then the 3 or 4 things
-   this job wants most that the candidate truly has, in the job's own words.
-2. EVERY BULLET in experience, projects, volunteering and activities: rewrite it.
-   - Use the job's vocabulary for the same work. If the job says "stakeholder reporting" and the resume says
-     "made weekly reports for managers", write it the job's way, as long as it means the same thing.
-   - Start with a strong action verb. Lead with the outcome. Keep every number, tool and result that is already there.
-   - Inside each role, put the bullets most relevant to this job first.
-   - Bring forward the evidence listed under "How you match" below. Make it easy to spot.
-3. SKILLS: put the job-relevant skills first and use the job's names for them (e.g. "MS Excel" → "Microsoft Excel").
-   You may add SOFT skills the job asks for (communication, teamwork, stakeholder management, problem solving)
-   only when the resume shows them in action. Never add a technical skill, tool, language, certification or degree
-   that isn't in the resume.
-4. KEEP THE FACTS: same roles, employers, schools, projects and dates, each in its original section.
-   Never invent a job title, employer, date, metric, tool or achievement. Never turn a project into a job.
-   Never merge separate roles. Leave out nothing important; you may shorten bullets that don't help for this job.
+BULLETS (experience, projects, activities):
+- Start each with a strong action verb (Developed, Analyzed, Built, Presented, Streamlined, Organized, Led…).
+  Never start with "Responsible for", "Helped", "Assisted", "Tasked with", "Tried" or "Learned".
+- Past tense for past roles, present tense for a current role.
+- Task + Action + Result: what was done, how, and the result, but only results and numbers the profile states.
+- Put the bullets that matter most for this job first. Use the job's wording only when it means exactly the same
+  thing as the profile's bullet. Keep every tool, number and result already there.
+
+${SUMMARY_RULES}
 `.trim();
 
 const ATS_FORMAT = `
-FORMAT FOR APPLICANT TRACKING SYSTEMS (the text is turned into a PDF as-is):
-- Line 1: the candidate's name only. Line 2: contact details on one line, separated by " | ".
-- Each section heading on its own line in UPPERCASE.
-- Role lines as "Job Title | Company | Location | Dates" (only parts the source has).
+FORMAT (plain text, turned into a one-column ATS-friendly PDF as-is):
+Line 1: full name. Line 2: up to 3 titles separated by " | ".
+Line 3: contact details on one line: nationality | phone | email | LinkedIn | portfolio (only what the profile has).
+Then these sections, each heading on its own line in UPPERCASE, skipping any the profile has nothing for:
+SUMMARY, HIGHLIGHTED SKILLS, EXPERIENCE, PROJECTS, EDUCATION, CERTIFICATIONS, LEADERSHIP AND ACTIVITIES,
+VOLUNTEERING, AWARDS, plus any other section the profile has (keep its heading).
+- Role lines: "Job Title | Company | Location | Dates". Projects: "Project Name | Tools or Org | Dates".
+- Education: "Degree or Program | Institute | Date", no description lines.
 - Bullets start with "- ". One achievement per bullet.
-- Skills as short comma-separated lines.
-- Plain text only: no markdown (no **, #, or tables), no columns, no emojis, no special symbols.
+- Skills: one category per line, "Category: Item | Item | Item".
+- No markdown (no **, #, tables), no columns, no emojis, no icons.
 `.trim();
 
 /** What the job asks for and the resume lines that prove it, for the writer to bring forward. */
@@ -83,11 +112,8 @@ function quickWins(report: AnalysisReport): string {
 }
 
 function keywordBrief(report: AnalysisReport): string {
-  if (!report.ats) return "";
-  return [
-    `Job keywords already backed by the resume (use these exact words): ${report.ats.matched.join(", ") || "none"}`,
-    `Job keywords not in the resume (use one ONLY if the resume clearly shows it, e.g. a soft skill shown in a bullet; never add technical ones): ${report.ats.missing.join(", ") || "none"}`,
-  ].join("\n");
+  if (!report.ats?.matched.length) return "";
+  return `Job keywords the profile really has (use these exact words where they fit): ${report.ats.matched.join(", ")}`;
 }
 
 const nothingMissing = (report: AnalysisReport) =>
@@ -111,7 +137,7 @@ export async function generateRewrite(
   bankUsed: BankUsed | null;
 }> {
   const bankText = bank && !isBankEmpty(bank) ? bankToPrompt(bank) : "";
-  const system = `You are an expert resume writer who tailors resumes to job openings, honestly.\n\n${GROUNDING}\n\n${TAILOR_RULES}${
+  const system = `You are an expert career coach and resume writer. You tailor resumes to job openings, strictly from the candidate's own data.\n\n${GROUNDING}\n\n${TAILOR_RULES}${
     bankText ? `\n\n${BANK_RULES}` : ""
   }\n\n${ATS_FORMAT}`;
   // Facts the rewrite may use: the resume, plus the Master Profile when there is one.
@@ -129,36 +155,56 @@ export async function generateRewrite(
     `How you match (bring these forward, in the job's words):\n${matchBrief(report) || "(see resume)"}`,
     quickWins(report) && `Edits to make:\n${quickWins(report)}`,
     keywordBrief(report),
-    gaps && `The candidate does NOT have these. Do not claim them: ${gaps}`,
+    gaps && `The candidate does NOT have these. Do not mention them: ${gaps}`,
+    report.ats?.missing.length && `Job words the profile does NOT have. Do not use them: ${report.ats.missing.join(", ")}`,
     `Current resume (${bankText ? "the base to tailor" : "the only source of facts"}):\n"""\n${resumeText}\n"""`,
     bankText &&
       `Master Profile (optional extra facts; pick only the most relevant):\n"""\n${bankText}\n"""`,
-    `Return the full tailored resume as plain text. Rewrite the summary and every bullet for this job.`,
+    `Return the full tailored resume as plain text, following the format. Write a new summary for this job.`,
   ]
     .filter(Boolean)
     .join("\n\n");
 
-  const first = await callText({ system, user: baseUser, maxTokens: 6000, temperature: 0.5 });
-  let check = validateRewrite(facts, first.data);
-  const issues = tailorProblems(resumeText, first.data);
-  if (words(first.data) > maxWords) issues.push(`It is ${words(first.data)} words. Keep it to one page: under ${maxWords} words.`);
-  if (check.ok && issues.length === 0) {
-    return { text: first.data, usage: first.usage, violations: [], valid: true, bankUsed: used(first.data) };
+  const jobOnly = report.ats?.missing ?? [];
+  // Skills the profile doesn't back are removed in code, whatever the model wrote.
+  const clean = (t: string) => dropUnknownSkills(facts, t);
+  const problemsOf = (t: string) => {
+    const check = validateRewrite(facts, t);
+    const borrowed = borrowedTerms(facts, t, jobOnly);
+    const issues = tailorProblems(resumeText, t);
+    if (words(t) > maxWords) issues.push(`It is ${words(t)} words. Keep it to one page: under ${maxWords} words.`);
+    const violations = [
+      ...check.violations,
+      ...borrowed.map((b) => ({ kind: "invented_entry" as const, detail: `"${b}" is from the job, not the profile. Remove it.` })),
+    ];
+    return { violations, issues };
+  };
+
+  const first = await callText({ system, user: baseUser, maxTokens: 6000, temperature: 0.3 });
+  const firstText = clean(first.data);
+  const p1 = problemsOf(firstText);
+  if (p1.violations.length === 0 && p1.issues.length === 0) {
+    return { text: firstText, usage: first.usage, violations: [], valid: true, bankUsed: used(firstText) };
   }
 
   // One corrective retry: feed the problems back so the model fixes them.
-  const problems = [...check.violations.map((v) => v.detail), ...issues];
+  const removed = unknownSkills(facts, first.data);
+  const problems = [
+    ...p1.violations.map((v) => v.detail),
+    ...p1.issues,
+    ...(removed.length ? [`These skills are not in the profile and must not appear: ${removed.join(", ")}`] : []),
+  ];
   const fixUser = `${baseUser}\n\nYour previous attempt had these problems:\n${problems
     .map((p) => `- ${p}`)
-    .join("\n")}\n\nWrite it again. Fix every problem above. Keep the facts, change the wording.`;
-  const second = await callText({ system, user: fixUser, maxTokens: 6000, temperature: 0.5 });
-  check = validateRewrite(facts, second.data);
+    .join("\n")}\n\nWrite it again. Fix every problem above. Use only what the profile says.`;
+  const second = await callText({ system, user: fixUser, maxTokens: 6000, temperature: 0.3 });
+  const secondText = clean(second.data);
+  const p2 = problemsOf(secondText);
   const usage = mergeUsage([first.usage, second.usage]);
-  // If the retry broke a fact rule but the first try didn't, keep the first try.
-  if (!check.ok && validateRewrite(facts, first.data).ok) {
-    return { text: first.data, usage, violations: [], valid: true, bankUsed: used(first.data) };
-  }
-  return { text: second.data, usage, violations: check.violations, valid: check.ok, bankUsed: check.ok ? used(second.data) : null };
+  // Prefer an attempt with no fact problems.
+  if (p2.violations.length === 0) return { text: secondText, usage, violations: [], valid: true, bankUsed: used(secondText) };
+  if (p1.violations.length === 0) return { text: firstText, usage, violations: [], valid: true, bankUsed: used(firstText) };
+  return { text: secondText, usage, violations: p2.violations, valid: false, bankUsed: null };
 }
 
 /** Ways the rewrite isn't tailored enough (empty when it's fine). */
@@ -167,10 +213,8 @@ export function tailorProblems(original: string, proposed: string): string[] {
   const summary = summaryProblem(original, proposed);
   if (summary) out.push(summary);
   const same = unchangedShare(original, proposed);
-  if (same > 0.4) {
-    out.push(
-      `${Math.round(same * 100)}% of the resume's lines were copied word for word. Rewrite every bullet in the job's language.`,
-    );
+  if (same > 0.85) {
+    out.push(`${Math.round(same * 100)}% of the lines were copied unchanged. Reorder and reword the bullets for this job (action verb first), without adding facts.`);
   }
   return out;
 }
@@ -198,9 +242,22 @@ export async function generateCoverLetter(
     : "";
   const { data, usage } = await callText({
     system: `You write a concise, honest cover letter grounded only in the candidate's real resume${bankText ? " and Master Profile" : ""}.\n\n${GROUNDING}\n\nThe letter should connect the candidate's genuine strengths to the role's needs, acknowledge fit honestly, and avoid generic filler. ~250-350 words.`,
-    user: `Role: ${jobTitle || "(unspecified)"} at ${company || "(unspecified)"}\n\nJob description:\n"""\n${jdText}\n"""\n\nHow the candidate matches the job:\n"""\n${matchBrief(report) || "(see full resume)"}\n"""\n\nResume (source of truth):\n"""\n${resumeText}\n"""${extra}\n\nWrite the cover letter as plain text.`,
+    user: `Role: ${jobTitle || "(unspecified)"} at ${company || "(unspecified)"}${
+      report.ats?.missing.length ? `\n\nJob words the candidate does NOT have (do not claim them): ${report.ats.missing.join(", ")}` : ""
+    }\n\nJob description:\n"""\n${jdText}\n"""\n\nHow the candidate matches the job:\n"""\n${matchBrief(report) || "(see full resume)"}\n"""\n\nResume (source of truth):\n"""\n${resumeText}\n"""${extra}\n\nWrite the cover letter as plain text.`,
     maxTokens: 2000,
-    temperature: 0.5,
+    temperature: 0.3,
   });
   return { text: data, usage };
+}
+
+/** A profile summary written from the profile alone, with the Present + Past + Future formula. */
+export async function generateSummary(profileText: string, target: string): Promise<{ text: string; usage: UsageInfo }> {
+  const { data, usage } = await callText({
+    system: `You write the profile summary (personal brand statement) at the top of a resume.\n\n${GROUNDING}\n\n${SUMMARY_RULES}\n\nReturn only the summary paragraph as plain text. No heading, no quotes.`,
+    user: `${target.trim() ? `Roles the candidate is aiming for: ${target.trim()}\n\n` : ""}Candidate profile (the only source of facts):\n"""\n${profileText.slice(0, 20_000)}\n"""`,
+    maxTokens: 600,
+    temperature: 0.3,
+  });
+  return { text: data.replace(/^["'\s]+|["'\s]+$/g, "").replace(/^(summary|profile)\s*:?\s*/i, ""), usage };
 }

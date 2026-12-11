@@ -4,7 +4,7 @@
 // Profile page. Each block is optional.
 
 import { useMemo, useRef, useState } from "react";
-import { Award, BookOpen, Briefcase, ChevronDown, FolderKanban, Globe, Heart, Layers, Plus, Search, Trash2, Users, X } from "lucide-react";
+import { Award, BookOpen, Sparkles, Briefcase, ChevronDown, FolderKanban, Globe, Heart, Layers, Plus, Search, Trash2, Users, X } from "lucide-react";
 import {
   CRED_KINDS,
   ENTRY_KINDS,
@@ -41,12 +41,31 @@ export function ProfileSections({
   set,
   open,
   toggle,
+  writeSummary,
 }: {
   bank: MasterProfile;
   set: (patch: Partial<MasterProfile>) => void;
   open: Set<Section>;
   toggle: (s: Section) => void;
+  /** Drafts a summary from the profile; resolves to the text. */
+  writeSummary?: () => Promise<string>;
 }) {
+  const [drafting, setDrafting] = useState(false);
+  const [draftErr, setDraftErr] = useState("");
+  async function draft() {
+    if (!writeSummary) return;
+    setDrafting(true);
+    setDraftErr("");
+    try {
+      const text = await writeSummary();
+      // New draft goes first (that's the one on the CV); older versions are kept below.
+      if (text.trim()) set({ summaries: [{ label: "Written from my profile", text: text.trim() }, ...bank.summaries] });
+    } catch (e) {
+      setDraftErr((e as Error).message);
+    } finally {
+      setDrafting(false);
+    }
+  }
   const count = (kinds: BankEntry["kind"][]) => bank.entries.filter((e) => kinds.includes(e.kind) && (e.title.trim() || e.bullets.trim())).length;
   const entries = (s: Section, icon: React.ComponentType<{ className?: string }>, title: string, hint: string, kinds: BankEntry["kind"][], addLabel: string, placeholder: string) => (
     <Block icon={icon} title={title} hint={hint} count={count(kinds)} open={open.has(s)} onToggle={() => toggle(s)}>
@@ -59,7 +78,7 @@ export function ProfileSections({
       <Block
         icon={Globe}
         title="Contact and links"
-        hint="Headline, email, phone, location and links"
+        hint="Titles, nationality, phone, email and links"
         count={Object.values(bank.identity).filter((x) => x.trim()).length}
         open={open.has("identity")}
         onToggle={() => toggle("identity")}
@@ -67,7 +86,8 @@ export function ProfileSections({
         <div className="grid gap-3 sm:grid-cols-2">
           {(
             [
-              ["headline", "Headline", "Data analyst focused on fintech"],
+              ["headline", "Titles (up to 3, split with |)", "Data Analyst | Fintech | Business Analyst"],
+              ["nationality", "Nationality", "Bahraini"],
               ["email", "Email", "you@email.com"],
               ["phone", "Phone", "+973 …"],
               ["location", "Location", "Manama, Bahrain"],
@@ -99,6 +119,21 @@ export function ProfileSections({
         onToggle={() => toggle("summaries")}
       >
         <div className="space-y-3">
+          {writeSummary && (
+            <div className="rounded-xl border border-violet-100 bg-violet-50/60 p-3 text-sm text-slate-700">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  <b>Present + Past + Future:</b> who you are, what you bring, and what you want to do. 3 sentences, 5 lines at most.
+                </span>
+                <button type="button" className="btn-primary py-1.5 text-sm" onClick={draft} disabled={drafting}>
+                  {drafting ? <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent" /> : <Sparkles className="h-4 w-4" />}
+                  Write it for me
+                </button>
+              </div>
+              <p className="mt-1.5 text-xs text-slate-500">Uses only what is in your profile, so fill in the other sections first. Your current summary stays below.</p>
+              {draftErr && <p className="mt-1.5 text-xs text-rose-600">{draftErr}</p>}
+            </div>
+          )}
           {bank.summaries.map((s, i) => (
             <div key={i} className="rounded-xl border border-slate-100 bg-slate-50/50 p-3">
               <div className="mb-2 flex items-center gap-2">
@@ -115,7 +150,7 @@ export function ProfileSections({
               <textarea
                 className="textarea h-24 text-sm"
                 value={s.text}
-                placeholder="2 or 3 sentences about you."
+                placeholder="Who you are, what you bring, what you want to do next. E.g. Data analyst who turns payment data into clear reports. Hands-on with SQL, Python and Power BI from 3 projects. Keen to bring reporting skills to fintech teams."
                 onChange={(e) => set({ summaries: bank.summaries.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)) })}
                 aria-label="Summary text"
               />

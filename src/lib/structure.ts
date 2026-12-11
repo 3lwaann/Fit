@@ -14,7 +14,7 @@ const SCHEMA: Schema = {
   properties: {
     identity: {
       type: Type.OBJECT,
-      properties: { headline: str, email: str, phone: str, location: str, linkedin: str, github: str, portfolio: str },
+      properties: { headline: str, nationality: str, email: str, phone: str, location: str, linkedin: str, github: str, portfolio: str },
     },
     summary: str,
     entries: {
@@ -75,7 +75,8 @@ You copy a resume into structured fields. Copy, don't write.
   categories, use "Other" with other = that heading. "Languages" means programming languages.
   Spoken languages go in the languages field, not skills.
 - summary: the resume's summary or profile paragraph, word for word.
-- headline: a title line under the name if there is one (not the summary).
+- headline: the title line(s) under the name if there are any (not the summary), joined with " | ".
+- nationality: only if the resume states it.
 `.trim();
 
 type Raw = {

@@ -276,3 +276,80 @@ export function unchangedShare(original: string, proposed: string): number {
   const prop = new Set(contentLines(proposed));
   return orig.filter((l) => prop.has(l)).length / orig.length;
 }
+
+// ── Skills and terms the profile doesn't have ─────────────────────────────────
+
+const flat = (t: string) => ` ${t.toLowerCase().replace(/[^a-z0-9+#؀-ۿ]+/g, " ").replace(/\s+/g, " ").trim()} `;
+// Words that only qualify a skill name ("Microsoft Excel" = "Excel").
+const QUALIFIERS = new Set(["microsoft", "ms", "google", "adobe", "advanced", "basic", "basics", "intermediate", "fluent", "native", "and", "the", "of", "skills", "tools", "office"]);
+
+/** One skill-line item → the words that must be backed by the profile. */
+function skillWords(item: string): string[] {
+  return flat(item)
+    .trim()
+    .split(" ")
+    .filter((w) => w.length > 1 && !QUALIFIERS.has(w));
+}
+
+/** Split a skills line ("Data: SQL | Python, Excel") into its items. */
+export function skillItems(line: string): string[] {
+  return line
+    .replace(/^\s*[-*•◦▪]\s*/, "")
+    .replace(/^[^:|,]{2,40}:\s*/, "")
+    .replace(/\([^)]*\)/g, " ")
+    .split(/[,|;•·]/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0 && s.length <= 60);
+}
+
+/** Is this skill backed by the facts? (exact phrase, or all its key words are there) */
+export function skillBacked(facts: string, item: string): boolean {
+  const f = flat(facts);
+  if (f.includes(flat(item))) return true;
+  const w = skillWords(item);
+  return w.length > 0 && w.every((x) => f.includes(` ${x} `));
+}
+
+/** Skills listed in the proposal's skills section that the facts don't back. */
+export function unknownSkills(facts: string, proposed: string): string[] {
+  const lines = bucketText(parseSections(proposed), "skills").split(/\r?\n/).filter((l) => l.trim());
+  const out = new Set<string>();
+  for (const l of lines) for (const item of skillItems(l)) if (!skillBacked(facts, item)) out.add(item);
+  return Array.from(out);
+}
+
+/** Remove unbacked skills from the skills section, dropping lines left empty. */
+export function dropUnknownSkills(facts: string, proposed: string): string {
+  const lines = proposed.split(/\r?\n/);
+  let inSkills = false;
+  const out: string[] = [];
+  for (const line of lines) {
+    const b = isSectionHeader(line);
+    if (b) inSkills = b === "skills";
+    if (!inSkills || b || !line.trim()) {
+      out.push(line);
+      continue;
+    }
+    const items = skillItems(line);
+    const keep = items.filter((i) => skillBacked(facts, i));
+    if (keep.length === items.length) {
+      out.push(line);
+      continue;
+    }
+    if (keep.length === 0) continue;
+    const label = line.match(/^\s*([^:|,]{2,40}):\s*/)?.[1];
+    const sep = line.includes("|") ? " | " : ", ";
+    out.push(label ? `${label}: ${keep.join(sep)}` : keep.join(sep));
+  }
+  return out.join("\n");
+}
+
+/** Job terms the profile lacks that the proposal uses anyway. */
+export function borrowedTerms(facts: string, proposed: string, jobOnlyTerms: string[]): string[] {
+  const f = flat(facts);
+  const p = flat(proposed);
+  return jobOnlyTerms.filter((t) => {
+    const k = flat(t);
+    return k.trim().length > 1 && p.includes(k) && !f.includes(k);
+  });
+}
