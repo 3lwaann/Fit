@@ -7,14 +7,16 @@ export const SKILL_CATEGORIES = ["Languages", "Frameworks", "Tools", "Domain kno
 export type SkillCategory = (typeof SKILL_CATEGORIES)[number];
 export const SKILL_LEVELS = ["", "Beginner", "Intermediate", "Advanced", "Expert"] as const;
 
-export const ENTRY_KINDS = ["Work", "Freelance", "Project", "Academic", "Extracurricular", "Volunteer"] as const;
-export const CRED_KINDS = ["Degree", "Bootcamp", "Course", "Certification", "Award"] as const;
+export const ENTRY_KINDS = ["Work", "Freelance", "Project", "Academic", "Extracurricular", "Volunteer", "Other"] as const;
+export const CRED_KINDS = ["Degree", "School", "Bootcamp", "Course", "Certification", "Award", "Other"] as const;
 
 export interface BankSkill {
   name: string;
   category: SkillCategory;
   level?: string;
   years?: number | null;
+  /** Your own category name when category is "Other". */
+  other?: string;
 }
 export interface BankSummary {
   label: string;
@@ -30,6 +32,8 @@ export interface BankEntry {
   end: string;
   bullets: string;
   tags: string[];
+  /** Your own section name when kind is "Other", e.g. "Publications". */
+  other?: string;
 }
 export interface BankCredential {
   id: string;
@@ -38,6 +42,8 @@ export interface BankCredential {
   issuer: string;
   date: string;
   details: string;
+  /** Your own type name when kind is "Other", e.g. "Diploma". */
+  other?: string;
 }
 export interface MasterProfile {
   identity: { headline: string; email: string; phone: string; location: string; linkedin: string; github: string; portfolio: string };
@@ -99,6 +105,7 @@ export function normalizeBank(raw: unknown): MasterProfile {
           category: oneOf(SKILL_CATEGORIES, o.category, "Other"),
           level: oneOf(SKILL_LEVELS, o.level, ""),
           years,
+          other: s(o.other, 60).trim(),
         };
       })
       .filter((k) => {
@@ -121,6 +128,7 @@ export function normalizeBank(raw: unknown): MasterProfile {
           end: s(o.end, 40),
           bullets: s(o.bullets, 4000),
           tags: arr(o.tags).map((t) => s(t, 40).trim()).filter(Boolean).slice(0, 20),
+          other: s(o.other, 60).trim(),
         };
       })
       .slice(0, 60),
@@ -134,6 +142,7 @@ export function normalizeBank(raw: unknown): MasterProfile {
           issuer: s(o.issuer, 120),
           date: s(o.date, 40),
           details: s(o.details, 600),
+          other: s(o.other, 60).trim(),
         };
       })
       .slice(0, 60),
@@ -176,7 +185,7 @@ export function bankToPrompt(b: MasterProfile, maxChars = 14_000): string {
     const byCat = SKILL_CATEGORIES.map((c) => {
       const list = b.skills.filter((k) => k.category === c);
       if (!list.length) return "";
-      return `${c}: ${list.map((k) => [k.name, k.level, k.years ? `${k.years} yrs` : ""].filter(Boolean).join(" ")).join(", ")}`;
+      return `${c === "Other" ? "Other" : c}: ${list.map((k) => [k.name, k.level, k.years ? `${k.years} yrs` : ""].filter(Boolean).join(" ")).join(", ")}`;
     }).filter(Boolean);
     parts.push(`SKILLS\n${byCat.join("\n")}`);
   }
@@ -185,7 +194,7 @@ export function bankToPrompt(b: MasterProfile, maxChars = 14_000): string {
     parts.push(
       `EXPERIENCE AND PROJECTS\n${entries
         .map((e) => {
-          const head = [`[${e.kind}] ${e.title}`, e.org, e.location, [e.start, e.end].filter(Boolean).join(" - ")].filter(Boolean).join(" | ");
+          const head = [`[${e.kind === "Other" && e.other ? e.other : e.kind}] ${e.title}`, e.org, e.location, [e.start, e.end].filter(Boolean).join(" - ")].filter(Boolean).join(" | ");
           const bullets = e.bullets
             .split("\n")
             .map((l) => l.trim().replace(/^[-*•]\s*/, ""))
@@ -199,7 +208,7 @@ export function bankToPrompt(b: MasterProfile, maxChars = 14_000): string {
   }
   const creds = b.credentials.filter((c) => c.name.trim());
   if (creds.length) {
-    parts.push(`EDUCATION, CERTIFICATIONS AND AWARDS\n${creds.map((c) => `- [${c.kind}] ${[c.name, c.issuer, c.date].filter(Boolean).join(" | ")}${c.details ? `: ${c.details}` : ""}`).join("\n")}`);
+    parts.push(`EDUCATION, CERTIFICATIONS AND AWARDS\n${creds.map((c) => `- [${c.kind === "Other" && c.other ? c.other : c.kind}] ${[c.name, c.issuer, c.date].filter(Boolean).join(" | ")}${c.details ? `: ${c.details}` : ""}`).join("\n")}`);
   }
   const ex = b.extras;
   if (ex.languages.trim()) parts.push(`Languages spoken: ${ex.languages.trim()}`);
@@ -239,14 +248,18 @@ export function detectBankUsed(original: string, bank: MasterProfile, tailored: 
 // ─── Profile → resume text ──────────────────────────────────────────────────
 
 /** Which resume section an entry type belongs to. */
-export const ENTRY_SECTION: Record<BankEntry["kind"], "EXPERIENCE" | "PROJECTS" | "LEADERSHIP AND ACTIVITIES"> = {
+export const ENTRY_SECTION: Record<BankEntry["kind"], "EXPERIENCE" | "PROJECTS" | "LEADERSHIP AND ACTIVITIES" | "OTHER"> = {
   Work: "EXPERIENCE",
   Freelance: "EXPERIENCE",
   Project: "PROJECTS",
   Academic: "PROJECTS",
   Extracurricular: "LEADERSHIP AND ACTIVITIES",
   Volunteer: "LEADERSHIP AND ACTIVITIES",
+  Other: "OTHER",
 };
+
+/** Heading for an "Other" item: the user's own name for it, in capitals. */
+const otherHeading = (name: string | undefined, fallback: string) => (name?.trim() ? name.trim().toUpperCase() : fallback);
 
 const bulletLines = (t: string) =>
   t
@@ -286,20 +299,45 @@ export function profileToResume(b: MasterProfile, name: string): string {
     }
     section(title, lines);
   }
+  // "Other" items, grouped under the section names the user gave them.
+  const otherEntries = entries.filter((e) => e.kind === "Other");
+  for (const heading of Array.from(new Set(otherEntries.map((e) => otherHeading(e.other, "ADDITIONAL EXPERIENCE"))))) {
+    const lines: string[] = [];
+    for (const e of otherEntries.filter((x) => otherHeading(x.other, "ADDITIONAL EXPERIENCE") === heading)) {
+      if (lines.length) lines.push("");
+      const dates = [e.start.trim(), e.end.trim()].filter(Boolean).join(" - ");
+      lines.push([e.title.trim(), e.org.trim(), e.location.trim(), dates].filter(Boolean).join(" | "));
+      lines.push(...bulletLines(e.bullets));
+    }
+    section(heading, lines);
+  }
 
   const creds = b.credentials.filter((c) => c.name.trim());
   const credLines = (kinds: string[]) =>
     creds
       .filter((c) => kinds.includes(c.kind))
       .flatMap((c) => [[c.name.trim(), c.issuer.trim(), c.date.trim()].filter(Boolean).join(" | "), ...(c.details.trim() ? [`- ${c.details.trim()}`] : [])]);
-  section("EDUCATION", credLines(["Degree", "Bootcamp"]));
+  section("EDUCATION", credLines(["Degree", "School", "Bootcamp"]));
   section("CERTIFICATIONS AND COURSES", credLines(["Certification", "Course"]));
   section("AWARDS", credLines(["Award"]));
+  const otherCreds = creds.filter((c) => c.kind === "Other");
+  for (const heading of Array.from(new Set(otherCreds.map((c) => otherHeading(c.other, "ADDITIONAL"))))) {
+    section(
+      heading,
+      otherCreds
+        .filter((c) => otherHeading(c.other, "ADDITIONAL") === heading)
+        .flatMap((c) => [[c.name.trim(), c.issuer.trim(), c.date.trim()].filter(Boolean).join(" | "), ...(c.details.trim() ? [`- ${c.details.trim()}`] : [])]),
+    );
+  }
 
-  const skillLines = SKILL_CATEGORIES.map((c) => {
+  const skillLines = SKILL_CATEGORIES.filter((c) => c !== "Other").map((c) => {
     const list = b.skills.filter((k) => k.category === c).map((k) => k.name);
     return list.length ? `${c === "Languages" ? "Programming languages" : c}: ${list.join(", ")}` : "";
   }).filter(Boolean);
+  const otherSkills = b.skills.filter((k) => k.category === "Other");
+  for (const group of Array.from(new Set(otherSkills.map((k) => k.other?.trim() || "Other")))) {
+    skillLines.push(`${group}: ${otherSkills.filter((k) => (k.other?.trim() || "Other") === group).map((k) => k.name).join(", ")}`);
+  }
   const ex = b.extras;
   if (ex.languages.trim()) skillLines.push(`Spoken languages: ${ex.languages.trim()}`);
   section("SKILLS", skillLines);

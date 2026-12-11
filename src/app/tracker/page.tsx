@@ -18,12 +18,14 @@ const RESPONSE_STYLE: Record<string, string> = {
   Offer: "bg-emerald-50 text-emerald-700",
   Rejected: "bg-red-50 text-red-700",
   "Not interested": "bg-amber-50 text-amber-700",
+  Other: "bg-sky-50 text-sky-700",
 };
 
 const STAGE_STYLE: Record<string, string> = {
   None: "bg-white text-slate-400 ring-1 ring-slate-200",
   Assessment: "bg-violet-50 text-violet-700",
   Interview: "bg-amber-50 text-amber-700",
+  Other: "bg-sky-50 text-sky-700",
 };
 
 type SortKey = "company" | "date" | "source" | "response" | "stage";

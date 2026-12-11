@@ -18,12 +18,23 @@ import {
   type SkillCategory,
 } from "@/lib/bank";
 
-export type Section = "identity" | "summaries" | "work" | "projects" | "activities" | "skills" | "credentials" | "extras";
-export const ALL_SECTIONS: Section[] = ["identity", "summaries", "work", "projects", "activities", "skills", "credentials", "extras"];
+export type Section = "identity" | "summaries" | "work" | "projects" | "activities" | "other" | "skills" | "credentials" | "extras";
+export const ALL_SECTIONS: Section[] = ["identity", "summaries", "work", "projects", "activities", "other", "skills", "credentials", "extras"];
 
 const WORK: BankEntry["kind"][] = ["Work", "Freelance"];
 const PROJECTS: BankEntry["kind"][] = ["Project", "Academic"];
 const ACTIVITIES: BankEntry["kind"][] = ["Extracurricular", "Volunteer"];
+const OTHER: BankEntry["kind"][] = ["Other"];
+
+const CRED_HINT: Record<(typeof CRED_KINDS)[number], [string, string]> = {
+  Degree: ["Degree, e.g. BSc Finance", "University"],
+  School: ["e.g. IB, A-Levels", "School name"],
+  Bootcamp: ["Bootcamp, e.g. Data Analytics Bootcamp", "Provider"],
+  Course: ["Course name", "Provider, e.g. Coursera"],
+  Certification: ["Certificate, e.g. Google Data Analytics", "Issuer"],
+  Award: ["Award or scholarship", "Given by"],
+  Other: ["Name", "Given by"],
+};
 
 export function ProfileSections({
   bank,
@@ -120,6 +131,7 @@ export function ProfileSections({
       {entries("work", Briefcase, "Experience", "Jobs, internships and freelance work", WORK, "Add a job or internship", "Job title, e.g. Marketing Intern")}
       {entries("projects", FolderKanban, "Projects", "Personal, academic and side projects", PROJECTS, "Add a project", "Project name, e.g. Sales Forecast Model")}
       {entries("activities", Users, "Leadership and activities", "Clubs, societies, volunteering roles", ACTIVITIES, "Add an activity", "Role, e.g. Events Lead")}
+      {entries("other", Plus, "Other sections", "Anything else: publications, research, competitions… you name the section", OTHER, "Add something else", "Title, e.g. Paper on mobile payments")}
 
       <Block icon={Layers} title="Skills" hint="Paste a list or add one at a time" count={bank.skills.length} open={open.has("skills")} onToggle={() => toggle("skills")}>
         <SkillsEditor bank={bank} set={set} />
@@ -128,7 +140,7 @@ export function ProfileSections({
       <Block
         icon={Award}
         title="Education, certifications and awards"
-        hint="Degrees, courses, certificates and prizes"
+        hint="University, school, courses, certificates and prizes"
         count={bank.credentials.filter((c) => c.name.trim()).length}
         open={open.has("credentials")}
         onToggle={() => toggle("credentials")}
@@ -141,10 +153,19 @@ export function ProfileSections({
                 <select className="input py-1.5 text-sm" value={c.kind} onChange={(e) => upd({ kind: e.target.value as typeof c.kind })} aria-label="Type">
                   {CRED_KINDS.map((k) => <option key={k}>{k}</option>)}
                 </select>
-                <input className="input py-1.5 text-sm" value={c.name} placeholder="Name, e.g. BSc Finance" onChange={(e) => upd({ name: e.target.value })} aria-label="Name" />
-                <input className="input py-1.5 text-sm" value={c.issuer} placeholder="School or issuer" onChange={(e) => upd({ issuer: e.target.value })} aria-label="Issuer" />
+                <input className="input py-1.5 text-sm" value={c.name} placeholder={CRED_HINT[c.kind][0]} onChange={(e) => upd({ name: e.target.value })} aria-label="Name" />
+                <input className="input py-1.5 text-sm" value={c.issuer} placeholder={CRED_HINT[c.kind][1]} onChange={(e) => upd({ issuer: e.target.value })} aria-label="School or issuer" />
                 <input className="input py-1.5 text-sm" value={c.date} placeholder="2024" onChange={(e) => upd({ date: e.target.value })} aria-label="Date" />
                 <RemoveButton onClick={() => set({ credentials: bank.credentials.filter((_, j) => j !== i) })} />
+                {c.kind === "Other" && (
+                  <input
+                    className="input py-1.5 text-sm sm:col-span-5"
+                    value={c.other ?? ""}
+                    placeholder="What is it? This becomes its heading on your CV, e.g. Diploma or Publications"
+                    onChange={(e) => upd({ other: e.target.value })}
+                    aria-label="Type name"
+                  />
+                )}
                 <input
                   className="input py-1.5 text-sm sm:col-span-5"
                   value={c.details}
@@ -261,9 +282,20 @@ const CAT_TONE: Record<SkillCategory, string> = {
   Other: "bg-slate-100 text-slate-700 ring-slate-200",
 };
 
+/** Skills grouped by category, with "Other" split by the user's own category names. */
+function skillGroups(skills: MasterProfile["skills"]): [string, MasterProfile["skills"]][] {
+  const groups: [string, MasterProfile["skills"]][] = SKILL_CATEGORIES.filter((c) => c !== "Other").map((c) => [c, skills.filter((k) => k.category === c)]);
+  const other = skills.filter((k) => k.category === "Other");
+  for (const name of Array.from(new Set(other.map((k) => k.other?.trim() || "Other")))) {
+    groups.push([name, other.filter((k) => (k.other?.trim() || "Other") === name)]);
+  }
+  return groups.filter(([, list]) => list.length > 0);
+}
+
 function SkillsEditor({ bank, set }: { bank: MasterProfile; set: (p: Partial<MasterProfile>) => void }) {
   const [text, setText] = useState("");
   const [cat, setCat] = useState<SkillCategory>("Tools");
+  const [otherCat, setOtherCat] = useState("");
   const [q, setQ] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -276,7 +308,7 @@ function SkillsEditor({ bank, set }: { bank: MasterProfile; set: (p: Partial<Mas
       have.add(key);
       return true;
     });
-    if (fresh.length) set({ skills: [...bank.skills, ...fresh.map((name) => ({ name, category: cat, level: "", years: null }))] });
+    if (fresh.length) set({ skills: [...bank.skills, ...fresh.map((name) => ({ name, category: cat, level: "", years: null, other: cat === "Other" ? otherCat.trim() : "" }))] });
     setText("");
   }
 
@@ -315,6 +347,9 @@ function SkillsEditor({ bank, set }: { bank: MasterProfile; set: (p: Partial<Mas
         <select className="input sm:w-44" value={cat} onChange={(e) => setCat(e.target.value as SkillCategory)} aria-label="Category for new skills">
           {SKILL_CATEGORIES.map((c) => <option key={c}>{c}</option>)}
         </select>
+        {cat === "Other" && (
+          <input className="input sm:w-44" value={otherCat} onChange={(e) => setOtherCat(e.target.value)} placeholder="Category name" aria-label="Your category name" />
+        )}
         <button type="button" className="btn-primary" onClick={() => add(text)} disabled={!text.trim()}>
           <Plus className="h-4 w-4" /> Add
         </button>
@@ -333,6 +368,9 @@ function SkillsEditor({ bank, set }: { bank: MasterProfile; set: (p: Partial<Mas
           <select className="input w-auto py-1 text-sm" value={current.category} onChange={(e) => update(current.name, { category: e.target.value as SkillCategory })} aria-label="Category">
             {SKILL_CATEGORIES.map((c) => <option key={c}>{c}</option>)}
           </select>
+          {current.category === "Other" && (
+            <input className="input w-40 py-1 text-sm" value={current.other ?? ""} placeholder="Category name" onChange={(e) => update(current.name, { other: e.target.value })} aria-label="Your category name" />
+          )}
           <select className="input w-auto py-1 text-sm" value={current.level ?? ""} onChange={(e) => update(current.name, { level: e.target.value })} aria-label="Level">
             {SKILL_LEVELS.map((l) => <option key={l} value={l}>{l || "Level (optional)"}</option>)}
           </select>
@@ -355,9 +393,7 @@ function SkillsEditor({ bank, set }: { bank: MasterProfile; set: (p: Partial<Mas
         <p className="text-sm text-slate-400">No skills yet. Paste your full list from LinkedIn or an old CV.</p>
       ) : (
         <div className="space-y-3">
-          {SKILL_CATEGORIES.map((c) => {
-            const list = shown.filter((k) => k.category === c);
-            if (!list.length) return null;
+          {skillGroups(shown).map(([c, list]) => {
             return (
               <div key={c}>
                 <div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -424,7 +460,7 @@ function EntriesEditor({
         return (
           <div key={e.id} className="rounded-xl border border-slate-100 bg-slate-50/50">
             <button type="button" className="flex w-full items-center gap-3 px-3 py-2.5 text-left" onClick={() => setOpenId(isOpen ? null : e.id)}>
-              <span className="rounded-md bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-600 ring-1 ring-slate-200">{e.kind}</span>
+              <span className="rounded-md bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-600 ring-1 ring-slate-200">{e.kind === "Other" && e.other?.trim() ? e.other : e.kind}</span>
               <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">
                 {e.title || "Untitled"} {e.org && <span className="font-normal text-slate-500">· {e.org}</span>}
               </span>
@@ -437,10 +473,19 @@ function EntriesEditor({
                 <select className="input py-1.5 text-sm" value={e.kind} onChange={(ev) => upd(e.id, { kind: ev.target.value as BankEntry["kind"] })} aria-label="Type">
                   {ENTRY_KINDS.map((k) => (
                     <option key={k} value={k}>
-                      {k} (goes under {ENTRY_SECTION[k].toLowerCase()})
+                      {k === "Other" ? "Other (name your own section)" : `${k} (goes under ${ENTRY_SECTION[k].toLowerCase()})`}
                     </option>
                   ))}
                 </select>
+                {e.kind === "Other" && (
+                  <input
+                    className="input py-1.5 text-sm sm:col-span-2"
+                    value={e.other ?? ""}
+                    placeholder="Section name on your CV, e.g. Publications, Research, Competitions"
+                    onChange={(ev) => upd(e.id, { other: ev.target.value })}
+                    aria-label="Section name"
+                  />
+                )}
                 <input className="input py-1.5 text-sm" value={e.title} placeholder={placeholder} onChange={(ev) => upd(e.id, { title: ev.target.value })} aria-label="Title" />
                 <input className="input py-1.5 text-sm" value={e.org} placeholder="Company, client or school" onChange={(ev) => upd(e.id, { org: ev.target.value })} aria-label="Organization" />
                 <input className="input py-1.5 text-sm" value={e.location} placeholder="Location (optional)" onChange={(ev) => upd(e.id, { location: ev.target.value })} aria-label="Location" />

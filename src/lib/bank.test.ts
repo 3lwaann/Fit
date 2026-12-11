@@ -136,5 +136,22 @@ Budget App | Personal | 2022
   assert("empty profile gives just the name", profileToResume(normalizeBank({}), "Sara") === "Sara");
 }
 
+// "Other" items get their own headings; school goes under Education
+{
+  const b = normalizeBank({
+    entries: [{ kind: "Other", other: "Publications", title: "Paper on payments", bullets: "Published in a journal" }],
+    credentials: [
+      { kind: "School", name: "IB Diploma", issuer: "Bahrain School", date: "2020" },
+      { kind: "Other", other: "Diploma", name: "Diploma in Banking", issuer: "BIBF" },
+    ],
+    skills: [{ name: "Arabic calligraphy", category: "Other", other: "Creative" }, { name: "Chess", category: "Other" }],
+  });
+  const cv = profileToResume(b, "Sara");
+  assert("other entry under its own heading", /PUBLICATIONS\nPaper on payments/.test(cv), cv);
+  assert("school under Education", /EDUCATION\nIB Diploma \| Bahrain School \| 2020/.test(cv), cv);
+  assert("other credential under its own heading", /DIPLOMA\nDiploma in Banking \| BIBF/.test(cv));
+  assert("other skill groups named", cv.includes("Creative: Arabic calligraphy") && cv.includes("Other: Chess"));
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);
