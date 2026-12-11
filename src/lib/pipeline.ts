@@ -8,13 +8,13 @@ import {
 } from "./scoring";
 import { enforceEvidenceInResume } from "./evidence";
 import { computeCeiling, buildVerdict } from "./verdict";
+import { atsScore } from "./ats";
 import type {
   Requirement,
   Match,
   Suggestion,
   AnalysisReport,
   UsageInfo,
-  Persona,
   Verdict,
 } from "./types";
 
@@ -27,25 +27,11 @@ import type {
 const ANTI_FABRICATION = `
 CRITICAL RULES — non-negotiable:
 - NEVER invent, assume, or extrapolate skills, employers, dates, titles, or accomplishments.
-- Only use what is literally present in the candidate's resume or persona text.
+- Only use what is literally present in the candidate's resume text.
 - A requirement is a "match" ONLY if you can cite an exact quote (or very close paraphrase) from the resume that supports it. No citable line ⇒ verdict MUST be "none" with an empty evidence array.
 - Do not be generous. "Adjacent / implied but not explicit" is "partial", not "strong".
 - When in doubt, downgrade. Honest under-claiming is required; over-claiming is a failure.
 `.trim();
-
-function personaText(p: Persona | null): string {
-  if (!p) return "(no persona provided)";
-  return (
-    [
-      p.roles_wanted && `Roles wanted: ${p.roles_wanted}`,
-      p.worker_type && `Worker type / self-description: ${p.worker_type}`,
-      p.target_titles && `Target job titles: ${p.target_titles}`,
-      p.constraints && `Constraints: ${p.constraints}`,
-    ]
-      .filter(Boolean)
-      .join("\n") || "(persona is empty)"
-  );
-}
 
 // Most JDs map to 8–15 themes; more than this means atomizing.
 const MAX_REQUIREMENTS = 15;
@@ -112,7 +98,7 @@ const ANALYSIS_SCHEMA: Schema = {
             type: Type.ARRAY,
             items: { type: Type.STRING },
             description:
-              "Exact quotes or close paraphrases from the resume/persona supporting the match. EMPTY iff verdict is 'none'.",
+              "Exact quotes or close paraphrases from the resume supporting the match. EMPTY iff verdict is 'none'.",
           },
           reasoning: { type: Type.STRING, description: "One sentence justifying the verdict." },
         },
@@ -153,7 +139,7 @@ const ANALYSIS_SYSTEM = `You analyze how well a candidate's resume fits a job de
 PART 1 — Extract & classify the JD's requirements:
 ${EXTRACTION_RULES}
 
-PART 2 — For EACH requirement, judge the candidate's resume + persona:
+PART 2 — For EACH requirement, judge the candidate's resume:
 ${ANTI_FABRICATION}
 Verdicts: "strong" = clear, direct evidence; "partial" = related/adjacent or implied but not explicit; "none" = no supporting evidence.
 - OR requirements ("X, Y, or Z") are satisfied by ANY one alternative — evidence for a single alternative is enough.
@@ -181,14 +167,13 @@ function normalizeAnalyzed(list: AnalyzedRequirement[]): AnalyzedRequirement[] {
 export async function analyzeJd(
   jdText: string,
   resumeText: string,
-  persona: Persona | null,
 ): Promise<{ requirements: AnalyzedRequirement[]; suggestions: Suggestion[]; usage: UsageInfo }> {
   const { data, usage } = await callStructured<{
     requirements: AnalyzedRequirement[];
     suggestions: Suggestion[];
   }>({
     system: ANALYSIS_SYSTEM,
-    user: `Job description:\n"""\n${jdText}\n"""\n\nCandidate resume:\n"""\n${resumeText}\n"""\n\nCandidate persona (context only — do NOT treat aspirations as experience):\n"""\n${personaText(persona)}\n"""\n\nReturn the consolidated requirements (no more than ${MAX_REQUIREMENTS}, each with a verdict + cited evidence) and suggestions for the closeable partials.`,
+    user: `Job description:\n"""\n${jdText}\n"""\n\nCandidate resume:\n"""\n${resumeText}\n"""\n\nReturn the consolidated requirements (no more than ${MAX_REQUIREMENTS}, each with a verdict + cited evidence) and suggestions for the closeable partials.`,
     responseSchema: ANALYSIS_SCHEMA,
     maxTokens: 8192,
   });
@@ -210,7 +195,6 @@ export interface FullAnalysis {
 export async function runAnalysis(
   jdText: string,
   resumeText: string,
-  persona: Persona | null,
 ): Promise<FullAnalysis> {
   if (!resumeText.trim()) throw new Error("No resume saved. Add your resume on the Profile screen first.");
   if (!jdText.trim()) throw new Error("Job description is empty.");
@@ -218,7 +202,6 @@ export async function runAnalysis(
   const { requirements: analyzed, suggestions: rawSuggestions, usage } = await analyzeJd(
     jdText,
     resumeText,
-    persona,
   );
 
   // Subjective personality traits are assessed at interview, not scored.
@@ -238,10 +221,10 @@ export async function runAnalysis(
   }));
 
   // Guards (unchanged): no-evidence verdict → none; cited quotes not actually in the
-  // resume/persona → stripped, and fully-hallucinated matches forced to none.
+  // resume → stripped, and fully-hallucinated matches forced to none.
   const matches = enforceEvidenceInResume(
     enforceEvidenceInvariant(rawMatches),
-    `${resumeText}\n${personaText(persona)}`,
+    resumeText,
   );
 
   const score = computeScore(matches); // in code, deterministic.
@@ -274,6 +257,7 @@ export async function runAnalysis(
     gaps,
     suggestions,
     subjectiveTraits,
+    ats: atsScore(resumeText, jdText),
   };
 
   return { report, usage };

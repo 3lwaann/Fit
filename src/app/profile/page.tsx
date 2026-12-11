@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getResume, saveResume } from "@/lib/store";
+import { authHeaders, getResume, saveResume } from "@/lib/db";
 
 export default function ProfilePage() {
   const [resumeText, setResumeText] = useState("");
@@ -11,10 +11,13 @@ export default function ProfilePage() {
   const [parsing, setParsing] = useState(false);
 
   useEffect(() => {
-    const r = getResume();
-    setResumeText(r.text);
-    setFileName(r.fileName);
-    setUpdatedAt(r.updatedAt);
+    getResume()
+      .then((r) => {
+        setResumeText(r.resume_text);
+        setFileName(r.file_name);
+        setUpdatedAt(r.updated_at);
+      })
+      .catch((e) => setStatus("Error: " + e.message));
   }, []);
 
   async function onUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -25,7 +28,7 @@ export default function ProfilePage() {
     try {
       const form = new FormData();
       form.append("file", file);
-      const res = await fetch("/api/parse", { method: "POST", body: form });
+      const res = await fetch("/api/parse", { method: "POST", body: form, headers: await authHeaders() });
       const d = await res.json();
       if (!res.ok) throw new Error(d.error || "Parse failed");
       setResumeText(d.text);
@@ -39,18 +42,23 @@ export default function ProfilePage() {
     }
   }
 
-  function save() {
-    setUpdatedAt(saveResume(resumeText, fileName).updatedAt);
-    setStatus("Saved. This resume is reused for every analysis until you change it.");
+  async function save() {
+    setStatus("Saving…");
+    try {
+      setUpdatedAt((await saveResume(resumeText, fileName)).updated_at);
+      setStatus("Saved. This resume is used for every analysis until you change it.");
+    } catch (e) {
+      setStatus("Error: " + (e as Error).message);
+    }
   }
 
   return (
     <div className="space-y-4">
       <header>
-        <h1 className="text-2xl font-bold text-slate-900">Profile (CV)</h1>
+        <h1 className="text-2xl font-bold text-slate-900">Resume</h1>
         <p className="text-sm text-slate-500">
-          Upload a PDF/DOCX (parsed to editable text) or paste your resume. Saved in this browser and
-          reused for every analysis.
+          Upload a PDF/DOCX (parsed to editable text) or paste your resume. Saved to your account and
+          used for every analysis.
         </p>
       </header>
 

@@ -58,7 +58,7 @@ async function main() {
   }
 
   const { runAnalysis } = await import("../src/lib/pipeline");
-  const { report, usage } = await runAnalysis(SAMPLE_JD, SAMPLE_RESUME, null);
+  const { report, usage } = await runAnalysis(SAMPLE_JD, SAMPLE_RESUME);
   const reqs = report.requirements;
   const traits = report.subjectiveTraits;
 
