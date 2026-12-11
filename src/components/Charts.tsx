@@ -5,8 +5,8 @@ import type { Count } from "@/lib/tracker";
 
 // Each chart shows one series, so one color (a soft indigo-to-violet gradient).
 // Text always uses text colors, never the bar color.
-const BAR = "linear-gradient(180deg, #818cf8 0%, #4f46e5 100%)";
-const BAR_X = "linear-gradient(90deg, #6366f1 0%, #8b5cf6 100%)";
+const BAR = "linear-gradient(180deg, #2dd4bf 0%, #0f766e 100%)";
+const BAR_X = "linear-gradient(90deg, #0f766e 0%, #14b8a6 100%)";
 const BAR_SOFT = "#e0e7ff";
 
 /** Counts up to the target, for a bit of life. Respects reduced motion. */
@@ -73,7 +73,7 @@ export function ChartCard({
 }
 
 const TONES = {
-  brand: { icon: "from-indigo-500 to-violet-500", glow: "bg-indigo-400/10", line: "#6366f1" },
+  brand: { icon: "from-brand-500 to-brand-700", glow: "bg-brand-400/10", line: "#0f766e" },
   sky: { icon: "from-sky-400 to-cyan-500", glow: "bg-sky-400/10", line: "#0ea5e9" },
   amber: { icon: "from-amber-400 to-orange-500", glow: "bg-amber-400/10", line: "#f59e0b" },
   green: { icon: "from-emerald-400 to-teal-500", glow: "bg-emerald-400/10", line: "#10b981" },
@@ -100,21 +100,21 @@ export function StatTile({
   const t = TONES[tone];
   return (
     <div
-      className="card group relative animate-fade-up overflow-hidden p-4 transition hover:-translate-y-0.5 hover:shadow-lift"
+      className="card group relative animate-fade-up overflow-hidden p-3 transition hover:shadow-lift sm:p-4"
       style={{ animationDelay: `${delay}ms` }}
     >
       <div className={`pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full ${t.glow} transition duration-500 group-hover:scale-150`} />
       <div className="relative flex items-center gap-2.5">
-        <span className={`rounded-xl bg-gradient-to-br p-2 text-white shadow-sm ${t.icon}`}>
-          <Icon className="h-4 w-4" />
+        <span className={`rounded-lg bg-gradient-to-br p-1.5 text-white ${t.icon}`}>
+          <Icon className="h-3.5 w-3.5" />
         </span>
-        <span className="truncate text-sm font-medium text-slate-500">{label}</span>
+        <span className="truncate text-[13px] font-medium text-slate-500">{label}</span>
       </div>
-      <div className="relative mt-3 flex items-end justify-between gap-2">
-        <div className="text-[28px] font-extrabold leading-none tracking-tight tabular-nums text-slate-900">{value}</div>
+      <div className="relative mt-2 flex items-end justify-between gap-2">
+        <div className="text-2xl font-bold sm:text-[28px] leading-none tracking-tight tabular-nums text-slate-900">{value}</div>
         {spark && spark.length > 1 && <Sparkline data={spark} color={t.line} />}
       </div>
-      {note && <div className="relative mt-1.5 truncate text-xs text-slate-500">{note}</div>}
+      {note && <div className="relative mt-1 truncate text-[11px] text-slate-500 sm:text-xs">{note}</div>}
     </div>
   );
 }

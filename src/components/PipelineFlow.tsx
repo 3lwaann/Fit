@@ -31,15 +31,15 @@ import type { Insights } from "@/lib/insights";
 
 const TONES = {
   indigo: {
-    hex: "#6366f1",
-    chip: "bg-indigo-50 text-indigo-600",
-    ring: "ring-indigo-100",
+    hex: "#0f766e",
+    chip: "bg-brand-50 text-brand-600",
+    ring: "ring-brand-100",
   },
   sky: { hex: "#0ea5e9", chip: "bg-sky-50 text-sky-600", ring: "ring-sky-100" },
   violet: {
-    hex: "#8b5cf6",
-    chip: "bg-violet-50 text-violet-600",
-    ring: "ring-violet-100",
+    hex: "#64748b",
+    chip: "bg-slate-100 text-slate-600",
+    ring: "ring-slate-200",
   },
   amber: {
     hex: "#f59e0b",

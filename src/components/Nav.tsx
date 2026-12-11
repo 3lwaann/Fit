@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FileText, LayoutDashboard, ListChecks, LogOut, Plus, ScanSearch, Settings, ShieldCheck } from "lucide-react";
+import { FileText, Home, ListChecks, LogOut, Plus, ScanSearch, Settings, ShieldCheck } from "lucide-react";
 import { useAddJob } from "./JobForm";
 import { isAdmin } from "@/lib/db";
 import { supabase } from "@/lib/supabase";
@@ -11,7 +11,7 @@ import { Logo } from "./ui";
 import { useProfileName } from "@/lib/profile";
 
 const LINKS: { href: string; label: string; short?: string; icon: typeof ScanSearch }[] = [
-  { href: "/dashboard", label: "Dashboard", short: "", icon: LayoutDashboard },
+  { href: "/dashboard", label: "Home", icon: Home },
   { href: "/tracker", label: "Tracker", icon: ListChecks },
   { href: "/analyze", label: "Analyze & Tailor", short: "Tailor", icon: ScanSearch },
   { href: "/profile", label: "Profile", icon: FileText },
@@ -36,38 +36,51 @@ export function Nav({ email }: { email: string }) {
     return () => document.removeEventListener("mousedown", close);
   }, []);
 
-  const links = (mobile: boolean) =>
-    LINKS.map((l) => {
-      const active = pathname === l.href || pathname.startsWith(l.href + "/");
-      return (
-        <Link
-          key={l.href}
-          href={l.href}
-          className={`flex items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-sm font-semibold transition ${
-            active ? "bg-brand-50 text-brand-700 ring-1 ring-brand-100" : "text-slate-500 hover:bg-slate-100/70 hover:text-slate-900"
-          } ${mobile ? "flex-1 flex-col gap-1 px-1 py-1.5 text-[11px]" : ""}`}
-        >
-          <l.icon className={mobile ? "h-5 w-5" : "h-4 w-4"} />
-          {(mobile && l.short) || l.label}
-        </Link>
-      );
-    });
+  const isActive = (href: string) => pathname === href || pathname.startsWith(href + "/");
+  const desktopLinks = LINKS.map((l) => (
+    <Link
+      key={l.href}
+      href={l.href}
+      className={`flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-semibold transition ${
+        isActive(l.href) ? "bg-brand-50 text-brand-700" : "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+      }`}
+    >
+      <l.icon className="h-4 w-4" />
+      {l.label}
+    </Link>
+  ));
+  const tab = (l: (typeof LINKS)[number]) => {
+    const active = isActive(l.href);
+    return (
+      <Link
+        key={l.href}
+        href={l.href}
+        className={`flex flex-1 flex-col items-center gap-0.5 py-1 text-[10.5px] font-semibold transition ${active ? "text-brand-700" : "text-slate-400"}`}
+        aria-current={active ? "page" : undefined}
+      >
+        <span className={`flex h-7 w-12 items-center justify-center rounded-full transition ${active ? "bg-brand-50" : ""}`}>
+          <l.icon className="h-[18px] w-[18px]" strokeWidth={active ? 2.4 : 2} />
+        </span>
+        {l.short || l.label}
+      </Link>
+    );
+  };
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-slate-100 bg-white/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 md:gap-5 sm:px-6 lg:px-8">
+      <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-white/90 backdrop-blur-md">
+        <div className="mx-auto flex h-14 max-w-7xl items-center gap-3 px-4 md:gap-5 sm:px-6 lg:px-8">
           <Link href="/dashboard" aria-label="JobFit home">
             <Logo />
           </Link>
-          <nav className="hidden flex-1 items-center gap-1 md:flex">{links(false)}</nav>
-          <button onClick={() => addJob()} className="btn-primary ml-auto px-3 py-2 sm:px-4" aria-label="Add job">
+          <nav className="hidden flex-1 items-center gap-1 md:flex">{desktopLinks}</nav>
+          <button onClick={() => addJob()} className="btn-primary ml-auto hidden md:inline-flex" aria-label="Add job">
             <Plus className="h-4 w-4" /> <span className="hidden sm:inline">Add job</span>
           </button>
-          <div className="relative" ref={menu}>
+          <div className="relative ml-auto md:ml-0" ref={menu}>
             <button
               onClick={() => setOpen((o) => !o)}
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-600 text-sm font-bold uppercase text-white ring-4 ring-brand-50 transition hover:bg-brand-700"
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-600 text-xs font-bold uppercase text-white ring-2 ring-brand-100 transition hover:bg-brand-700"
               aria-label="Account menu"
               aria-expanded={open}
             >
@@ -106,9 +119,24 @@ export function Nav({ email }: { email: string }) {
           </div>
         </div>
       </header>
-      {/* Phone: tab bar at the bottom */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 flex gap-1 border-t border-slate-100 bg-white/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur md:hidden">
-        {links(true)}
+      {/* Phone: tab bar at the bottom, with Add job in the middle */}
+      <nav
+        className="fixed inset-x-0 bottom-0 z-40 flex items-end border-t border-slate-200/70 bg-white/95 px-1 pb-[max(0.35rem,env(safe-area-inset-bottom))] pt-1 backdrop-blur md:hidden"
+        aria-label="Main"
+      >
+        {tab(LINKS[0])}
+        {tab(LINKS[1])}
+        <div className="flex flex-1 justify-center">
+          <button
+            onClick={() => addJob()}
+            className="-mt-5 flex h-12 w-12 items-center justify-center rounded-full bg-brand-600 text-white shadow-lift ring-4 ring-white transition active:scale-95"
+            aria-label="Add job"
+          >
+            <Plus className="h-6 w-6" />
+          </button>
+        </div>
+        {tab(LINKS[2])}
+        {tab(LINKS[3])}
       </nav>
     </>
   );

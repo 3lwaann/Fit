@@ -120,8 +120,8 @@ export function JobForm({
       )}
 
       {mode === "link" && (
-      <div className="rounded-2xl bg-gradient-to-br from-indigo-50 to-violet-50 p-4">
-        <label className="label flex items-center gap-1.5 text-indigo-900" htmlFor="f-link">
+      <div className="rounded-2xl bg-gradient-to-br from-brand-50 to-brand-50 p-4">
+        <label className="label flex items-center gap-1.5 text-brand-900" htmlFor="f-link">
           <Wand2 className="h-4 w-4" /> Paste the job link to fill this in
         </label>
         <div className="flex gap-2">
@@ -155,13 +155,13 @@ export function JobForm({
             {fillMsg.ok && <CheckCircle2 className="h-3.5 w-3.5" />}
             {fillMsg.text}
             {!fillMsg.ok && (
-              <button type="button" className="font-semibold text-indigo-700 underline" onClick={() => setMode("manual")}>
+              <button type="button" className="font-semibold text-brand-700 underline" onClick={() => setMode("manual")}>
                 Type it in
               </button>
             )}
           </p>
         )}
-        <p className="mt-2 text-[11px] text-indigo-900/60">Works with LinkedIn, Indeed, Bayt, Greenhouse, Lever, Workday and most career pages.</p>
+        <p className="mt-2 text-[11px] text-brand-900/60">Works with LinkedIn, Indeed, Bayt, Greenhouse, Lever, Workday and most career pages.</p>
       </div>
       )}
 
@@ -185,7 +185,7 @@ export function JobForm({
         {["Remote", "Hybrid", "On-site"].map((s) => <option key={s} value={s} />)}
       </datalist>
 
-      <button type="button" className="flex items-center gap-1 text-sm font-semibold text-indigo-600 hover:text-indigo-800" onClick={() => setMore((m) => !m)}>
+      <button type="button" className="flex items-center gap-1 text-sm font-semibold text-brand-600 hover:text-brand-800" onClick={() => setMore((m) => !m)}>
         <ChevronDown className={`h-4 w-4 transition ${more ? "rotate-180" : ""}`} />
         {more ? "Fewer details" : "Status, response, contact and notes"}
       </button>

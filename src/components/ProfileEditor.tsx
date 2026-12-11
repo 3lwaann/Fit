@@ -120,7 +120,7 @@ export function ProfileSections({
       >
         <div className="space-y-3">
           {writeSummary && (
-            <div className="rounded-xl border border-violet-100 bg-violet-50/60 p-3 text-sm text-slate-700">
+            <div className="rounded-xl border border-brand-100 bg-brand-50/60 p-3 text-sm text-slate-700">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span>
                   <b>Present + Past + Future:</b> who you are, what you bring, and what you want to do. 3 sentences, 5 lines at most.
@@ -266,8 +266,8 @@ export function Block({
 }) {
   return (
     <section className={`card p-0 transition ${open ? "ring-1 ring-brand-100" : ""}`}>
-      <button className="flex w-full items-center gap-3 px-5 py-4 text-left" onClick={onToggle} aria-expanded={open}>
-        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${open ? "bg-brand-600 text-white" : "bg-brand-50 text-brand-600"}`}>
+      <button className="flex w-full items-center gap-3 px-4 py-3 text-left sm:px-5 sm:py-4" onClick={onToggle} aria-expanded={open}>
+        <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${open ? "bg-brand-600 text-white" : "bg-brand-50 text-brand-600"}`}>
           <Icon className="h-4 w-4" />
         </span>
         <span className="min-w-0 flex-1">
@@ -281,7 +281,7 @@ export function Block({
         )}
         <ChevronDown className={`h-5 w-5 shrink-0 text-slate-400 transition ${open ? "rotate-180" : ""}`} />
       </button>
-      {open && <div className="animate-fade-up border-t border-slate-100 px-5 py-4">{children}</div>}
+      {open && <div className="animate-fade-up border-t border-slate-100 px-3.5 py-3 sm:px-5 sm:py-4">{children}</div>}
     </section>
   );
 }
@@ -310,7 +310,7 @@ function RemoveButton({ onClick }: { onClick: () => void }) {
 
 const CAT_TONE: Record<SkillCategory, string> = {
   Languages: "bg-sky-50 text-sky-800 ring-sky-100",
-  Frameworks: "bg-violet-50 text-violet-800 ring-violet-100",
+  Frameworks: "bg-brand-50 text-brand-800 ring-brand-100",
   Tools: "bg-amber-50 text-amber-800 ring-amber-100",
   "Domain knowledge": "bg-emerald-50 text-emerald-800 ring-emerald-100",
   "Soft skills": "bg-rose-50 text-rose-800 ring-rose-100",
