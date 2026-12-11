@@ -1,5 +1,6 @@
 // Tests for the tailored-resume rewrite guard.  Run with:  npm run test:rewrite
 import { summaryText, validateRewrite } from "./rewriteGuard";
+import { borrowedTerms, dropUnknownSkills, skillBacked, unknownSkills } from "./rewriteGuard";
 import { summaryProblem, tailorProblems } from "./generate";
 import { unchangedShare } from "./rewriteGuard";
 
@@ -143,7 +144,7 @@ Data Analyst — Acme Corp (2019–2021)
 {
   const withSummary = ORIGINAL.replace("jane@example.com\n", "jane@example.com\n\nSummary\nAnalyst who likes data.\n");
   assert("copy is 100% unchanged", unchangedShare(withSummary, withSummary) === 1, String(unchangedShare(withSummary, withSummary)));
-  assert("copy is flagged as not tailored", tailorProblems(withSummary, withSummary).some((p) => p.includes("word for word")));
+  assert("copy is flagged as not tailored", tailorProblems(withSummary, withSummary).some((p) => p.includes("copied unchanged")));
   const rewritten = `Jane Doe
 jane@example.com
 
@@ -221,6 +222,37 @@ Project Manager | Acme | 2020 - 2022
 SKILLS
 Planning`;
   assert("'Project Manager' is a role, not a heading", validateRewrite(pm, pm.replace("Ran projects", "Delivered projects on time")).ok);
+}
+
+// ── Nothing the profile doesn't have ──
+{
+  const facts = `Sara Ali
+EXPERIENCE
+Research Intern | BFB | 2023
+- Analysed payment data in Excel and SQL
+SKILLS
+Programming Languages: Python | SQL
+Tools: MS Excel | Power BI
+Soft Skills: Teamwork`;
+  const out = `Sara Ali
+SUMMARY
+Analyst who works with data.
+HIGHLIGHTED SKILLS
+Data Analytics: SQL | Python | Tableau | Microsoft Excel
+Soft Skills: Teamwork | Stakeholder Management
+Languages: Arabic (Native)
+EXPERIENCE
+Research Intern | BFB | 2023
+- Analysed payment data in Excel and SQL`;
+  assert("Microsoft Excel is backed by MS Excel", skillBacked(facts, "Microsoft Excel"));
+  assert("Tableau is not backed", !skillBacked(facts, "Tableau"));
+  const unknown = unknownSkills(facts + "\nArabic", out);
+  assert("unknown skills found", JSON.stringify(unknown) === '["Tableau","Stakeholder Management"]', JSON.stringify(unknown));
+  const cleaned = dropUnknownSkills(facts + "\nArabic", out);
+  assert("unknown skills removed, rest kept", cleaned.includes("Data Analytics: SQL | Python | Microsoft Excel") && cleaned.includes("Soft Skills: Teamwork\n"), cleaned);
+  assert("bullets untouched by skill cleanup", cleaned.includes("- Analysed payment data in Excel and SQL"));
+  const borrowed = borrowedTerms(facts, out + "\n- Built dashboards in Tableau", ["Tableau", "Looker", "SQL"]);
+  assert("job-only terms caught", JSON.stringify(borrowed) === '["Tableau"]', JSON.stringify(borrowed));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

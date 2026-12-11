@@ -61,6 +61,11 @@ export function classify(lines: string[]): { kind: LineKind; text: string }[] {
       out.push({ kind: "bullet", text: bullet[1] });
       continue;
     }
+    // "Data Analytics: SQL | Python" is a skills line, not a role.
+    if (/^[A-Za-z][A-Za-z &/+-]{1,38}:\s/.test(line)) {
+      out.push({ kind: "text", text: line });
+      continue;
+    }
     const looksLikeRole =
       line.includes(" | ") ||
       /\b(19|20)\d{2}\s*[-–to]+\s*((19|20)\d{2}|present|current|now)\b/i.test(line) ||

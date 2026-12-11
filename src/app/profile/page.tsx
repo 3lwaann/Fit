@@ -244,7 +244,18 @@ export default function ProfilePage() {
               <Spinner /> {busy}
             </div>
           )}
-          <ProfileSections bank={bank} set={set} open={open} toggle={toggle} />
+          <ProfileSections
+            bank={bank}
+            set={set}
+            open={open}
+            toggle={toggle}
+            writeSummary={async () => {
+              const { summaries, ...rest } = bank;
+              const text = profileToResume({ ...rest, summaries: [] }, name);
+              if (text.split(/\s+/).length < 25) throw new Error("Add your experience, projects or skills first.");
+              return (await post<{ text: string }>("/api/summary", { profileText: text, target: bank.identity.headline })).text;
+            }}
+          />
           <div className="flex flex-wrap gap-2 text-xs">
             <button className="font-medium text-slate-500 hover:text-slate-800" onClick={() => setOpen(new Set(ALL_SECTIONS))}>
               Open all
