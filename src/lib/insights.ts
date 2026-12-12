@@ -1,6 +1,7 @@
 // ─── Dashboard insights ─────────────────────────────────────────────────────
 // Rates, odds ("1 interview per N applications"), pace, a simple 30-day forecast,
 // follow-up reminders and which sources work best. Pure functions, easy to test.
+import { canonicalSource } from "./source";
 import { computeMetrics, countBy, MONTHS, roleCategory, roleTitle, type Count, type JobInput } from "./tracker";
 
 export type Range = "all" | "7" | "30" | "90" | "365";
@@ -166,7 +167,7 @@ export function computeInsights<T extends JobInput>(allJobs: T[], range: Range =
   // Source performance (only sources with at least 3 applications).
   const groups = new Map<string, { label: string; jobs: JobInput[] }>();
   for (const j of jobs) {
-    const label = j.source.trim() || "Unspecified";
+    const label = canonicalSource(j.source) || "Unspecified";
     const g = groups.get(label.toLowerCase()) ?? { label, jobs: [] };
     g.jobs.push(j);
     groups.set(label.toLowerCase(), g);

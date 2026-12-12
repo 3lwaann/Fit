@@ -17,7 +17,7 @@ assert("LinkedIn view URL", linkedInJobId("https://www.linkedin.com/jobs/view/40
 assert("LinkedIn slug URL", linkedInJobId("https://ae.linkedin.com/jobs/view/data-analyst-at-acme-4012345678?trk=x") === "4012345678");
 assert("LinkedIn search URL", linkedInJobId("https://www.linkedin.com/jobs/search/?currentJobId=4012345678&keywords=a") === "4012345678");
 assert("not LinkedIn", linkedInJobId("https://acme.com/jobs/4012345678") === null);
-assert("source names", sourceFromUrl("https://boards.greenhouse.io/acme/jobs/1") === "Company website" && sourceFromUrl("https://www.indeed.com/viewjob?jk=1") === "Indeed");
+assert("source names", sourceFromUrl("https://boards.greenhouse.io/acme/jobs/1") === "Company Careers Website" && sourceFromUrl("https://www.indeed.com/viewjob?jk=1") === "Indeed");
 
 const li = parseLinkedIn(
   `<section class="top-card-layout"><h2 class="top-card-layout__title">Data Analyst</h2>
@@ -50,7 +50,7 @@ const generic = parseGenericJobPage(
 assert("JSON-LD title and company", generic.title === "Marketing Intern" && generic.company === "Globex");
 assert("JSON-LD location", generic.location === "Riyadh, SA", generic.location);
 assert("JSON-LD company site", generic.companySite === "https://globex.com");
-assert("ATS link is company website", generic.source === "Company website");
+assert("ATS link is company website", generic.source === "Company Careers Website");
 
 const fallback = parseGenericJobPage(
   `<html><head><title>Job</title><meta property="og:title" content="Analyst role"><meta property="og:site_name" content="Initech"></head><body><main>${"Duties. ".repeat(40)}</main></body></html>`,

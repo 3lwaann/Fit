@@ -1,4 +1,5 @@
 import * as cheerio from "cheerio";
+import { ATS_HOSTS, COMPANY_SITE, sourceFromUrl } from "./source";
 
 // ─── Read a job posting from a link ─────────────────────────────────────────
 // LinkedIn: the public "guest" job page (no login needed).
@@ -27,30 +28,7 @@ const BROWSER_HEADERS = {
   "Accept-Language": "en-US,en;q=0.9",
 };
 
-const ATS_HOSTS =
-  /greenhouse\.io|lever\.co|myworkdayjobs|workable\.com|smartrecruiters|ashbyhq|bamboohr|recruitee|teamtailor|successfactors|taleo|icims|oraclecloud|jobvite|breezy\.hr|personio/;
-
-const SOURCES: [RegExp, string][] = [
-  [/linkedin\./, "LinkedIn"],
-  [/indeed\./, "Indeed"],
-  [/glassdoor\./, "Glassdoor"],
-  [/bayt\./, "Bayt"],
-  [/naukrigulf\./, "Naukrigulf"],
-  [/gulftalent\./, "GulfTalent"],
-  [/wellfound\.|angel\.co/, "Wellfound"],
-  [ATS_HOSTS, "Company website"],
-];
-
-export function sourceFromUrl(url: string): string {
-  let host = "";
-  try {
-    host = new URL(url).hostname.toLowerCase();
-  } catch {
-    return "";
-  }
-  for (const [re, name] of SOURCES) if (re.test(host)) return name;
-  return "Company website";
-}
+export { sourceFromUrl };
 
 /** The LinkedIn job id from any of its URL shapes, or null. */
 export function linkedInJobId(url: string): string | null {
@@ -139,7 +117,7 @@ function locationOf(job: Json): string {
 export function companyFromHost(link: string): string {
   try {
     const host = new URL(link).hostname.toLowerCase();
-    if (sourceFromUrl(link) !== "Company website" || ATS_HOSTS.test(host)) return "";
+    if (sourceFromUrl(link) !== COMPANY_SITE || ATS_HOSTS.test(host)) return "";
     const parts = host.replace(/^(www|careers|jobs|apply|career|join|hire)\./, "").split(".");
     // acme.co.uk → acme; acme.com → acme
     const i = parts.length > 2 && parts[parts.length - 2].length <= 3 ? parts.length - 3 : parts.length - 2;
@@ -423,7 +401,7 @@ export async function fetchJobPosting(url: string): Promise<JobPosting> {
   }
   if (!res.ok) {
     const blocked = [401, 403, 429, 999].includes(res.status);
-    const who = source === "Company website" ? "That site" : source;
+    const who = source === COMPANY_SITE ? "That site" : source;
     throw new Error(
       blocked
         ? `${who} blocks automatic reading. Add the job by hand instead.`

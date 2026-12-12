@@ -1,5 +1,6 @@
 "use client";
 
+import { canonicalSource } from "@/lib/source";
 import { usePersistent } from "@/lib/usePersistent";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Papa from "papaparse";
@@ -187,7 +188,7 @@ export default function TrackerPage() {
       const have = new Set((jobs ?? []).map((j) => roleCategory(j.job_title)));
       return {
         roles: ROLE_TYPES.filter((r) => have.has(r)),
-        sources: uniq((jobs ?? []).map((j) => j.source)),
+        sources: uniq((jobs ?? []).map((j) => canonicalSource(j.source))),
         locations: uniq((jobs ?? []).map((j) => j.location)),
       };
     },
@@ -235,7 +236,7 @@ export default function TrackerPage() {
           test(j) &&
           (!q || [j.company, j.job_title, j.location, j.source, j.notes].some((v) => v.toLowerCase().includes(q))) &&
           (!f.role || roleCategory(j.job_title) === f.role) &&
-          (!f.source || same(j.source, f.source)) &&
+          (!f.source || same(canonicalSource(j.source), f.source)) &&
           (!f.location || same(j.location, f.location)) &&
           (!f.response || j.response === f.response) &&
           (!f.stage || j.stage === f.stage) &&

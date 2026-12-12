@@ -6,6 +6,14 @@
   color-scheme: light;
 }
 
+/* Type pairing: Plus Jakarta Sans for titles and key numbers, Inter for reading,
+   JetBrains Mono for small data labels. */
+:root {
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;
+}
+
 body {
   @apply bg-stone-50 text-[15px] text-slate-700 antialiased;
   font-feature-settings: "cv11", "ss03";
