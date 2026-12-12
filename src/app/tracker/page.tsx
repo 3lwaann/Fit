@@ -1,5 +1,6 @@
 "use client";
 
+import { usePersistent } from "@/lib/usePersistent";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Papa from "papaparse";
 import { ArrowDown, ArrowUp, ArrowUpDown, Download, ExternalLink, FileSpreadsheet, ListChecks, MapPin, Pencil, Plus, Search, SlidersHorizontal, Trash2, Upload, X } from "lucide-react";
@@ -153,11 +154,23 @@ export default function TrackerPage() {
   const addNew = useAddJob();
   const [importing, setImporting] = useState(false);
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = usePersistent<Filter>("jobtrak:tracker-filter", "all");
   const [busy, setBusy] = useState(false);
-  const [sort, setSort] = useState<Sort>({ key: "date", dir: -1 });
-  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const [sort, setSort] = usePersistent<Sort>("jobtrak:tracker-sort", { key: "date", dir: -1 });
+  const [filters, setFilters] = usePersistent<Filters>("jobtrak:tracker-filters", NO_FILTERS);
   const [showFilters, setShowFilters] = useState(false);
+  // Jakob's law: "/" jumps to search, like most sites people already use.
+  const searchRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || el.closest("input, textarea, select, [contenteditable]")) return;
+      e.preventDefault();
+      searchRef.current?.focus();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
   const activeFilters = Object.values(filters).filter(Boolean).length;
   const options = useMemo(
     () => ({ sources: uniq((jobs ?? []).map((j) => j.source)), locations: uniq((jobs ?? []).map((j) => j.location)) }),
@@ -317,7 +330,18 @@ export default function TrackerPage() {
             <div className="flex gap-2">
               <div className="relative flex-1 lg:w-72">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input className="input pl-9" placeholder="Search jobs…" value={query} onChange={(e) => setQuery(e.target.value)} />
+                <input
+                  ref={searchRef}
+                  type="search"
+                  className="input pl-9 md:pr-8"
+                  placeholder="Search jobs…"
+                  aria-label="Search jobs"
+                  aria-keyshortcuts="/"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => e.key === "Escape" && (setQuery(""), e.currentTarget.blur())}
+                />
+                <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-slate-200 px-1.5 font-mono text-[10px] text-slate-400 md:block">/</kbd>
               </div>
               <button
                 className={`btn-secondary relative ${showFilters || activeFilters ? "border-brand-200 bg-brand-50 text-brand-700" : ""}`}
