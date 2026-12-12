@@ -232,6 +232,94 @@ function Fit({ box }: { box: React.RefObject<HTMLDivElement> }) {
   return null;
 }
 
+/** Phones: the same flow as plain cards going down the page, so it scrolls like everything else. */
+function PhoneFlow({ s }: { s: Insights }) {
+  const [applied, responded, progressed, interview, offer] = s.funnel;
+  const total = applied.value || 1;
+  const weak = weakestStep(s);
+  const steps: { f: typeof applied; label: string; note: string; icon: StepData["icon"]; tone: Tone; branch?: { label: string; value: number; pct: number; tone: Tone; icon: StepData["icon"] } }[] = [
+    {
+      f: applied,
+      label: "Applied",
+      note: "all applications",
+      icon: Send,
+      tone: "navy",
+      branch: { label: "No reply yet", value: s.awaiting, pct: Math.round((s.awaiting / total) * 100), tone: "waiting", icon: Clock3 },
+    },
+    {
+      f: responded,
+      label: "Got a reply",
+      note: `${responded.ofTotal}% of applied`,
+      icon: MessageSquareReply,
+      tone: "navy",
+      branch: { label: "Rejected", value: s.rejected, pct: s.rejectionRate, tone: "rejected", icon: XCircle },
+    },
+    { f: progressed, label: "Next step", note: `${s.assessments} assessment${s.assessments === 1 ? "" : "s"}`, icon: PenLine, tone: "navy" },
+    { f: interview, label: "Interview", note: `${interview.ofTotal}% of applied`, icon: Users, tone: "navy" },
+    { f: offer, label: "Offer", note: `${offer.ofTotal}% of applied`, icon: Award, tone: "win" },
+  ];
+
+  return (
+    <ol className="relative" aria-label="Your application pipeline">
+      {steps.map((st, i) => {
+        const t = TONES[st.tone];
+        const Icon = st.icon;
+        const isWeak = i > 0 && weak?.label === st.f.label;
+        const share = st.f.value / total;
+        return (
+          <li key={st.label} className="animate-fade-up" style={{ animationDelay: `${i * 60}ms` }}>
+            {i > 0 && (
+              <div className="flex items-center gap-2 py-1.5 pl-5">
+                <span
+                  className="w-0 self-stretch border-l-[3px] border-dotted"
+                  style={{ borderColor: t.line, minHeight: 22, opacity: st.f.value ? 0.9 : 0.3 }}
+                  aria-hidden
+                />
+                <span
+                  className={`rounded-md border px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
+                    isWeak ? "border-amber-300 bg-amber-50 text-amber-700" : "border-slate-200 bg-white text-slate-700"
+                  }`}
+                >
+                  {st.f.ofPrevious}%
+                </span>
+                <span className="text-[11px] text-slate-400">moved on{isWeak ? " · biggest drop" : ""}</span>
+              </div>
+            )}
+            <div className="flex items-stretch gap-2">
+              <div className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-card">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10.5px] font-medium uppercase tracking-[0.07em] text-slate-500">{st.label}</span>
+                  <Icon className={`h-3.5 w-3.5 ${t.text}`} />
+                </div>
+                <div className="mt-1 flex items-baseline gap-2">
+                  <span className="font-display text-[22px] font-bold leading-none tracking-[-0.03em] text-slate-950 tabular-nums">{st.f.value}</span>
+                  <span className="truncate text-[11px] text-slate-500">{st.note}</span>
+                </div>
+                <div className="mt-2 h-1 overflow-hidden rounded-full bg-slate-100">
+                  <div className={`animate-reveal-x h-full rounded-full ${t.bar}`} style={{ width: `${Math.max(st.f.value ? 3 : 0, share * 100)}%` }} />
+                </div>
+              </div>
+              {st.branch && (
+                <div className="flex w-[38%] shrink-0 items-center">
+                  <span className="w-3 border-t-2 border-dashed" style={{ borderColor: TONES[st.branch.tone].line, opacity: 0.7 }} aria-hidden />
+                  <div className="min-w-0 flex-1 rounded-xl border border-dashed border-slate-300 bg-white px-2.5 py-2">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-[10px] font-medium uppercase leading-tight tracking-[0.04em] text-slate-500">{st.branch.label}</span>
+                      <st.branch.icon className={`h-3 w-3 shrink-0 ${TONES[st.branch.tone].text}`} />
+                    </div>
+                    <div className="mt-0.5 font-display text-[18px] font-bold leading-tight tracking-[-0.03em] text-slate-950 tabular-nums">{st.branch.value}</div>
+                    <div className="text-[10.5px] text-slate-500">{st.branch.pct}% of applied</div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 export function PipelineFlow({ s }: { s: Insights }) {
   const box = useRef<HTMLDivElement>(null);
   const [vertical, setVertical] = useState(false);
@@ -247,9 +335,12 @@ export function PipelineFlow({ s }: { s: Insights }) {
 
   return (
     <div>
+      {vertical ? (
+        <PhoneFlow s={s} />
+      ) : (
       <div
         ref={box}
-        className={`overflow-hidden rounded-xl border border-slate-200 bg-stone-50 ${vertical ? "h-[740px]" : "h-[236px]"}`}
+        className={`overflow-hidden rounded-xl border border-slate-200 bg-stone-50 h-[236px]`}
         aria-label="Your application pipeline"
       >
         <ReactFlowProvider>
@@ -278,7 +369,8 @@ export function PipelineFlow({ s }: { s: Insights }) {
           </ReactFlow>
         </ReactFlowProvider>
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-slate-500">
+      )}
+      <div className={`mt-3 flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-slate-500 ${vertical ? "hidden" : "flex"}`}>
         <span className="flex items-center gap-1.5">
           <span className="h-0.5 w-4 rounded bg-brand-600" /> Main path
         </span>
