@@ -257,14 +257,40 @@ export async function mySessions(): Promise<ActiveSession[] | null> {
   return error ? null : ((data ?? []) as ActiveSession[]);
 }
 
-/** Your last sign-ins, newest first. Null when the table isn't set up yet. */
+/** Your sign-ins from the last 2 days (older ones are deleted), newest first. Null when the table isn't set up yet. */
 export async function loginHistory(limit = 30): Promise<LoginEvent[] | null> {
   const { data, error } = await supabase
     .from("login_events")
     .select("id, created_at, session_id, device_id, device, ip, city, country")
+    .gte("created_at", new Date(Date.now() - 2 * 86_400_000).toISOString())
     .order("created_at", { ascending: false })
     .limit(limit);
   return error ? null : ((data ?? []) as LoginEvent[]);
+}
+
+/** Your names for devices, keyed by device id (or "session:<id>"). Empty when not set up. */
+export async function deviceNames(): Promise<Record<string, string>> {
+  const { data, error } = await supabase.from("device_names").select("device_key, name");
+  if (error) return {};
+  return Object.fromEntries((data ?? []).map((r) => [r.device_key as string, r.name as string]));
+}
+
+/** Give a device a name, or clear it with an empty name. */
+export async function setDeviceName(key: string, name: string) {
+  const clean = name.trim().slice(0, 40);
+  const { data } = await supabase.auth.getSession();
+  const uid = data.session?.user.id;
+  if (!uid) throw new Error("Please sign in.");
+  const res = clean
+    ? await supabase.from("device_names").upsert({ user_id: uid, device_key: key, name: clean, updated_at: new Date().toISOString() })
+    : await supabase.from("device_names").delete().eq("device_key", key);
+  if (res.error) {
+    throw new Error(
+      /device_names/.test(res.error.message)
+        ? "Naming devices needs one more SQL step in Supabase (see the note on this page)."
+        : res.error.message,
+    );
+  }
 }
 
 /** Sign out every device except this one. */
