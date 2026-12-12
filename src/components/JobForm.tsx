@@ -1,6 +1,7 @@
 "use client";
 
 import { toUrl } from "@/lib/url";
+import { COMPANY_SITE, sourceFromUrl } from "@/lib/source";
 import { createContext, useCallback, useContext, useState } from "react";
 import { CheckCircle2, ChevronDown, Link2, PencilLine, Wand2 } from "lucide-react";
 import { addJob, post } from "@/lib/db";
@@ -19,7 +20,12 @@ const lastSource = () => {
   }
 };
 // Frequency of use: start a new job with the source you used last time.
-export const newJob = (p: Partial<JobInput> = {}): JobInput => ({ ...EMPTY_JOB, date_applied: today(), source: lastSource(), ...p });
+export const newJob = (p: Partial<JobInput> = {}): JobInput => ({
+  ...EMPTY_JOB,
+  date_applied: today(),
+  source: (p.link && sourceFromUrl(toUrl(p.link) ?? "")) || lastSource(),
+  ...p,
+});
 
 /** Pages listen for this to reload their jobs after one is added anywhere. */
 export const JOBS_CHANGED = "jobfit:jobs-changed";
@@ -54,8 +60,26 @@ export function JobForm({
   const [filling, setFilling] = useState(false);
   const [fillMsg, setFillMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
-  const set = (k: keyof JobInput) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
-    onChange({ ...value, [k]: e.target.value || (k === "date_applied" ? null : "") });
+  // "Found on" fills itself from the link until the person types their own.
+  // When editing, a source that is already set is kept.
+  const [sourceTouched, setSourceTouched] = useState(editing && Boolean(value.source.trim()));
+  const [sourceAuto, setSourceAuto] = useState(false);
+  const withSource = (j: JobInput, link: string): JobInput => {
+    if (sourceTouched) return j;
+    const found = sourceFromUrl(toUrl(link) ?? "");
+    if (!found) return j;
+    setSourceAuto(true);
+    return { ...j, source: found };
+  };
+  const set = (k: keyof JobInput) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
+    const next = { ...value, [k]: e.target.value || (k === "date_applied" ? null : "") };
+    if (k === "source") {
+      setSourceTouched(true);
+      setSourceAuto(false);
+      onChange(next);
+    } else if (k === "link") onChange(withSource(next, e.target.value));
+    else onChange(next);
+  };
 
   async function autofill(raw: string, current: JobInput) {
     const url = toUrl(raw);
@@ -63,7 +87,7 @@ export function JobForm({
       if (raw.trim()) setFillMsg({ ok: false, text: "That doesn't look like a link. Check it and try again." });
       return;
     }
-    current = { ...current, link: url };
+    current = withSource({ ...current, link: url }, url);
     onChange(current);
     setFilling(true);
     setFillMsg(null);
@@ -75,7 +99,7 @@ export function JobForm({
         company: p.company || current.company,
         job_title: p.title || current.job_title,
         location: p.location || current.location,
-        source: p.source || current.source,
+        source: sourceTouched ? current.source : p.source || current.source,
       });
       rememberLogo(p.company || current.company, p.link || url.trim(), p.logoData);
       setFillMsg({ ok: true, text: `Filled in from ${p.source || "the link"}. Check it looks right.` });
@@ -159,7 +183,7 @@ export function JobForm({
                 const url = toUrl(e.clipboardData.getData("text"));
                 if (url) {
                   e.preventDefault();
-                  const next = { ...value, link: url };
+                  const next = withSource({ ...value, link: url }, url);
                   onChange(next);
                   autofill(url, next);
                 }
@@ -198,11 +222,16 @@ export function JobForm({
       <div className="grid gap-3 sm:grid-cols-3">
         {field("date_applied", "Date applied", { type: "date" })}
         {field("location", "Location", { placeholder: "Dubai, Remote…", list: "locations" })}
-        {field("source", "Found on", { placeholder: "LinkedIn", list: "sources" })}
+        <div>
+          {field("source", "Found on", { placeholder: "LinkedIn", list: "sources" })}
+          {sourceAuto && value.source && (
+            <p className="mt-1 animate-fade-up text-[11px] text-slate-500">From the link. You can change it.</p>
+          )}
+        </div>
       </div>
-      {mode === "manual" && field("link", "Job link (optional)", { inputMode: "url", autoCapitalize: "off", spellCheck: false, placeholder: "linkedin.com/jobs/…", onBlur: () => { const u = toUrl(value.link); if (u && u !== value.link) onChange({ ...value, link: u }); } })}
+      {mode === "manual" && field("link", "Job link (optional)", { inputMode: "url", autoCapitalize: "off", spellCheck: false, placeholder: "linkedin.com/jobs/…", onBlur: () => { const u = toUrl(value.link); if (u && u !== value.link) onChange(withSource({ ...value, link: u }, u)); } })}
       <datalist id="sources">
-        {["LinkedIn", "Company website", "Indeed", "Bayt", "Email", "Referral", "Recruiter"].map((s) => <option key={s} value={s} />)}
+        {["LinkedIn", COMPANY_SITE, "Indeed", "Bayt", "Glassdoor", "GulfTalent", "Email", "Referral", "Recruiter"].map((s) => <option key={s} value={s} />)}
       </datalist>
       <datalist id="locations">
         {["Remote", "Hybrid", "On-site"].map((s) => <option key={s} value={s} />)}

@@ -1,6 +1,8 @@
 // ─── Job tracker: fields, import mapping, dashboard metrics ─────────────────
 // Pure functions only (no database), so they are easy to test.
 
+import { canonicalSource } from "./source";
+
 export const STATUSES = ["Applied", "Not applied yet"] as const;
 export const RESPONSES = ["No response", "Called for interview", "Offer", "Rejected", "Not interested", "Other"] as const;
 export const STAGES = ["None", "Assessment", "Interview", "Other"] as const;
@@ -314,7 +316,7 @@ export function computeMetrics(jobs: JobInput[]): Metrics {
     progressRate: pct(interviews + assessments),
     monthly: monthly(jobs),
     byLocation: countBy(jobs, (j) => j.location),
-    bySource: countBy(jobs, (j) => j.source),
+    bySource: countBy(jobs, (j) => canonicalSource(j.source)),
     byRole: countBy(jobs, (j) => roleCategory(j.job_title), 7),
     byStage: countBy(jobs, (j) => j.stage, 4),
   };
@@ -401,6 +403,6 @@ export function companySummary(all: Job[], company: string): CompanySummary {
     last: dates[dates.length - 1] ?? null,
     contacts,
     locations: list(jobs.map((j) => j.location)),
-    sources: list(jobs.map((j) => j.source)),
+    sources: list(jobs.map((j) => canonicalSource(j.source))),
   };
 }
