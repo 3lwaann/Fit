@@ -55,6 +55,23 @@ const last7 = filterByRange(jobs, "7", NOW);
 assert("7-day range", last7.length === 4 && computeInsights(jobs, "7", NOW).applied === 3, String(last7.length));
 const empty = computeInsights([], "all", NOW);
 assert("empty data is safe", empty.applied === 0 && empty.perInterview === null && empty.forecast.weeksToInterview === null);
+assert("empty roles are safe", empty.roles.length === 0 && empty.topTitles.length === 0);
+
+const mixed = computeInsights(
+  [
+    job({ job_title: "Data Analyst", date_applied: daysAgo(1), response: "Called for interview" }),
+    job({ job_title: "Senior Data Analyst (Remote)", date_applied: daysAgo(2) }),
+    job({ job_title: "Data analyst - Dubai", date_applied: daysAgo(3), response: "Rejected" }),
+    job({ job_title: "Accountant", date_applied: daysAgo(4) }),
+    job({ job_title: "Data Analyst", date_applied: daysAgo(5), status: "Not applied yet" }),
+  ],
+  "all",
+  NOW,
+);
+assert("roles counted by type", mixed.roles[0].label === "Data & BI" && mixed.roles[0].apps === 3 && mixed.roles[1].label === "Finance & Accounting", JSON.stringify(mixed.roles));
+assert("role reply and interview rates", mixed.roles[0].responseRate === 66.7 && mixed.roles[0].interviewRate === 33.3, JSON.stringify(mixed.roles[0]));
+assert("titles grouped after clean-up", mixed.topTitles[0].label === "Data Analyst" && mixed.topTitles[0].value === 3, JSON.stringify(mixed.topTitles));
+assert("not-applied jobs skipped in roles", mixed.roles.reduce((n, r) => n + r.apps, 0) === 4);
 
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);
