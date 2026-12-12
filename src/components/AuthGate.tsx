@@ -1,5 +1,7 @@
 "use client";
 
+import { recordLogin } from "@/lib/db";
+import { sessionIdFromToken } from "@/lib/device";
 import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { BarChart3, ClipboardList, ScanSearch, Sparkles } from "lucide-react";
@@ -18,6 +20,12 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
     return () => data.subscription.unsubscribe();
   }, []);
+
+  // Note each new sign-in (device, browser, place) for the Admin page.
+  const sessionKey = session ? sessionIdFromToken(session.access_token) : null;
+  useEffect(() => {
+    if (sessionKey) recordLogin(sessionKey);
+  }, [sessionKey]);
 
   if (!supabaseConfigured) {
     return (

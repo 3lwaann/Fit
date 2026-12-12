@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { isAdmin, listUsers, type AdminUser } from "@/lib/db";
+import { SignIns } from "@/components/SignIns";
 
 const DAY = 86_400_000;
 const fmt = (d: string | null) =>
@@ -31,7 +32,9 @@ export default function AdminPage() {
     users.filter((u) => u[key] && Date.now() - Date.parse(u[key]!) < days * DAY).length;
 
   return (
-    <div>
+    <div className="space-y-6">
+      <SignIns />
+      <div>
       <h1 className="text-xl font-bold text-slate-900">Admin: users</h1>
       <p className="mt-1 text-sm text-slate-600">
         {users.length} users · {since(7, "signed_up")} new in the last 7 days · {since(7, "last_sign_in")} signed in in the last 7 days
@@ -61,6 +64,7 @@ export default function AdminPage() {
             ))}
           </tbody>
         </table>
+      </div>
       </div>
     </div>
   );

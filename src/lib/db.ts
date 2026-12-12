@@ -196,6 +196,83 @@ export async function listUsers(): Promise<AdminUser[]> {
   return check(await supabase.rpc("admin_users")) ?? [];
 }
 
+// ─── Sign-ins and devices ───────────────────────────────────────────────────
+
+export interface ActiveSession {
+  id: string;
+  created_at: string;
+  last_active: string;
+  user_agent: string | null;
+  ip: string | null;
+}
+
+export interface LoginEvent {
+  id: number;
+  created_at: string;
+  session_id: string | null;
+  device_id: string | null;
+  device: string | null;
+  ip: string | null;
+  city: string | null;
+  country: string | null;
+}
+
+/** A random id for this browser, kept in local storage, so a new device stands out. */
+export function deviceId(): string {
+  const KEY = "jobtrak:device-id";
+  try {
+    let id = localStorage.getItem(KEY);
+    if (!id) {
+      id = crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      localStorage.setItem(KEY, id);
+    }
+    return id;
+  } catch {
+    return "unknown";
+  }
+}
+
+/** Record this sign-in once per session. Quietly does nothing if it fails. */
+export async function recordLogin(sessionId: string | null) {
+  if (!sessionId) return;
+  const KEY = "jobtrak:logged-sessions";
+  try {
+    const seen: string[] = JSON.parse(localStorage.getItem(KEY) ?? "[]");
+    if (seen.includes(sessionId)) return;
+    const res = await fetch("/api/login-event", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+      body: JSON.stringify({ device_id: deviceId() }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.ok) localStorage.setItem(KEY, JSON.stringify([...seen, sessionId].slice(-20)));
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Devices signed in right now. Null when the SQL for it isn't set up yet. */
+export async function mySessions(): Promise<ActiveSession[] | null> {
+  const { data, error } = await supabase.rpc("my_sessions");
+  return error ? null : ((data ?? []) as ActiveSession[]);
+}
+
+/** Your last sign-ins, newest first. Null when the table isn't set up yet. */
+export async function loginHistory(limit = 30): Promise<LoginEvent[] | null> {
+  const { data, error } = await supabase
+    .from("login_events")
+    .select("id, created_at, session_id, device_id, device, ip, city, country")
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  return error ? null : ((data ?? []) as LoginEvent[]);
+}
+
+/** Sign out every device except this one. */
+export async function signOutOtherDevices() {
+  const { error } = await supabase.auth.signOut({ scope: "others" });
+  if (error) throw new Error(error.message);
+}
+
 // ─── API helper ─────────────────────────────────────────────────────────────
 
 export async function authHeaders(): Promise<Record<string, string>> {
