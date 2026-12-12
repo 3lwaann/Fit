@@ -163,6 +163,21 @@ drop policy if exists "own login events add" on public.login_events;
 create policy "own login events read" on public.login_events for select to authenticated using (auth.uid() = user_id);
 create policy "own login events add" on public.login_events for insert to authenticated with check (auth.uid() = user_id);
 
+-- Keep the history small: every new sign-in clears entries older than 2 days
+-- (for everyone). No scheduled job needed.
+create or replace function public.trim_login_events()
+returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  delete from public.login_events where created_at < now() - interval '2 days';
+  return null;
+end
+$$;
+drop trigger if exists trim_login_events on public.login_events;
+create trigger trim_login_events after insert on public.login_events
+  for each statement execute function public.trim_login_events();
+
 -- Your devices that are signed in right now (from Supabase's own session list).
 create or replace function public.my_sessions()
 returns table (
@@ -187,3 +202,16 @@ $$;
 
 revoke all on function public.my_sessions() from public, anon;
 grant execute on function public.my_sessions() to authenticated;
+
+-- Names you give your devices on the Admin page ("My laptop", "Work PC").
+create table if not exists public.device_names (
+  user_id uuid not null references auth.users on delete cascade default auth.uid(),
+  device_key text not null,
+  name text not null check (char_length(name) between 1 and 40),
+  updated_at timestamptz not null default now(),
+  primary key (user_id, device_key)
+);
+alter table public.device_names enable row level security;
+drop policy if exists "own device names" on public.device_names;
+create policy "own device names" on public.device_names for all to authenticated
+  using (auth.uid() = user_id) with check (auth.uid() = user_id);
