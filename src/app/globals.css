@@ -93,3 +93,17 @@ h3 {
 .react-flow {
   color-scheme: light;
 }
+
+/* Respect people who turn motion off in their phone or computer settings. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .react-flow__edge-path {
+    animation: none !important;
+  }
+}

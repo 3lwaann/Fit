@@ -1,5 +1,6 @@
 "use client";
 
+import { usePersistent } from "@/lib/usePersistent";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -45,7 +46,7 @@ function Hello() {
 export default function DashboardPage() {
   const [jobs, setJobs] = useState<Job[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [range, setRange] = useState<Range>("all");
+  const [range, setRange] = usePersistent<Range>("jobtrak:home-range", "all");
   const [more, setMore] = useState(false);
   const addJob = useAddJob();
 

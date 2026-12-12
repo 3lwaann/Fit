@@ -129,7 +129,7 @@ export function Nav({ email }: { email: string }) {
         <div className="flex flex-1 justify-center">
           <button
             onClick={() => addJob()}
-            className="-mt-5 flex h-12 w-12 items-center justify-center rounded-full bg-brand-600 text-white shadow-lift ring-4 ring-white transition active:scale-95"
+            className="-mt-5 flex h-12 w-12 items-center justify-center rounded-full bg-brand-600 text-white shadow-lift ring-4 ring-white transition-transform duration-300 ease-spring active:scale-[0.86] active:duration-100"
             aria-label="Add job"
           >
             <Plus className="h-6 w-6" />

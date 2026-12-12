@@ -1,5 +1,6 @@
 "use client";
 
+import { toUrl } from "@/lib/url";
 import { createContext, useCallback, useContext, useState } from "react";
 import { CheckCircle2, ChevronDown, Link2, PencilLine, Wand2 } from "lucide-react";
 import { addJob, post } from "@/lib/db";
@@ -9,7 +10,16 @@ import { rememberLogo } from "@/lib/logoCache";
 import { Modal, Spinner, useToast } from "./ui";
 
 export const today = () => new Date().toISOString().slice(0, 10);
-export const newJob = (p: Partial<JobInput> = {}): JobInput => ({ ...EMPTY_JOB, date_applied: today(), ...p });
+const LAST_SOURCE = "jobtrak:last-source";
+const lastSource = () => {
+  try {
+    return localStorage.getItem(LAST_SOURCE) ?? "";
+  } catch {
+    return "";
+  }
+};
+// Frequency of use: start a new job with the source you used last time.
+export const newJob = (p: Partial<JobInput> = {}): JobInput => ({ ...EMPTY_JOB, date_applied: today(), source: lastSource(), ...p });
 
 /** Pages listen for this to reload their jobs after one is added anywhere. */
 export const JOBS_CHANGED = "jobfit:jobs-changed";
@@ -47,8 +57,14 @@ export function JobForm({
   const set = (k: keyof JobInput) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     onChange({ ...value, [k]: e.target.value || (k === "date_applied" ? null : "") });
 
-  async function autofill(url: string, current: JobInput) {
-    if (!/^https?:\/\/\S+$/i.test(url.trim())) return;
+  async function autofill(raw: string, current: JobInput) {
+    const url = toUrl(raw);
+    if (!url) {
+      if (raw.trim()) setFillMsg({ ok: false, text: "That doesn't look like a link. Check it and try again." });
+      return;
+    }
+    current = { ...current, link: url };
+    onChange(current);
     setFilling(true);
     setFillMsg(null);
     try {
@@ -129,17 +145,21 @@ export function JobForm({
             <Link2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               id="f-link"
-              type="url"
+              type="text"
+              inputMode="url"
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
               className="input bg-white pl-9"
               placeholder="LinkedIn, Indeed, Bayt, a company careers page…"
               value={value.link}
               autoFocus={!editing}
               onChange={set("link")}
               onPaste={(e) => {
-                const url = e.clipboardData.getData("text");
-                if (/^https?:\/\//i.test(url.trim())) {
+                const url = toUrl(e.clipboardData.getData("text"));
+                if (url) {
                   e.preventDefault();
-                  const next = { ...value, link: url.trim() };
+                  const next = { ...value, link: url };
                   onChange(next);
                   autofill(url, next);
                 }
@@ -151,8 +171,11 @@ export function JobForm({
           </button>
         </div>
         {fillMsg && (
-          <p className={`mt-2 flex items-center gap-1.5 text-xs ${fillMsg.ok ? "text-emerald-700" : "text-slate-600"}`}>
-            {fillMsg.ok && <CheckCircle2 className="h-3.5 w-3.5" />}
+          <p
+            key={fillMsg.text}
+            className={`mt-2 flex items-center gap-1.5 text-xs ${fillMsg.ok ? "animate-fade-up text-emerald-700" : "animate-shake text-slate-600"}`}
+          >
+            {fillMsg.ok && <CheckCircle2 className="h-3.5 w-3.5 animate-check-pop" />}
             {fillMsg.text}
             {!fillMsg.ok && (
               <button type="button" className="font-semibold text-brand-700 underline" onClick={() => setMode("manual")}>
@@ -177,7 +200,7 @@ export function JobForm({
         {field("location", "Location", { placeholder: "Dubai, Remote…", list: "locations" })}
         {field("source", "Found on", { placeholder: "LinkedIn", list: "sources" })}
       </div>
-      {mode === "manual" && field("link", "Job link (optional)", { type: "url", placeholder: "https://…" })}
+      {mode === "manual" && field("link", "Job link (optional)", { inputMode: "url", autoCapitalize: "off", spellCheck: false, placeholder: "linkedin.com/jobs/…", onBlur: () => { const u = toUrl(value.link); if (u && u !== value.link) onChange({ ...value, link: u }); } })}
       <datalist id="sources">
         {["LinkedIn", "Company website", "Indeed", "Bayt", "Email", "Referral", "Recruiter"].map((s) => <option key={s} value={s} />)}
       </datalist>
@@ -230,7 +253,13 @@ export function AddJobProvider({ children }: { children: React.ReactNode }) {
     if (!job) return;
     setBusy(true);
     try {
-      await addJob(job);
+      const clean = { ...job, link: toUrl(job.link) ?? job.link.trim() };
+      await addJob(clean);
+      try {
+        if (clean.source.trim()) localStorage.setItem(LAST_SOURCE, clean.source.trim());
+      } catch {
+        /* ignore */
+      }
       toast(`Added ${job.company || job.job_title} to your tracker`);
       setJob(null);
       window.dispatchEvent(new Event(JOBS_CHANGED));

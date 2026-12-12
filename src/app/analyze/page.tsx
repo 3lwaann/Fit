@@ -1,5 +1,6 @@
 "use client";
 
+import { toUrl } from "@/lib/url";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -28,7 +29,7 @@ import type { AnalysisReport, SavedAnalysis, UsageInfo } from "@/lib/types";
 const scoreTone = (n: number) =>
   n >= 75 ? "bg-emerald-50 text-emerald-700" : n >= 50 ? "bg-amber-50 text-amber-700" : "bg-rose-50 text-rose-700";
 
-const isUrl = (s: string) => /^https?:\/\/\S+$/i.test(s.trim());
+const isUrl = (s: string) => toUrl(s) !== null;
 
 const STEPS = ["Reading the job", "Finding each requirement", "Matching your experience", "Scoring your fit"];
 
@@ -75,8 +76,10 @@ export default function AnalyzePage() {
     return () => clearInterval(t);
   }, [busy]);
 
-  async function fetchUrl(link: string) {
-    if (!isUrl(link)) return;
+  async function fetchUrl(raw: string) {
+    const link = toUrl(raw);
+    if (!link) return;
+    setUrl(link);
     setBusy("fetch");
     setLinkErr(null);
     try {
@@ -275,14 +278,17 @@ export default function AnalyzePage() {
                       onChange={(e) => setUrl(e.target.value)}
                       onKeyDown={(e) => e.key === "Enter" && fetchUrl(url)}
                       onPaste={(e) => {
-                        const t = e.clipboardData.getData("text").trim();
-                        if (isUrl(t)) {
+                        const t = toUrl(e.clipboardData.getData("text")) ?? "";
+                        if (t) {
                           e.preventDefault();
                           setUrl(t);
                           fetchUrl(t);
                         }
                       }}
                       placeholder="Paste a job link"
+                      inputMode="url"
+                      autoCapitalize="off"
+                      spellCheck={false}
                       aria-label="Job link"
                     />
                   </div>
@@ -292,7 +298,7 @@ export default function AnalyzePage() {
                 </div>
                 <p className="mt-2 text-xs text-slate-400">LinkedIn, Indeed, Bayt, Greenhouse, Lever, Workday, company career pages and more.</p>
                 {linkErr && (
-                  <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                  <div key={linkErr} className="mt-3 flex animate-shake flex-wrap items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
                     <AlertTriangle className="h-4 w-4 shrink-0" /> {linkErr}
                     <button className="font-semibold underline" onClick={() => setMode("text")}>
                       Paste the text instead
