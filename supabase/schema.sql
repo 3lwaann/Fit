@@ -139,3 +139,51 @@ create policy "own master profile" on public.master_profiles for all to authenti
 
 -- Which Master Profile items a tailored resume used (null when none). Optional.
 alter table public.analyses add column if not exists bank_used jsonb;
+
+-- ─── Sign-ins and devices ───────────────────────────────────────────────────
+-- Shows you on the Admin page where your account is signed in, so you can spot
+-- a device that isn't yours. Each user only sees their own sign-ins.
+
+create table if not exists public.login_events (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references auth.users on delete cascade default auth.uid(),
+  created_at timestamptz not null default now(),
+  session_id uuid,
+  device_id text,
+  device text,
+  user_agent text,
+  ip text,
+  city text,
+  country text
+);
+create index if not exists login_events_user_time on public.login_events (user_id, created_at desc);
+alter table public.login_events enable row level security;
+drop policy if exists "own login events read" on public.login_events;
+drop policy if exists "own login events add" on public.login_events;
+create policy "own login events read" on public.login_events for select to authenticated using (auth.uid() = user_id);
+create policy "own login events add" on public.login_events for insert to authenticated with check (auth.uid() = user_id);
+
+-- Your devices that are signed in right now (from Supabase's own session list).
+create or replace function public.my_sessions()
+returns table (
+  id uuid,
+  created_at timestamptz,
+  last_active timestamptz,
+  user_agent text,
+  ip text
+)
+language sql stable security definer set search_path = ''
+as $$
+  select s.id,
+         s.created_at,
+         greatest(s.updated_at, s.refreshed_at at time zone 'utc', s.created_at),
+         s.user_agent::text,
+         host(s.ip)::text
+  from auth.sessions s
+  where s.user_id = auth.uid()
+    and (s.not_after is null or s.not_after > now())
+  order by 3 desc
+$$;
+
+revoke all on function public.my_sessions() from public, anon;
+grant execute on function public.my_sessions() to authenticated;
