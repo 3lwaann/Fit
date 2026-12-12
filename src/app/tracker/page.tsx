@@ -6,7 +6,7 @@ import Papa from "papaparse";
 import { ArrowDown, ArrowUp, ArrowUpDown, Download, ExternalLink, FileSpreadsheet, ListChecks, MapPin, Pencil, Plus, Search, SlidersHorizontal, Trash2, Upload, X } from "lucide-react";
 import { deleteJob, importJobs, listAnalyses, listJobs, updateJob, type AnalysisSummary } from "@/lib/db";
 import Link from "next/link";
-import { RESPONSES, STAGES, companySummary, jobsToCsv, rowsToJobs, type Job, type JobInput } from "@/lib/tracker";
+import { RESPONSES, ROLE_TYPES, STAGES, companySummary, roleCategory, jobsToCsv, rowsToJobs, type Job, type JobInput } from "@/lib/tracker";
 import { gotOffer, reachedAssessment, reachedInterview } from "@/lib/insights";
 import { EmptyState, LoadingBlock, Modal, PageHeader, Spinner, useToast } from "@/components/ui";
 import { CompanyLogo } from "@/components/CompanyLogo";
@@ -59,8 +59,8 @@ function compare(a: Job, b: Job, { key, dir }: Sort): number {
   return x * dir || b.created_at.localeCompare(a.created_at);
 }
 
-type Filters = { source: string; location: string; response: string; stage: string; from: string; to: string };
-const NO_FILTERS: Filters = { source: "", location: "", response: "", stage: "", from: "", to: "" };
+type Filters = { role: string; source: string; location: string; response: string; stage: string; from: string; to: string };
+const NO_FILTERS: Filters = { role: "", source: "", location: "", response: "", stage: "", from: "", to: "" };
 const uniq = (vals: string[]) => Array.from(new Set(vals.map((v) => v.trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b));
 
 type Filter = "all" | "waiting" | "progress" | "offer" | "rejected" | "saved";
@@ -172,8 +172,25 @@ export default function TrackerPage() {
     return () => document.removeEventListener("keydown", onKey);
   }, []);
   const activeFilters = Object.values(filters).filter(Boolean).length;
+  // Coming from Home's "Roles you apply to": open with that role filtered.
+  useEffect(() => {
+    const role = new URLSearchParams(window.location.search).get("role");
+    if (!role) return;
+    setFilters((p) => ({ ...NO_FILTERS, ...p, role }));
+    setFilter("all");
+    setShowFilters(true);
+    window.history.replaceState(null, "", window.location.pathname);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const options = useMemo(
-    () => ({ sources: uniq((jobs ?? []).map((j) => j.source)), locations: uniq((jobs ?? []).map((j) => j.location)) }),
+    () => {
+      const have = new Set((jobs ?? []).map((j) => roleCategory(j.job_title)));
+      return {
+        roles: ROLE_TYPES.filter((r) => have.has(r)),
+        sources: uniq((jobs ?? []).map((j) => j.source)),
+        locations: uniq((jobs ?? []).map((j) => j.location)),
+      };
+    },
     [jobs],
   );
   const toggleSort = (key: SortKey) =>
@@ -217,6 +234,7 @@ export default function TrackerPage() {
         (j) =>
           test(j) &&
           (!q || [j.company, j.job_title, j.location, j.source, j.notes].some((v) => v.toLowerCase().includes(q))) &&
+          (!f.role || roleCategory(j.job_title) === f.role) &&
           (!f.source || same(j.source, f.source)) &&
           (!f.location || same(j.location, f.location)) &&
           (!f.response || j.response === f.response) &&
@@ -358,7 +376,8 @@ export default function TrackerPage() {
 
           {showFilters && (
             <div className="card mb-4 animate-fade-up p-4">
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
+                <FilterSelect label="Role type" value={filters.role ?? ""} options={options.roles} onChange={(role) => setFilters({ ...filters, role })} />
                 <FilterSelect label="Source" value={filters.source} options={options.sources} onChange={(source) => setFilters({ ...filters, source })} />
                 <FilterSelect label="Location" value={filters.location} options={options.locations} onChange={(location) => setFilters({ ...filters, location })} />
                 <FilterSelect label="Response" value={filters.response} options={RESPONSES} onChange={(response) => setFilters({ ...filters, response })} />

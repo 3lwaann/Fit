@@ -1,7 +1,7 @@
 // ─── Dashboard insights ─────────────────────────────────────────────────────
 // Rates, odds ("1 interview per N applications"), pace, a simple 30-day forecast,
 // follow-up reminders and which sources work best. Pure functions, easy to test.
-import { computeMetrics, countBy, MONTHS, type Count, type JobInput } from "./tracker";
+import { computeMetrics, countBy, MONTHS, roleCategory, roleTitle, type Count, type JobInput } from "./tracker";
 
 export type Range = "all" | "7" | "30" | "90" | "365";
 export const RANGES: { value: Range; label: string }[] = [
@@ -101,6 +101,10 @@ export interface Insights<T extends JobInput = JobInput> {
   byLocation: Count[];
   byRole: Count[];
   byStage: Count[];
+  /** Role types with how each one performs, most applied first. */
+  roles: SourceStat[];
+  /** The job titles you apply to most, cleaned up (top 6). */
+  topTitles: Count[];
 }
 
 export function computeInsights<T extends JobInput>(allJobs: T[], range: Range = "all", now = Date.now()): Insights<T> {
@@ -177,6 +181,33 @@ export function computeInsights<T extends JobInput>(allJobs: T[], range: Range =
     }))
     .sort((a, b) => b.interviewRate - a.interviewRate || b.responseRate - a.responseRate || b.apps - a.apps);
 
+  // Role types: how many you apply to, and how each one does.
+  const roleGroups = new Map<string, JobInput[]>();
+  for (const j of jobs) {
+    const r = roleCategory(j.job_title);
+    roleGroups.set(r, [...(roleGroups.get(r) ?? []), j]);
+  }
+  const roles = Array.from(roleGroups.entries())
+    .map(([label, g]) => ({
+      label,
+      apps: g.length,
+      responseRate: pct(g.filter(gotResponse).length, g.length),
+      interviewRate: pct(g.filter((j) => reachedAssessment(j) || reachedInterview(j)).length, g.length),
+    }))
+    .sort((a, b) => b.apps - a.apps || a.label.localeCompare(b.label));
+
+  const titleCounts = new Map<string, Count>();
+  for (const j of jobs) {
+    const t = roleTitle(j.job_title);
+    if (!t) continue;
+    const c = titleCounts.get(t.toLowerCase()) ?? { label: t, value: 0 };
+    c.value++;
+    titleCounts.set(t.toLowerCase(), c);
+  }
+  const topTitles = Array.from(titleCounts.values())
+    .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label))
+    .slice(0, 6);
+
   const m = computeMetrics(jobs);
   return {
     applied,
@@ -213,6 +244,8 @@ export function computeInsights<T extends JobInput>(allJobs: T[], range: Range =
     monthly: m.monthly,
     byLocation: m.byLocation,
     byRole: m.byRole,
+    roles,
+    topTitles,
     byStage: countBy(jobs, (j) => j.stage, 4),
   };
 }

@@ -196,17 +196,48 @@ export interface Count {
   value: number;
 }
 
+// Role types, checked in order: the first match wins.
 const ROLE_CATEGORIES: [string, RegExp][] = [
-  ["Internship / Graduate", /intern|graduate|trainee/i],
-  ["Analyst / Research", /analys|research/i],
-  ["Finance / Accounting", /financ|account|audit/i],
-  ["Admin / Operations", /admin|operation|coordinator|assistant/i],
-  ["Project Management", /project|manager/i],
-  ["General Application", /general/i],
+  ["Internship / Graduate", /\b(intern(ship)?|graduate|trainee|apprentice(ship)?|fellow(ship)?|entry[- ]level)\b|\bprogram(me)?\b(?!.*manag)/i],
+  ["Business Analyst", /business analys/i],
+  ["Data & BI", /\b(data|bi|business intelligence|analytics|insights?|reporting)\b/i],
+  ["Client & Sales", /account manag|account exec|relationship|\bclient|customer|\bsales|business develop|partnership/i],
+  ["Risk & Compliance", /\brisk|complian|\baml\b|\bkyc\b|fraud|regulat|governance/i],
+  ["Finance & Accounting", /financ|account|audit|treasury|\bcredit|invest|banking|\btax\b|payroll/i],
+  ["Operations", /operation|\bops\b|process|supply chain|logistic|procurement/i],
+  ["Marketing & Comms", /marketing|\bbrand|content|communication|social media|\bpr\b|growth/i],
+  ["Product", /\bproduct\b/i],
+  ["Project & Program", /project|program(me)? manag|\bpmo\b|scrum/i],
+  ["Consulting & Strategy", /consult|strateg|advisory/i],
+  ["HR & People", /\bhr\b|human resource|talent|recruit|\bpeople\b/i],
+  ["Tech & Engineering", /engineer|developer|software|\bit\b|cyber|security|devops|cloud/i],
+  ["Research", /research/i],
+  ["Admin & Support", /admin|assistant|coordinator|secretar|reception|office|support/i],
+  ["Analyst", /analys/i],
+  ["General Application", /general|open application|spontaneous/i],
 ];
+
+/** Every role type, in a fixed order, for filters. */
+export const ROLE_TYPES = [...ROLE_CATEGORIES.map(([n]) => n), "Other"];
 
 export function roleCategory(title: string): string {
   return ROLE_CATEGORIES.find(([, re]) => re.test(title))?.[0] ?? "Other";
+}
+
+const SENIORITY = /\b(senior|junior|sr|jr|lead|principal|entry[- ]level|i{1,3}|iv|[1-3])\b\.?/gi;
+const SMALL = new Set(["and", "of", "the", "for", "in", "to", "&"]);
+const KEEP_UPPER = /^(bi|hr|it|ai|ml|pr|qa|ux|ui|aml|kyc|esg|crm|erp|sql|pmo)$/i;
+
+/** A job title cleaned up so the same role groups together:
+ *  "Senior Data Analyst (Remote) - Dubai" → "Data Analyst". */
+export function roleTitle(title: string): string {
+  let t = (title ?? "").replace(/\(.*?\)|\[.*?\]/g, " ").split(/\s[-–|@]\s|\s+at\s+/i)[0];
+  t = t.replace(SENIORITY, " ").replace(/[^\p{L}\p{N}&/ ]+/gu, " ").replace(/\s+/g, " ").trim().toLowerCase();
+  if (!t) return "";
+  return t
+    .split(" ")
+    .map((w, i) => (KEEP_UPPER.test(w) ? w.toUpperCase() : i && SMALL.has(w) ? w : w[0].toUpperCase() + w.slice(1)))
+    .join(" ");
 }
 
 /** Count by a key, biggest first; anything past `max` folds into "Other". */

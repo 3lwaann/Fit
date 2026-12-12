@@ -6,6 +6,8 @@ import Link from "next/link";
 import {
   Award,
   BarChart3,
+  Briefcase,
+  ChevronRight,
   ChevronDown,
   Flame,
   Lightbulb,
@@ -186,6 +188,7 @@ export default function DashboardPage() {
           </div>
 
           <Breakdown s={s} />
+          <RolesCard s={s} />
           </div>
 
           {s.notApplied > 0 && (
@@ -265,14 +268,95 @@ function OddsCard({ s }: { s: Insights }) {
   );
 }
 
-type Tab = "weekly" | "monthly" | "sources" | "roles" | "locations";
+type Tab = "weekly" | "monthly" | "sources" | "locations";
 const TABS: { value: Tab; label: string }[] = [
   { value: "weekly", label: "Weekly" },
   { value: "monthly", label: "Monthly" },
   { value: "sources", label: "Sources" },
-  { value: "roles", label: "Roles" },
   { value: "locations", label: "Locations" },
 ];
+
+/** Which roles you apply to most, and which ones get answers. Each row opens the tracker filtered to it. */
+function RolesCard({ s }: { s: Insights }) {
+  if (!s.roles.length) return null;
+  const list = s.roles.slice(0, 7);
+  const max = Math.max(1, ...list.map((r) => r.apps));
+  // Best role: at least 3 applications and a reply rate above your overall one.
+  const best = s.roles
+    .filter((r) => r.apps >= 3 && r.responseRate > s.responseRate)
+    .sort((a, b) => b.responseRate - a.responseRate || b.apps - a.apps)[0];
+  const top = s.roles[0];
+  const share = Math.round((top.apps / Math.max(1, s.applied)) * 100);
+
+  return (
+    <section className="card">
+      <div className="mb-4">
+        <h3 className="flex items-center gap-2 font-semibold text-slate-900">
+          <Briefcase className="h-4 w-4 text-slate-400" /> Roles you apply to
+        </h3>
+        <p className="mt-0.5 text-[13px] text-slate-500">
+          {share}% of your applications are {top.label}. Tap a role to see those jobs.
+        </p>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-5">
+        <div className="lg:col-span-3">
+          <div className="eyebrow mb-2 grid grid-cols-[1fr_56px_76px] items-end gap-3 sm:grid-cols-[minmax(0,180px)_1fr_60px_80px]">
+            <span>Role type</span>
+            <span className="hidden sm:block">Applied</span>
+            <span className="text-right">Replies</span>
+            <span className="whitespace-nowrap text-right">Next step</span>
+          </div>
+          <ul className="divide-y divide-slate-100">
+            {list.map((r, i) => (
+              <li key={r.label}>
+                <Link
+                  href={`/tracker?role=${encodeURIComponent(r.label)}`}
+                  className="group -mx-2 grid min-h-[44px] grid-cols-[1fr_56px_76px] items-center gap-3 rounded-lg px-2 py-1.5 transition hover:bg-slate-50 active:scale-[0.99] sm:grid-cols-[minmax(0,180px)_1fr_60px_80px]"
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate text-[13.5px] font-medium text-slate-800">{r.label}</span>
+                    <span className="font-mono text-[11px] text-slate-500 sm:hidden">{r.apps} applied</span>
+                  </span>
+                  <span className="hidden items-center gap-2 sm:flex">
+                    <span className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
+                      <span
+                        className="animate-reveal-x block h-full rounded-full bg-brand-600"
+                        style={{ width: `${(r.apps / max) * 100}%`, animationDelay: `${i * 50}ms` }}
+                      />
+                    </span>
+                    <span className="w-8 text-right font-mono text-[12px] tabular-nums text-slate-700">{r.apps}</span>
+                  </span>
+                  <span className={`text-right font-mono text-[12px] tabular-nums ${r.responseRate > s.responseRate ? "font-semibold text-emerald-700" : "text-slate-500"}`}>
+                    {r.responseRate}%
+                  </span>
+                  <span className="flex items-center justify-end gap-1 text-right font-mono text-[12px] tabular-nums text-slate-500">
+                    {r.interviewRate}%
+                    <ChevronRight className="h-3.5 w-3.5 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-slate-500" />
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-[11.5px] text-slate-400">Green = more replies than your average ({s.responseRate}%).</p>
+        </div>
+
+        <div className="lg:col-span-2">
+          <div className="eyebrow mb-3">Most applied job titles</div>
+          {s.topTitles.length ? <HBars data={s.topTitles} /> : <Empty />}
+          {best && (
+            <p className="mt-4 flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-2.5 text-[13px] leading-relaxed text-slate-700">
+              <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+              <span>
+                <b className="font-semibold text-slate-900">{best.label}</b> gets the most replies: {best.responseRate}% vs your {s.responseRate}% average. Worth applying to more of these.
+              </span>
+            </p>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
 
 function Breakdown({ s }: { s: Insights }) {
   const [tab, setTab] = useState<Tab>("weekly");
@@ -327,7 +411,6 @@ function Breakdown({ s }: { s: Insights }) {
         )}
         {tab === "monthly" &&
           (s.monthly.length ? <Columns data={s.monthly.map((m) => ({ ...m, label: m.label.split(" ")[0] }))} height={170} /> : <Empty />)}
-        {tab === "roles" && (s.byRole.length ? <HBars data={s.byRole} /> : <Empty />)}
         {tab === "locations" && (s.byLocation.length ? <HBars data={s.byLocation} /> : <Empty />)}
         {tab === "sources" &&
           (s.sources.length === 0 ? (

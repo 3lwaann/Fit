@@ -1,5 +1,5 @@
 // Tests for tracker import, cleaning and metrics. Run with:  npm run test:tracker
-import { companyKey, companySummary, contactBits, computeMetrics, jobsToCsv, normalizeDate, normalizeResponse, normalizeStage, rowsToJobs, roleCategory } from "./tracker";
+import { companyKey, companySummary, contactBits, computeMetrics, jobsToCsv, normalizeDate, normalizeResponse, normalizeStage, rowsToJobs, roleCategory, roleTitle } from "./tracker";
 import Papa from "papaparse";
 
 let passed = 0;
@@ -52,6 +52,19 @@ assert("monthly fills months", m.monthly.map((c) => c.label).join() === "Apr 202
 assert("source groups case-insensitively", m.bySource[0].value === 2, JSON.stringify(m.bySource));
 assert("blank location is Unspecified", m.byLocation.some((c) => c.label === "Unspecified"));
 assert("role categories", roleCategory("Marketing Intern") === "Internship / Graduate" && roleCategory("Chef") === "Other");
+assert("graduate surveyor is graduate", roleCategory("Graduate Surveyor") === "Internship / Graduate");
+assert("building program is graduate", roleCategory("Building Program") === "Internship / Graduate");
+assert("program manager is not graduate", roleCategory("Program Manager") === "Project & Program");
+assert("client management", roleCategory("Associate, Client Management") === "Client & Sales");
+assert("account manager is client, accountant is finance", roleCategory("Account Manager") === "Client & Sales" && roleCategory("Accountant") === "Finance & Accounting");
+assert("operations specialist", roleCategory("Operations Specialist") === "Operations");
+assert("BI developer is data", roleCategory("BI Developer") === "Data & BI");
+assert("business analyst", roleCategory("Senior Business Analyst") === "Business Analyst");
+assert("AML analyst is risk", roleCategory("AML Analyst") === "Risk & Compliance");
+assert("roleTitle strips seniority and extras", roleTitle("Senior Data Analyst (Remote) - Dubai") === "Data Analyst", roleTitle("Senior Data Analyst (Remote) - Dubai"));
+assert("roleTitle keeps acronyms", roleTitle("jr. BI developer") === "BI Developer", roleTitle("jr. BI developer"));
+assert("roleTitle small words", roleTitle("Head of Risk and Compliance") === "Head of Risk and Compliance");
+assert("roleTitle empty", roleTitle("  ") === "");
 
 // CSV round trip
 const csv = jobsToCsv(jobs);
