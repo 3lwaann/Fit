@@ -277,8 +277,18 @@ const TABS: { value: Tab; label: string }[] = [
 ];
 
 /** Which roles you apply to most, and which ones get answers. Each row opens the tracker filtered to it. */
+type Show = "pct" | "num";
+const SHOW: { value: Show; label: string }[] = [
+  { value: "pct", label: "%" },
+  { value: "num", label: "#" },
+];
+
 function RolesCard({ s }: { s: Insights }) {
+  const [show, setShow] = usePersistent<Show>("jobtrak:roles-show", "pct");
   if (!s.roles.length) return null;
+  const pct = show === "pct";
+  const count = (apps: number, rate: number) => Math.round((apps * rate) / 100);
+  const appShare = (apps: number) => Math.round((apps / Math.max(1, s.applied)) * 100);
   const list = s.roles.slice(0, 7);
   const max = Math.max(1, ...list.map((r) => r.apps));
   // Best role: at least 3 applications and a reply rate above your overall one.
@@ -291,9 +301,15 @@ function RolesCard({ s }: { s: Insights }) {
   return (
     <section className="card">
       <div className="mb-4">
-        <h3 className="flex items-center gap-2 font-semibold text-slate-900">
-          <Briefcase className="h-4 w-4 text-slate-400" /> Roles you apply to
-        </h3>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="flex items-center gap-2 font-semibold text-slate-900">
+            <Briefcase className="h-4 w-4 text-slate-400" /> Roles you apply to
+          </h3>
+          <div className="flex items-center gap-2 text-xs text-slate-500">
+            <span>Show as</span>
+            <Segmented value={show} options={SHOW} onChange={setShow} />
+          </div>
+        </div>
         <p className="mt-0.5 text-[13px] text-slate-500">
           {share}% of your applications are {top.label}. Tap a role to see those jobs.
         </p>
@@ -316,7 +332,7 @@ function RolesCard({ s }: { s: Insights }) {
                 >
                   <span className="min-w-0">
                     <span className="block truncate text-[13.5px] font-medium text-slate-800">{r.label}</span>
-                    <span className="font-mono text-[11px] text-slate-500 sm:hidden">{r.apps} applied</span>
+                    <span className="font-mono text-[11px] text-slate-500 sm:hidden">{pct ? `${appShare(r.apps)}% of applied` : `${r.apps} applied`}</span>
                   </span>
                   <span className="hidden items-center gap-2 sm:flex">
                     <span className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
@@ -325,13 +341,13 @@ function RolesCard({ s }: { s: Insights }) {
                         style={{ width: `${(r.apps / max) * 100}%`, animationDelay: `${i * 50}ms` }}
                       />
                     </span>
-                    <span className="w-8 text-right font-mono text-[12px] tabular-nums text-slate-700">{r.apps}</span>
+                    <span className="w-9 text-right font-mono text-[12px] tabular-nums text-slate-700">{pct ? `${appShare(r.apps)}%` : r.apps}</span>
                   </span>
                   <span className={`text-right font-mono text-[12px] tabular-nums ${r.responseRate > s.responseRate ? "font-semibold text-emerald-700" : "text-slate-500"}`}>
-                    {r.responseRate}%
+                    {pct ? `${r.responseRate}%` : count(r.apps, r.responseRate)}
                   </span>
                   <span className="flex items-center justify-end gap-1 text-right font-mono text-[12px] tabular-nums text-slate-500">
-                    {r.interviewRate}%
+                    {pct ? `${r.interviewRate}%` : count(r.apps, r.interviewRate)}
                     <ChevronRight className="h-3.5 w-3.5 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-slate-500" />
                   </span>
                 </Link>
@@ -343,7 +359,7 @@ function RolesCard({ s }: { s: Insights }) {
 
         <div className="lg:col-span-2">
           <div className="eyebrow mb-3">Most applied job titles</div>
-          {s.topTitles.length ? <HBars data={s.topTitles} /> : <Empty />}
+          {s.topTitles.length ? <HBars data={s.topTitles} show={show} /> : <Empty />}
           {best && (
             <p className="mt-4 flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-2.5 text-[13px] leading-relaxed text-slate-700">
               <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />

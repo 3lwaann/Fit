@@ -122,7 +122,7 @@ export function Sparkline({ data, color, w = 80, h = 28 }: { data: number[]; col
 const share = (v: number, total: number) => (total ? Math.round((v / total) * 100) : 0);
 
 /** Horizontal bars, one row per category. Bars grow in on load. */
-export function HBars({ data, rows = 6 }: { data: Count[]; rows?: number }) {
+export function HBars({ data, rows = 6, show = "both" }: { data: Count[]; rows?: number; show?: "both" | "pct" | "num" }) {
   const list = data.slice(0, rows);
   const max = Math.max(1, ...list.map((d) => d.value));
   const total = data.reduce((s, d) => s + d.value, 0);
@@ -139,8 +139,10 @@ export function HBars({ data, rows = 6 }: { data: Count[]; rows?: number }) {
           <div className="mb-1 flex justify-between gap-3 text-sm">
             <span className="truncate text-slate-700">{d.label}</span>
             <span className="shrink-0 tabular-nums text-slate-500">
-              <span className="font-semibold text-slate-900">{d.value}</span>
-              <span className="ml-1.5 text-xs">{share(d.value, total)}%</span>
+              {show !== "pct" && <span className="font-semibold text-slate-900">{d.value}</span>}
+              {show !== "num" && (
+                <span className={show === "pct" ? "font-semibold text-slate-900" : "ml-1.5 text-xs"}>{share(d.value, total)}%</span>
+              )}
             </span>
           </div>
           <div className="h-1.5 overflow-hidden rounded-sm bg-slate-100">
