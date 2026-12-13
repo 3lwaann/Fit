@@ -1,10 +1,11 @@
 import * as cheerio from "cheerio";
-import { companySlug, guessDomain, siteFromLink } from "./logo";
+import { companySlug, countryFrom, domainCandidates, siteFromLink, type Country } from "./logo";
 
 // Find a company logo on the server and return it as a small data URL, so it can
 // be saved once and shown forever without looking it up again.
-// Order: a logo the job page gave us, the company's own site icon, the company's
-// LinkedIn page, LinkedIn job search, then a guessed website's icon.
+// Order: a logo the job page gave us, the company's own site icon, LinkedIn jobs in the
+// job's country, the company's LinkedIn page (checked against the country), the company's
+// site in that country (name.com.bh, …), then the same searches without the country.
 
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
@@ -50,27 +51,38 @@ const same = (a: string, b: string) => {
   return x.length >= 2 && x === y;
 };
 
-/** The logo on a company's LinkedIn page, if the slug is right. */
-async function linkedInCompanyPage(company: string): Promise<string | null> {
+const mentions = (text: string, country: Country) => text.toLowerCase().includes(country.name.toLowerCase().split(" ")[0]);
+
+/** The logo on a company's LinkedIn page, if the slug is right (and, with a country, the page mentions it). */
+async function linkedInCompanyPage(company: string, country: Country | null): Promise<string | null> {
   const slug = company
     .toLowerCase()
     .replace(/&/g, "and")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
   if (slug.length < 2) return null;
-  const res = await get(`https://www.linkedin.com/company/${slug}`);
-  if (!res) return null;
-  const $ = cheerio.load(await res.text());
-  const name = $('meta[property="og:title"]').attr("content") ?? "";
-  const img = $('meta[property="og:image"]').attr("content") ?? "";
-  if (!/company-logo/.test(img) || !same(name.split("|")[0], company)) return null;
-  return imageAsDataUrl(img);
+  // "kfh-bahrain" before "kfh": a group's local page is the better match.
+  const slugs = country ? [`${slug}-${country.name.toLowerCase().replace(/\s+/g, "-")}`, slug] : [slug];
+  for (const sl of slugs) {
+    const res = await get(`https://www.linkedin.com/company/${sl}`);
+    if (!res) continue;
+    const html = await res.text();
+    const $ = cheerio.load(html);
+    const name = $('meta[property="og:title"]').attr("content") ?? "";
+    const img = $('meta[property="og:image"]').attr("content") ?? "";
+    if (!/company-logo/.test(img) || !same(name.split("|")[0].replace(new RegExp(country?.name ?? "^$", "i"), ""), company)) continue;
+    if (country && !mentions(html, country)) continue;
+    const logo = await imageAsDataUrl(img);
+    if (logo) return logo;
+  }
+  return null;
 }
 
 /** Search LinkedIn's public job list for the company and take its logo from a match. */
-async function linkedInJobSearch(company: string): Promise<string | null> {
+async function linkedInJobSearch(company: string, country: Country | null): Promise<string | null> {
+  const where = country ? `&location=${encodeURIComponent(country.name)}` : "";
   const res = await get(
-    `https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?keywords=${encodeURIComponent(`"${company}"`)}&start=0`,
+    `https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?keywords=${encodeURIComponent(`"${company}"`)}${where}&start=0`,
   );
   if (!res) return null;
   const $ = cheerio.load(await res.text());
@@ -79,6 +91,8 @@ async function linkedInJobSearch(company: string): Promise<string | null> {
     if (url) return;
     const name = $(el).find(".base-search-card__subtitle, h4").first().text().trim();
     if (!same(name, company)) return;
+    // With a country, the job card must be in it.
+    if (country && !mentions($(el).find(".job-search-card__location").text(), country)) return;
     const img = $(el).find("img").first();
     const src = img.attr("data-delayed-url") || img.attr("src") || "";
     if (/^https:\/\/media\.licdn\.com\//.test(src)) url = src;
@@ -86,22 +100,48 @@ async function linkedInJobSearch(company: string): Promise<string | null> {
   return url ? imageAsDataUrl(url) : null;
 }
 
-export async function findLogo(company: string, link?: string, hint?: string): Promise<string | null> {
+/** A guessed website's icon, only if its home page mentions the country (when we know it). */
+async function siteIcon(domain: string, country: Country | null): Promise<string | null> {
+  if (country && !country.tlds.some((t) => domain.endsWith(`.${t}`))) {
+    const home = await get(`https://${domain}`);
+    if (!home || !mentions(await home.text(), country)) return null;
+  }
+  return favicon(domain);
+}
+
+export async function findLogo(company: string, link?: string, hint?: string, location?: string, site?: string): Promise<string | null> {
+  // A website the user typed in wins.
+  if (site) {
+    const own = await favicon(site.replace(/^https?:\/\//, "").replace(/\/.*$/, ""));
+    if (own) return own;
+  }
   if (hint && /^https:\/\//.test(hint)) {
     const fromHint = await imageAsDataUrl(hint);
     if (fromHint) return fromHint;
   }
-  const site = siteFromLink(link);
-  if (site) {
-    const icon = await favicon(site);
+  const fromLink = siteFromLink(link);
+  if (fromLink) {
+    const icon = await favicon(fromLink);
     if (icon) return icon;
   }
-  if (company.trim()) {
-    const page = await linkedInCompanyPage(company);
-    if (page) return page;
-    const search = await linkedInJobSearch(company);
-    if (search) return search;
+  const country = countryFrom(location);
+  const guesses = domainCandidates(company, undefined, location).filter((d) => d !== fromLink);
+  if (company.trim() && country) {
+    const local =
+      (await linkedInJobSearch(company, country)) ??
+      (await linkedInCompanyPage(company, country));
+    if (local) return local;
+    for (const d of guesses) {
+      const icon = await siteIcon(d, country);
+      if (icon) return icon;
+    }
   }
-  const guess = guessDomain(company, undefined);
-  return guess && guess !== site ? favicon(guess) : null;
+  if (company.trim()) {
+    // Outside the country only an exact LinkedIn company page is trusted.
+    const any = (await linkedInCompanyPage(company, null)) ?? (country ? null : await linkedInJobSearch(company, null));
+    if (any) return any;
+  }
+  // Without a country, or nothing local found: name.com as a last guess.
+  const last = guesses[guesses.length - 1];
+  return last && !country ? favicon(last) : null;
 }

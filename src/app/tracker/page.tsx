@@ -496,7 +496,7 @@ export default function TrackerPage() {
                         <tr key={j.id} className="group border-t border-slate-100 hover:bg-slate-50/60">
                           <td className="px-4 py-3">
                             <div className="flex items-center gap-3">
-                              <CompanyLogo name={j.company} link={j.link} />
+                              <CompanyLogo name={j.company} link={j.link} location={j.location} />
                               <div className="min-w-0 flex-1">
                                 <div className="flex min-w-0 items-center gap-1.5 font-semibold text-slate-900">
                                   <button className="truncate hover:text-brand-700 hover:underline" title={`See everything at ${j.company || "this company"}`} onClick={() => setCompany(j.company)}>
@@ -554,7 +554,7 @@ export default function TrackerPage() {
                   return (
                     <li key={j.id}>
                       <button className="flex w-full items-center gap-3 px-3 py-2.5 text-left active:bg-slate-50" onClick={() => setSheet(j)}>
-                        <CompanyLogo name={j.company} link={j.link} />
+                        <CompanyLogo name={j.company} link={j.link} location={j.location} />
                         <span className="min-w-0 flex-1">
                           <span className="flex items-center gap-1.5">
                             <span className="truncate text-sm font-semibold text-slate-900">{j.company || "Unknown company"}</span>
@@ -848,7 +848,7 @@ function JobSheet({
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3">
-        <CompanyLogo name={j.company} link={j.link} />
+        <CompanyLogo name={j.company} link={j.link} location={j.location} />
         <div className="min-w-0 flex-1">
           <div className="truncate font-semibold text-slate-900">{j.job_title || "Untitled role"}</div>
           <div className="truncate text-xs text-slate-500">

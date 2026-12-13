@@ -527,7 +527,7 @@ function LatestReplies({ jobs }: { jobs: Job[] }) {
             const label = j.response !== "No response" ? j.response : j.stage;
             return (
               <li key={j.id} className="flex items-center gap-3 px-2 py-2">
-                <CompanyLogo name={j.company} link={j.link} />
+                <CompanyLogo name={j.company} link={j.link} location={j.location} />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-semibold text-slate-900">{j.company || "Unknown company"}</div>
                   <div className="truncate text-xs text-slate-500">{j.job_title}</div>

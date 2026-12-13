@@ -1,7 +1,9 @@
 "use client";
 
 import { Calendar, ExternalLink, Globe, Link2, Mail, MapPin, Pencil, Phone, Plus, UserRound } from "lucide-react";
+import { useState } from "react";
 import { guessDomain } from "@/lib/logo";
+import { clearLogo, setLogoFromSite } from "@/lib/logoCache";
 import type { CompanySummary, ContactBit, Job } from "@/lib/tracker";
 import { CompanyLogo } from "./CompanyLogo";
 
@@ -47,7 +49,7 @@ export function CompanyDetails({ s, onEdit, onAdd }: { s: CompanySummary; onEdit
   return (
     <div className="space-y-5">
       <div className="flex items-center gap-3">
-        <CompanyLogo name={s.name} link={s.jobs.find((j) => j.link)?.link} />
+        <CompanyLogo name={s.name} link={s.jobs.find((j) => j.link)?.link} location={s.locations[0]} />
         <div className="min-w-0">
           <div className="truncate text-lg font-bold text-slate-900">{s.name || "Unknown company"}</div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-500">
@@ -64,6 +66,8 @@ export function CompanyDetails({ s, onEdit, onAdd }: { s: CompanySummary; onEdit
           </div>
         </div>
       </div>
+
+      <LogoFix company={s.name} link={s.jobs.find((j) => j.link)?.link} />
 
       <div className="grid grid-cols-4 gap-2 text-center">
         {stats.map(([label, n, tone]) => (
@@ -127,6 +131,60 @@ export function CompanyDetails({ s, onEdit, onAdd }: { s: CompanySummary; onEdit
       <button className="btn-secondary w-full" onClick={onAdd}>
         <Plus className="h-4 w-4" /> Add another role at {s.name || "this company"}
       </button>
+    </div>
+  );
+}
+
+/** "Wrong logo?": type the company's website to use its icon, or go back to the first letter. */
+function LogoFix({ company, link }: { company: string; link?: string }) {
+  const [open, setOpen] = useState(false);
+  const [site, setSite] = useState("");
+  const [state, setState] = useState<"" | "busy" | "done" | "none">("");
+  if (!company.trim()) return null;
+  if (!open)
+    return (
+      <button className="-mt-3 text-xs text-slate-500 underline-offset-2 hover:text-brand-700 hover:underline" onClick={() => setOpen(true)}>
+        Wrong logo?
+      </button>
+    );
+  async function save() {
+    if (!site.trim()) return;
+    setState("busy");
+    const ok = await setLogoFromSite(company, link, site.trim()).catch(() => false);
+    setState(ok ? "done" : "none");
+  }
+  return (
+    <div className="-mt-2 rounded-lg border border-slate-200 p-3">
+      <label className="text-xs font-medium text-slate-700" htmlFor="logo-site">
+        Company website
+      </label>
+      <div className="mt-1 flex gap-2">
+        <input
+          id="logo-site"
+          className="input h-9 flex-1 text-sm"
+          placeholder="e.g. kfh.com.bh"
+          value={site}
+          onChange={(e) => setSite(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && save()}
+        />
+        <button className="btn-primary h-9 px-3 text-sm" disabled={state === "busy" || !site.trim()} onClick={save}>
+          {state === "busy" ? "Finding…" : "Use its logo"}
+        </button>
+      </div>
+      <div className="mt-2 flex items-center justify-between text-xs">
+        <span className={state === "none" ? "text-red-600" : "text-slate-500"}>
+          {state === "done" ? "Logo updated." : state === "none" ? "No logo found on that site." : "We use the icon from this site."}
+        </span>
+        <button
+          className="text-slate-500 hover:text-red-600"
+          onClick={() => {
+            clearLogo(company, link);
+            setState("done");
+          }}
+        >
+          Show the first letter instead
+        </button>
+      </div>
     </div>
   );
 }

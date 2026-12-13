@@ -17,7 +17,7 @@ const LS = "jobfit-logos-v1";
 
 const mem = new Map<string, Entry>();
 const listeners = new Map<string, Set<() => void>>();
-const pending = new Map<string, { company: string; link?: string }>();
+const pending = new Map<string, { company: string; link?: string; location?: string }>();
 let loaded = false;
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -42,14 +42,14 @@ function saveLocal() {
 
 const fresh = (e: Entry | undefined) => !!e && (e.logo !== null || Date.now() - e.t < RETRY_DAYS * 864e5);
 
-function set(key: string, logo: string | null, save: boolean) {
-  mem.set(key, { logo, t: Date.now() });
+function set(key: string, logo: string | null, save: boolean, t = Date.now()) {
+  mem.set(key, { logo, t });
   saveLocal();
   listeners.get(key)?.forEach((f) => f());
   if (save) {
     supabase
       .from("company_logos")
-      .upsert({ key, logo, updated_at: new Date().toISOString() }, { onConflict: "user_id,key" })
+      .upsert({ key, logo, updated_at: new Date(t).toISOString() }, { onConflict: "user_id,key" })
       .then(() => {});
   }
 }
@@ -61,13 +61,13 @@ export function rememberLogo(company: string, link: string | undefined, logo: st
 }
 
 // Search a few at a time so a long tracker doesn't flood the server.
-const queue: { key: string; company: string; link?: string }[] = [];
+const queue: { key: string; company: string; link?: string; location?: string }[] = [];
 let running = 0;
 function pump() {
   while (running < 3 && queue.length) {
     const job = queue.shift()!;
     running++;
-    post<{ logo: string | null }>("/api/logo", { company: job.company, link: job.link })
+    post<{ logo: string | null }>("/api/logo", { company: job.company, link: job.link, location: job.location })
       .then((d) => set(job.key, d.logo, true))
       .catch(() => mem.set(job.key, { logo: null, t: Date.now() })) // offline: try next visit
       .finally(() => {
@@ -101,14 +101,14 @@ async function flush() {
   pump();
 }
 
-function request(key: string, company: string, link?: string) {
+function request(key: string, company: string, link?: string, location?: string) {
   if (pending.has(key) || queue.some((q) => q.key === key)) return;
-  pending.set(key, { company, link });
+  pending.set(key, { company, link, location });
   if (!flushTimer) flushTimer = setTimeout(flush, 30);
 }
 
 /** The saved logo for a company (data URL), or null while unknown or when there is none. */
-export function useLogo(company: string, link?: string): string | null {
+export function useLogo(company: string, link?: string, location?: string): string | null {
   const key = logoKey(company || "", link);
   const [, tick] = useState(0);
 
@@ -118,12 +118,29 @@ export function useLogo(company: string, link?: string): string | null {
     const f = () => tick((n) => n + 1);
     if (!listeners.has(key)) listeners.set(key, new Set());
     listeners.get(key)!.add(f);
-    if (!fresh(mem.get(key))) request(key, company, link);
+    if (!fresh(mem.get(key))) request(key, company, link, location);
     else f();
     return () => {
       listeners.get(key)?.delete(f);
     };
-  }, [key, company, link]);
+  }, [key, company, link, location]);
 
   return key ? mem.get(key)?.logo ?? null : null;
+}
+
+/** Fix a wrong logo: use the icon of the website the user typed. Returns false if none was found. */
+export async function setLogoFromSite(company: string, link: string | undefined, site: string): Promise<boolean> {
+  const key = logoKey(company, link);
+  if (!key) return false;
+  const d = await post<{ logo: string | null }>("/api/logo", { company, link, site });
+  if (!d.logo) return false;
+  set(key, d.logo, true);
+  return true;
+}
+
+/** Remove a wrong logo and show the first letter instead. */
+export function clearLogo(company: string, link?: string) {
+  const key = logoKey(company, link);
+  // Dated far ahead so it isn't searched again in 14 days.
+  if (key) set(key, null, true, Date.now() + 10 * 365 * 864e5);
 }
