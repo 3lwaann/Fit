@@ -41,8 +41,8 @@ export function Nav({ email }: { email: string }) {
     <Link
       key={l.href}
       href={l.href}
-      className={`flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold transition ${
-        isActive(l.href) ? "bg-brand-600 text-white" : "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+      className={`flex items-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition ${
+        isActive(l.href) ? "bg-brand-600 text-white" : "text-slate-500 hover:bg-white/70 hover:text-slate-900"
       }`}
     >
       <l.icon className="h-3.5 w-3.5" />
@@ -68,13 +68,13 @@ export function Nav({ email }: { email: string }) {
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-white/90 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-alu-200/85 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-7xl items-center gap-3 px-4 md:gap-5 sm:px-6 lg:px-8">
           <Link href="/dashboard" aria-label="JobTrak home">
             <Logo />
           </Link>
           <nav className="hidden flex-1 items-center gap-1 md:flex">{desktopLinks}</nav>
-          <button onClick={() => addJob()} className="btn-primary ml-auto hidden md:inline-flex" aria-label="Add job">
+          <button onClick={() => addJob()} className="btn-accent ml-auto hidden rounded-full md:inline-flex" aria-label="Add job">
             <Plus className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Add job</span>
           </button>
           <div className="relative ml-auto md:ml-0" ref={menu}>
@@ -87,7 +87,7 @@ export function Nav({ email }: { email: string }) {
               {initials}
             </button>
             {open && (
-              <div className="absolute right-0 mt-2 w-64 animate-fade-up rounded-2xl border border-slate-100 bg-white p-2 shadow-lift">
+              <div className="absolute right-0 mt-2 w-64 animate-fade-up rounded-2xl border border-slate-100 bg-alu-50 p-2 shadow-lift">
                 <div className="px-3 py-2">
                   <div className="truncate text-sm font-semibold text-slate-900">{name || "Add your name"}</div>
                   <div className="truncate text-xs text-slate-500">{email}</div>
@@ -121,7 +121,7 @@ export function Nav({ email }: { email: string }) {
       </header>
       {/* Phone: tab bar at the bottom, with Add job in the middle */}
       <nav
-        className="fixed inset-x-0 bottom-0 z-40 flex items-end border-t border-slate-200/70 bg-white/95 px-1 pb-[max(0.35rem,env(safe-area-inset-bottom))] pt-1 backdrop-blur md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 flex items-end border-t border-slate-200/70 bg-alu-100/95 px-1 pb-[max(0.35rem,env(safe-area-inset-bottom))] pt-1 backdrop-blur md:hidden"
         aria-label="Main"
       >
         {tab(LINKS[0])}
@@ -129,7 +129,7 @@ export function Nav({ email }: { email: string }) {
         <div className="flex flex-1 justify-center">
           <button
             onClick={() => addJob()}
-            className="-mt-5 flex h-12 w-12 items-center justify-center rounded-full bg-brand-600 text-white shadow-lift ring-4 ring-white transition-transform duration-300 ease-spring active:scale-[0.86] active:duration-100"
+            className="-mt-5 flex h-12 w-12 items-center justify-center rounded-full bg-accent-500 text-white shadow-lift ring-4 ring-alu-100 transition-transform duration-300 ease-spring active:scale-[0.86] active:duration-100"
             aria-label="Add job"
           >
             <Plus className="h-6 w-6" />

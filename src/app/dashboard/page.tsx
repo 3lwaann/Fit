@@ -136,7 +136,7 @@ export default function DashboardPage() {
               delay={60}
               label="Response rate"
               value={<CountUp value={s.responseRate} decimals={1} suffix="%" />}
-              note={s.perResponse ? `1 reply per ${s.perResponse} apps` : "No replies yet"}
+              note={s.perResponse ? s.perResponse <= 1 ? "Almost every app gets a reply" : `1 reply per ${s.perResponse} apps` : "No replies yet"}
             />
             <StatTile
               icon={Users}
@@ -144,7 +144,7 @@ export default function DashboardPage() {
               delay={120}
               label="Interview rate"
               value={<CountUp value={s.interviewRate} decimals={1} suffix="%" />}
-              note={s.perInterview ? `1 interview per ${s.perInterview} apps` : "No interviews yet"}
+              note={s.perInterview ? s.perInterview <= 1 ? "Almost every app gets an interview" : `1 interview per ${s.perInterview} apps` : "No interviews yet"}
             />
             <StatTile
               icon={Award}
@@ -152,7 +152,7 @@ export default function DashboardPage() {
               delay={180}
               label="Offers"
               value={<CountUp value={s.offers} />}
-              note={s.perOffer ? `1 offer per ${s.perOffer} apps` : `${s.awaiting} still waiting`}
+              note={s.perOffer ? s.perOffer <= 1 ? "An offer for almost every app" : `1 offer per ${s.perOffer} apps` : `${s.awaiting} still waiting`}
             />
           </div>
 
@@ -351,7 +351,7 @@ function RolesCard({ s }: { s: Insights }) {
           {s.topTitles.length ? <HBars data={s.topTitles} show={show} /> : <Empty />}
           {best && (
             <div className="note mt-6">
-              <div className="eyebrow mb-1 !text-emerald-600">Tip</div>
+              <div className="eyebrow mb-1 !text-accent-700">Tip</div>
               <p>
                 <b className="font-semibold text-slate-900">{best.label}</b> gets the most replies: {best.responseRate}% vs your {s.responseRate}% average. Worth applying to more of these.
               </p>
@@ -410,7 +410,7 @@ function Breakdown({ s }: { s: Insights }) {
             <>
               {bestNote && (
                 <div className="note mb-6">
-                  <div className="eyebrow mb-1 !text-emerald-600">Tip</div>
+                  <div className="eyebrow mb-1 !text-accent-700">Tip</div>
                   <p>
                     <b className="font-semibold">{bestNote.label}</b> gets you the most interviews ({bestNote.interviewRate}%). Spend more time there.
                   </p>
@@ -471,7 +471,7 @@ function TailorCard() {
           ))}
         </ol>
       </div>
-      <Link href="/analyze" className="btn tap w-full bg-white text-slate-900 hover:bg-slate-100 active:scale-[0.98]">
+      <Link href="/analyze" className="btn-accent tap w-full">
         <Sparkles className="h-3.5 w-3.5" /> Analyze & Tailor
       </Link>
     </section>

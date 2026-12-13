@@ -100,7 +100,7 @@ export function StatTile({
         <div className="figure animate-reveal text-3xl leading-none lg:text-4xl" style={{ animationDelay: `${delay + 80}ms` }}>
           {value}
         </div>
-        {spark && spark.length > 1 && <Sparkline data={spark} color="#1b2a4a" />}
+        {spark && spark.length > 1 && <Sparkline data={spark} color="#2e3250" />}
       </div>
       {note && <div className="mt-2 truncate text-xs text-slate-500">{note}</div>}
     </div>

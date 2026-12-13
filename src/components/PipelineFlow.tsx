@@ -31,7 +31,7 @@ import type { Insights } from "@/lib/insights";
 // and grey/rose are kept for the branches that leave the path.
 
 const TONES = {
-  navy: { line: "#1b2a4a", bar: "bg-brand-600", text: "text-brand-600" },
+  navy: { line: "#2e3250", bar: "bg-brand-600", text: "text-brand-600" },
   win: { line: "#059669", bar: "bg-emerald-500", text: "text-emerald-600" },
   waiting: { line: "#94a3b8", bar: "bg-slate-300", text: "text-slate-500" },
   rejected: { line: "#e11d48", bar: "bg-rose-400", text: "text-rose-600" },
@@ -192,7 +192,7 @@ function build(s: Insights, vertical: boolean) {
         fontSize: 12,
         fontWeight: 600,
         fontFamily: "var(--font-mono)",
-        fill: isWeak ? "#b45309" : "#1b2a4a",
+        fill: isWeak ? "#c0460a" : "#2e3250",
       },
       labelBgStyle: { fill: isWeak ? "#fffbeb" : "#ffffff", stroke: isWeak ? "#fcd34d" : "#e2e8f0", strokeWidth: 1 },
       labelBgPadding: [7, 4] as [number, number],
@@ -383,7 +383,7 @@ export function PipelineFlow({ s }: { s: Insights }) {
       </div>
       {weak && (
         <div className="note-warn mt-6">
-          <div className="eyebrow mb-1 !text-amber-600">Biggest drop</div>
+          <div className="eyebrow mb-1 !text-accent-700">Biggest drop</div>
           <p className="first-letter:uppercase">
             {SHORT[weak.from.label] ?? weak.from.label} to{" "}
             {SHORT[weak.label] ?? weak.label} ({weak.ofPrevious}%). {TIPS[weak.label]}

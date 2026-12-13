@@ -200,7 +200,7 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
 
       {/* ── Actions ─────────────────────────────────────────────────────── */}
       <div className="flex flex-wrap items-center gap-2">
-        <button className="btn-primary" disabled={busy !== null} onClick={() => action("rewrite")}>
+        <button className="btn-accent" disabled={busy !== null} onClick={() => action("rewrite")}>
           {busy === "rewrite" ? <Spinner /> : <Wand2 className="h-3.5 w-3.5" />}
           {busy === "rewrite" ? "Tailoring…" : rewrite ? "Tailor again" : "Tailor my resume"}
         </button>
