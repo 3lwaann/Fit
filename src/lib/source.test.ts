@@ -35,7 +35,10 @@ eq("company career website merged", canonicalSource("Company career website"), "
 eq("company's careers merged", canonicalSource("Company's careers page"), "Company Careers Website");
 eq("linkedin untouched", canonicalSource("LinkedIn"), "LinkedIn");
 eq("email untouched", canonicalSource("Email"), "Email");
-eq("linkedin careers untouched", canonicalSource("LinkedIn careers"), "LinkedIn careers");
+eq("linkedin careers merged", canonicalSource("LinkedIn careers"), "LinkedIn");
+for (const v of ["Linkedin", "linkedin", "Linked In", "LinkedIn Jobs", "LinkedIn Easy Apply", "linkedin.com", "Via LinkedIn", "LINKEDIN"]) eq(`${v} merged`, canonicalSource(v), "LinkedIn");
+eq("indeed variant", canonicalSource("indeed.com"), "Indeed");
+eq("referral untouched", canonicalSource("Referral"), "Referral");
 eq("other labels kept", canonicalSource(" LinkedIn "), "LinkedIn");
 
 console.log(`${passed} passed, ${failed} failed`);

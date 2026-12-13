@@ -5,7 +5,8 @@ import { usePersistent } from "@/lib/usePersistent";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Papa from "papaparse";
 import { ArrowDown, ArrowUp, ArrowUpDown, Download, ExternalLink, FileSpreadsheet, ListChecks, MapPin, Pencil, Plus, Search, SlidersHorizontal, Trash2, Upload, X } from "lucide-react";
-import { deleteJob, importJobs, listAnalyses, listJobs, updateJob, type AnalysisSummary } from "@/lib/db";
+import { deleteJob, getBank, getResume, importJobs, listAnalyses, listJobs, updateJob, type AnalysisSummary } from "@/lib/db";
+import { buildFitProfile, estimateFit, fitReason, type FitLabel, type FitProfile } from "@/lib/fitScore";
 import Link from "next/link";
 import { RESPONSES, ROLE_TYPES, STAGES, companySummary, roleCategory, jobsToCsv, rowsToJobs, type Job, type JobInput } from "@/lib/tracker";
 import { gotOffer, reachedAssessment, reachedInterview } from "@/lib/insights";
@@ -30,7 +31,7 @@ const STAGE_STYLE: Record<string, string> = {
   Other: "bg-sky-50 text-sky-700",
 };
 
-type SortKey = "company" | "date" | "source" | "response" | "stage";
+type SortKey = "company" | "date" | "source" | "response" | "stage" | "fit";
 type Sort = { key: SortKey; dir: 1 | -1 };
 const SORTS: { value: string; label: string }[] = [
   { value: "date:-1", label: "Newest first" },
@@ -40,11 +41,44 @@ const SORTS: { value: string; label: string }[] = [
   { value: "response:-1", label: "Response (best first)" },
   { value: "stage:-1", label: "Stage (furthest first)" },
   { value: "source:1", label: "Source A to Z" },
+  { value: "fit:-1", label: "Fit (best first)" },
 ];
 
-function compare(a: Job, b: Job, { key, dir }: Sort): number {
+/** A job's fit: the score from a full check when there is one, else the quick estimate. */
+type Fit = { score: number; label: FitLabel; exact: boolean; reason: string };
+const FIT_STYLE: Record<FitLabel, string> = {
+  High: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  Moderate: "bg-amber-50 text-amber-700 ring-amber-200",
+  Low: "bg-slate-100 text-slate-600 ring-slate-200",
+};
+
+function FitBadge({ fit, noResume }: { fit?: Fit; noResume?: boolean }) {
+  if (!fit)
+    return (
+      <span className="text-xs text-slate-400" title={noResume ? "Add your resume on the Profile page to see fit." : "The job title is too general to score."}>
+        n/a
+      </span>
+    );
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[12px] font-semibold tabular-nums ring-1 ring-inset ${FIT_STYLE[fit.label]}`}
+      title={fit.reason}
+    >
+      {fit.score}
+      {!fit.exact && <span className="font-sans text-[10px] font-medium opacity-70">est.</span>}
+    </span>
+  );
+}
+
+function compare(a: Job, b: Job, { key, dir }: Sort, fits?: Map<string, Fit>): number {
   let x: number;
-  if (key === "date") {
+  if (key === "fit") {
+    // Jobs without a score always go last.
+    const fa = fits?.get(a.id)?.score ?? -1;
+    const fb = fits?.get(b.id)?.score ?? -1;
+    if (fa < 0 || fb < 0) return fa >= 0 ? -1 : fb >= 0 ? 1 : 0;
+    x = fa - fb;
+  } else if (key === "date") {
     // Jobs without a date always go last.
     if (!a.date_applied || !b.date_applied) return a.date_applied ? -1 : b.date_applied ? 1 : 0;
     x = a.date_applied.localeCompare(b.date_applied);
@@ -140,7 +174,7 @@ function TailoredChip({ check }: { check?: AnalysisSummary }) {
       className="shrink-0 rounded bg-brand-50 px-1.5 text-[11px] font-medium text-brand-700 hover:bg-brand-100"
       title={extra ? `Tailored. ${extra} item${extra === 1 ? "" : "s"} added from your Master Profile.` : `Checked: fit ${check.fit}`}
     >
-      {extra ? `Tailored · +${extra}` : `Fit ${check.fit}`}
+      {extra ? `Tailored · +${extra}` : "Checked"}
     </Link>
   );
 }
@@ -149,6 +183,7 @@ export default function TrackerPage() {
   const toast = useToast();
   const [jobs, setJobs] = useState<Job[] | null>(null);
   const [checks, setChecks] = useState<Map<string, AnalysisSummary>>(new Map());
+  const [profile, setProfile] = useState<FitProfile | null>(null);
   const [editing, setEditing] = useState<{ id: string; job: JobInput } | null>(null);
   const [company, setCompany] = useState<string | null>(null);
   const [sheet, setSheet] = useState<Job | null>(null);
@@ -195,7 +230,7 @@ export default function TrackerPage() {
     [jobs],
   );
   const toggleSort = (key: SortKey) =>
-    setSort((s) => (s.key === key ? { key, dir: s.dir === 1 ? -1 : 1 } : { key, dir: key === "date" || key === "response" || key === "stage" ? -1 : 1 }));
+    setSort((s) => (s.key === key ? { key, dir: s.dir === 1 ? -1 : 1 } : { key, dir: key === "date" || key === "response" || key === "stage" || key === "fit" ? -1 : 1 }));
 
   const reload = useCallback(async () => setJobs(await listJobs()), []);
 
@@ -209,6 +244,10 @@ export default function TrackerPage() {
         setChecks(m);
       })
       .catch(() => {});
+    // Fit scores are worked out here from your resume and Master Profile. No AI.
+    Promise.all([getResume(), getBank()])
+      .then(([r, bank]) => setProfile(r.resume_text.trim() ? buildFitProfile(r.resume_text, bank) : null))
+      .catch(() => {});
     const p = new URLSearchParams(window.location.search);
     if (p.get("import")) setImporting(true);
     if (p.get("new") || p.get("company") || p.get("title")) {
@@ -219,6 +258,21 @@ export default function TrackerPage() {
     window.addEventListener(JOBS_CHANGED, onChange);
     return () => window.removeEventListener(JOBS_CHANGED, onChange);
   }, [reload, toast, addNew]);
+
+  const fits = useMemo(() => {
+    const m = new Map<string, Fit>();
+    for (const j of jobs ?? []) {
+      const c = checks.get(checkKey(j.company, j.job_title));
+      if (c && typeof c.fit === "number") {
+        const label: FitLabel = c.fit >= 70 ? "High" : c.fit >= 45 ? "Moderate" : "Low";
+        m.set(j.id, { score: Math.round(c.fit), label, exact: true, reason: `Fit ${Math.round(c.fit)} from your full check of this job.` });
+        continue;
+      }
+      const e = profile && estimateFit(j.job_title, profile);
+      if (e) m.set(j.id, { score: e.score, label: e.label, exact: false, reason: `${e.label} fit (estimate). ${fitReason(e)}` });
+    }
+    return m;
+  }, [jobs, checks, profile]);
 
   const counts = useMemo(
     () => Object.fromEntries(FILTERS.map((f) => [f.value, (jobs ?? []).filter(f.test).length])) as Record<Filter, number>,
@@ -243,8 +297,8 @@ export default function TrackerPage() {
           (!f.from || (j.date_applied ?? "") >= f.from) &&
           (!f.to || (!!j.date_applied && j.date_applied <= f.to)),
       )
-      .sort((a, b) => compare(a, b, sort));
-  }, [jobs, query, filter, filters, sort]);
+      .sort((a, b) => compare(a, b, sort, fits));
+  }, [jobs, query, filter, filters, sort, fits]);
 
   async function save() {
     if (!editing) return;
@@ -422,13 +476,14 @@ export default function TrackerPage() {
             <>
               {/* Desktop table */}
               <div className="card hidden overflow-x-auto p-0 md:block">
-                <table className="w-full min-w-[720px] table-fixed text-sm">
+                <table className="w-full min-w-[800px] table-fixed text-sm">
                   <colgroup>
                     <col />
                     <col className="w-[8.5rem]" />
                     <col className="hidden w-[8.5rem] lg:table-column" />
                     <col className="w-[11.5rem]" />
                     <col className="w-[8.5rem]" />
+                    <col className="w-[5.5rem]" />
                     <col className="w-[4.75rem]" />
                   </colgroup>
                   <thead className="bg-slate-50/80">
@@ -438,6 +493,7 @@ export default function TrackerPage() {
                       <SortHeader label="Source" k="source" sort={sort} onSort={toggleSort} className="hidden lg:table-cell" />
                       <SortHeader label="Response" k="response" sort={sort} onSort={toggleSort} />
                       <SortHeader label="Stage" k="stage" sort={sort} onSort={toggleSort} />
+                      <SortHeader label="Fit" k="fit" sort={sort} onSort={toggleSort} />
                       <th className="px-3 py-3" />
                     </tr>
                   </thead>
@@ -487,6 +543,9 @@ export default function TrackerPage() {
                           <td className="px-4 py-3">
                             <PillSelect value={j.stage} options={STAGES} className={STAGE_STYLE[j.stage]} onChange={(v) => quickUpdate(j, { stage: v })} label="Stage" />
                           </td>
+                          <td className="px-4 py-3">
+                            <FitBadge fit={fits.get(j.id)} noResume={!profile} />
+                          </td>
                           <td className="px-2 py-3">
                             <RowActions onEdit={() => setEditing({ id: j.id, job: j })} onDelete={() => remove(j)} />
                           </td>
@@ -518,7 +577,10 @@ export default function TrackerPage() {
                             <span className={`h-1.5 w-1.5 rounded-full ${DOT[label] ?? "bg-slate-300"}`} />
                             {label === "Called for interview" ? "Interview" : label}
                           </span>
-                          <span className="text-[11px] text-slate-400">{w.ago || w.date}</span>
+                          <span className="flex items-center gap-1.5 text-[11px] text-slate-400">
+                            {fits.get(j.id) && <FitBadge fit={fits.get(j.id)} />}
+                            {w.ago || w.date}
+                          </span>
                         </span>
                       </button>
                     </li>
