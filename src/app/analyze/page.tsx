@@ -159,30 +159,21 @@ export default function AnalyzePage() {
 
   return (
     <div>
-      <PageHeader icon={ScanSearch} title="Analyze & Tailor" subtitle="See how well you fit a job, fix what's weak, and download a tailored resume." />
+      <PageHeader icon={ScanSearch} eyebrow="Job check" title="Analyze & Tailor" subtitle="See how well you fit a job, fix what's weak, and download a tailored resume." />
 
-      {/* How it works */}
-      {/* Three steps on one shared baseline, split by hairlines instead of boxes. */}
-      <ol className="mb-8 hidden border-y border-slate-200 sm:grid sm:grid-cols-3 sm:divide-x sm:divide-slate-200">
+      {/* How it works: three columns, each under its own short rule, numbered in a ring. */}
+      <ol className="mb-8 hidden gap-6 sm:grid sm:grid-cols-3">
         {[
-          [Link2, "Add the job", "Paste a link or the text"],
-          [Sparkles, "See your fit", "Scores, quick wins and gaps"],
-          [Wand2, "Tailor and download", "An ATS friendly PDF resume"],
-        ].map(([Icon, title, text], i) => {
-          const I = Icon as typeof Link2;
-          return (
-            <li key={i} className={`flex items-start gap-3 py-4 ${i ? "pl-6" : ""} pr-6`}>
-              <I className="mt-1 h-3.5 w-3.5 shrink-0 text-slate-500" />
-              <div className="min-w-0">
-                <div className="text-sm font-semibold text-slate-900">
-                  <span className="mr-2 font-mono text-xs text-slate-500">0{i + 1}</span>
-                  {title as string}
-                </div>
-                <div className="mt-1 truncate text-xs text-slate-500">{text as string}</div>
-              </div>
-            </li>
-          );
-        })}
+          ["Add the job", "Paste a link or the text."],
+          ["See your fit", "Scores, quick wins and gaps."],
+          ["Tailor and download", "An ATS friendly PDF resume."],
+        ].map(([title, text], i) => (
+          <li key={i} className="border-t border-slate-200 pt-4">
+            <span className="flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white font-mono text-xs text-slate-900">{i + 1}</span>
+            <div className="mt-3 text-sm font-semibold text-slate-900">{title}</div>
+            <div className="mt-1 text-sm text-slate-500">{text}</div>
+          </li>
+        ))}
       </ol>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-6">

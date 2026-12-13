@@ -10,7 +10,7 @@ export default function SettingsPage() {
   const { email } = useProfileName();
   return (
     <div className="mx-auto max-w-2xl">
-      <PageHeader icon={SettingsIcon} title="Account settings" subtitle="Your name and sign-in." />
+      <PageHeader icon={SettingsIcon} eyebrow="Settings" title="Account settings" subtitle="Your name and sign-in." />
       <section className="card mb-4">
         <h2 className="mb-3 flex items-center gap-2 font-semibold text-slate-900">
           <UserRound className="h-3.5 w-3.5 text-brand-600" /> Account

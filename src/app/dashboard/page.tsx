@@ -9,7 +9,6 @@ import {
   ChevronRight,
   ChevronDown,
   Flame,
-  Lightbulb,
   MessageSquareReply,
   Plus,
   ScanSearch,
@@ -65,7 +64,7 @@ export default function DashboardPage() {
   if (jobs.length === 0) {
     return (
       <>
-        <PageHeader title={<Hello />} subtitle="Let's set up your job search." />
+        <PageHeader eyebrow={new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })} title={<Hello />} subtitle="Let's set up your job search." />
         <EmptyState
           icon={Target}
           title="Your dashboard is waiting for data"
@@ -96,6 +95,7 @@ export default function DashboardPage() {
   return (
     <div className="space-y-4 lg:space-y-6">
       <PageHeader
+        eyebrow={new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}
         title={<Hello />}
         subtitle={mood}
         actions={
@@ -109,7 +109,8 @@ export default function DashboardPage() {
         <div className="card text-sm text-slate-500">No applications in this period. Try a longer range.</div>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-6">
+          {/* One strip, split by hairlines, instead of four separate boxes. */}
+          <div className="card grid grid-cols-2 overflow-hidden p-0 sm:p-0 lg:grid-cols-4 [&>*:nth-child(2n)]:border-l [&>*:nth-child(n+3)]:border-t lg:[&>*:nth-child(n+2)]:border-l lg:[&>*:nth-child(n+3)]:border-t-0 [&>*]:border-slate-100">
             <StatTile
               icon={Send}
               tone="brand"
@@ -349,12 +350,12 @@ function RolesCard({ s }: { s: Insights }) {
           <div className="eyebrow mb-3">Most applied job titles</div>
           {s.topTitles.length ? <HBars data={s.topTitles} show={show} /> : <Empty />}
           {best && (
-            <p className="mt-4 flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-3 text-sm leading-relaxed text-slate-900">
-              <Lightbulb className="mt-1 h-3.5 w-3.5 shrink-0 text-emerald-600" />
-              <span>
+            <div className="note mt-6">
+              <div className="eyebrow mb-1 !text-emerald-600">Tip</div>
+              <p>
                 <b className="font-semibold text-slate-900">{best.label}</b> gets the most replies: {best.responseRate}% vs your {s.responseRate}% average. Worth applying to more of these.
-              </span>
-            </p>
+              </p>
+            </div>
           )}
         </div>
       </div>
@@ -408,12 +409,12 @@ function Breakdown({ s }: { s: Insights }) {
           ) : (
             <>
               {bestNote && (
-                <p className="mb-3 flex items-start gap-2 rounded-xl bg-amber-50/70 px-3 py-2 text-sm text-slate-900">
-                  <Lightbulb className="mt-1 h-3.5 w-3.5 shrink-0 text-amber-500" />
-                  <span>
-                    <b>{bestNote.label}</b> gets you the most interviews ({bestNote.interviewRate}%). Spend more time there.
-                  </span>
-                </p>
+                <div className="note mb-6">
+                  <div className="eyebrow mb-1 !text-emerald-600">Tip</div>
+                  <p>
+                    <b className="font-semibold">{bestNote.label}</b> gets you the most interviews ({bestNote.interviewRate}%). Spend more time there.
+                  </p>
+                </div>
               )}
               <div className="-mx-1 overflow-x-auto">
                 <table className="w-full text-sm">
@@ -453,12 +454,22 @@ function Empty({ text = "No data for this period" }: { text?: string }) {
 }
 
 function TailorCard() {
+  const steps = ["Paste the job link", "See how well you fit", "Download a tailored CV"];
   return (
     <section className="card flex flex-col justify-between gap-6 border-brand-600 bg-brand-600 text-white">
       <div>
-        <div className="eyebrow !text-slate-300">Analyze & Tailor</div>
+        <div className="kicker !text-slate-300">Analyze & Tailor</div>
         <h3 className="mt-3 !text-white">Found a job?</h3>
-        <p className="mt-2 max-w-[40ch] text-sm leading-relaxed text-slate-300">Paste the link. See your fit and get a tailored CV in a minute.</p>
+        <p className="mt-2 max-w-[40ch] text-sm leading-relaxed text-slate-300">See your fit and get a tailored CV in a minute.</p>
+        {/* Numbered steps on hairlines fill the card with what will happen. */}
+        <ol className="mt-6 divide-y divide-white/10 border-y border-white/10">
+          {steps.map((t, i) => (
+            <li key={t} className="flex items-center gap-4 py-3 text-sm">
+              <span className="font-mono text-xs text-slate-300">0{i + 1}</span>
+              <span>{t}</span>
+            </li>
+          ))}
+        </ol>
       </div>
       <Link href="/analyze" className="btn tap w-full bg-white text-slate-900 hover:bg-slate-100 active:scale-[0.98]">
         <Sparkles className="h-3.5 w-3.5" /> Analyze & Tailor

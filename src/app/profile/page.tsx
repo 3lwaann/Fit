@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, Download, Eye, PencilLine, ScanSearch, Sparkles, UploadCloud, UserRound } from "lucide-react";
+import { AlertTriangle, Download, Eye, ScanSearch, Sparkles, UploadCloud, UserRound } from "lucide-react";
 import { authHeaders, getBank, getResume, post, saveBank, saveResume, saveResumeFile, type Resume } from "@/lib/db";
 import { emptyBank, isBankEmpty, normalizeBank, profileToResume, type MasterProfile } from "@/lib/bank";
 import { cvFileName, downloadBlob, nameFromResume, resumeToPdf } from "@/lib/resumePdf";
@@ -144,15 +144,20 @@ export default function ProfilePage() {
   const hasOldResume = Boolean(resume.resume_text.trim());
   const cvFile = cvFileName(name || nameFromResume(cvText));
 
-  const fileInput = (
-    <input ref={input} type="file" accept=".pdf,.docx,.txt,.md" className="hidden" onChange={(e) => upload(e.target.files?.[0])} />
-  );
+  const fileInput = <input ref={input} type="file" accept=".pdf,.docx,.txt,.md" className="hidden" onChange={(e) => upload(e.target.files?.[0])} />;
 
   const nameCard = (
     <div className="card">
       <div className="mb-4 flex items-center gap-3">
         <span className="icon-chip h-11 w-11 text-sm font-semibold uppercase">
-          {(name.trim() ? name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("") : email[0]) || "?"}
+          {(name.trim()
+            ? name
+                .trim()
+                .split(/\s+/)
+                .slice(0, 2)
+                .map((w) => w[0])
+                .join("")
+            : email[0]) || "?"}
         </span>
         <div className="min-w-0">
           <div className="truncate font-semibold text-slate-900">{name || "Add your name"}</div>
@@ -167,7 +172,7 @@ export default function ProfilePage() {
   if (empty && !started && !dirty) {
     return (
       <div className="mx-auto max-w-2xl space-y-5">
-        <PageHeader icon={UserRound} title="Your profile" subtitle="Set it up once. Every job check and tailored CV uses it." />
+        <PageHeader icon={UserRound} eyebrow="Profile" title="Your profile" subtitle="Set it up once. Every job check and tailored CV uses it." />
         {nameCard}
         {hasOldResume && (
           <div className="card flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -219,7 +224,7 @@ export default function ProfilePage() {
   // ── Profile editor ────────────────────────────────────────────────────────
   return (
     <div className="pb-24">
-      <PageHeader icon={UserRound} title="Your profile" subtitle="Every job check and tailored CV uses this. Keep it complete and correct." />
+      <PageHeader icon={UserRound} eyebrow="Profile" title="Your profile" subtitle="Every job check and tailored CV uses this. Keep it complete and correct." />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] lg:items-start lg:gap-6">
         <div className="order-2 min-w-0 space-y-4 lg:order-none lg:space-y-6">
@@ -227,8 +232,8 @@ export default function ProfilePage() {
             <div className="flex gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
               <AlertTriangle className="mt-1 h-5 w-5 shrink-0 text-amber-500" />
               <div>
-                <b>Please check your profile.</b> We filled it in from {fileName || "your resume"}. Look through each section, make sure
-                jobs are under Experience and projects under Projects, fix anything wrong, then press Save.
+                <b>Please check your profile.</b> We filled it in from {fileName || "your resume"}. Look through each section, make sure jobs are under
+                Experience and projects under Projects, fix anything wrong, then press Save.
               </div>
             </div>
           )}
@@ -269,7 +274,6 @@ export default function ProfilePage() {
         </div>
 
         <div className="order-1 min-w-0 space-y-4 lg:sticky lg:top-20 lg:order-none">
-          <div className="hidden lg:block">{nameCard}</div>
           {/* Phone: one compact row of actions */}
           <div className="grid grid-cols-4 gap-2 lg:hidden">
             {(
@@ -279,7 +283,12 @@ export default function ProfilePage() {
                 ["PDF", Download, () => downloadBlob(resumeToPdf(cvText, "Resume"), cvFile)],
               ] as const
             ).map(([label, Icon, go]) => (
-              <button key={label} onClick={go} disabled={busy !== null || (label !== "Upload" && !cvText.trim())} className="flex flex-col items-center gap-1 rounded-xl border border-slate-200 bg-white py-2 text-xs font-semibold text-slate-500 active:bg-slate-50 disabled:opacity-50">
+              <button
+                key={label}
+                onClick={go}
+                disabled={busy !== null || (label !== "Upload" && !cvText.trim())}
+                className="flex flex-col items-center gap-1 rounded-xl border border-slate-200 bg-white py-2 text-xs font-semibold text-slate-500 active:bg-slate-50 disabled:opacity-50"
+              >
                 {label === "Upload" && busy ? <Spinner /> : <Icon className="h-3.5 w-3.5" />} {label}
               </button>
             ))}
@@ -287,34 +296,36 @@ export default function ProfilePage() {
               <ScanSearch className="h-3.5 w-3.5" /> Tailor
             </Link>
           </div>
-          <div className="card hidden space-y-2 lg:block">
-            <button className="btn-secondary w-full" onClick={() => input.current?.click()} disabled={busy !== null}>
-              {busy ? <Spinner /> : <UploadCloud className="h-3.5 w-3.5" />} Upload a resume to fill it in
-            </button>
-            {fileInput}
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                className="btn-secondary"
-                onClick={() => downloadBlob(resumeToPdf(cvText, "Resume"), cvFile)}
-                disabled={!cvText.trim()}
-                title={`Saves as ${cvFile}`}
-              >
-                <Download className="h-3.5 w-3.5" /> CV PDF
+          {/* Desktop: name, actions and CV preview in one card, split by hairlines. */}
+          <div className="card hidden divide-y divide-slate-100 overflow-hidden p-0 sm:p-0 lg:!mt-0 lg:block [&>.card]:rounded-none [&>.card]:border-0 [&>.card]:shadow-none">
+            {nameCard}
+            <div className="card space-y-2">
+              <button className="btn-secondary w-full" onClick={() => input.current?.click()} disabled={busy !== null}>
+                {busy ? <Spinner /> : <UploadCloud className="h-3.5 w-3.5" />} Upload a resume to fill it in
               </button>
-              <Link href="/analyze" className="btn-primary">
-                <ScanSearch className="h-3.5 w-3.5" /> Tailor
-              </Link>
+              {fileInput}
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  className="btn-secondary"
+                  onClick={() => downloadBlob(resumeToPdf(cvText, "Resume"), cvFile)}
+                  disabled={!cvText.trim()}
+                  title={`Saves as ${cvFile}`}
+                >
+                  <Download className="h-3.5 w-3.5" /> CV PDF
+                </button>
+                <Link href="/analyze" className="btn-primary">
+                  <ScanSearch className="h-3.5 w-3.5" /> Tailor
+                </Link>
+              </div>
             </div>
-          </div>
-          <div className="card hidden p-3 lg:block">
-            <div className="mb-2 flex items-center gap-2 px-1 text-xs font-semibold uppercase tracking-wide text-slate-500">
-              <PencilLine className="h-3.5 w-3.5" /> Your CV from this profile
+            <div className="card !p-3">
+              <div className="eyebrow mb-3 px-3 pt-3">Your CV from this profile</div>
+              {preview.trim() ? (
+                <PagePreview text={preview} letter={false} />
+              ) : (
+                <p className="py-12 text-center text-sm text-slate-500">Fill in a section to see your CV here.</p>
+              )}
             </div>
-            {preview.trim() ? (
-              <PagePreview text={preview} letter={false} />
-            ) : (
-              <p className="py-12 text-center text-sm text-slate-500">Fill in a section to see your CV here.</p>
-            )}
           </div>
         </div>
       </div>
