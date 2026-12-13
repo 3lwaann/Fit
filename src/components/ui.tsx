@@ -13,7 +13,7 @@ export function Logo({ size = 32 }: { size?: number }) {
         <path d="M18.5 8.5v10a4.75 4.75 0 0 1-9.5 0" fill="none" stroke="white" strokeWidth="3.2" strokeLinecap="round" />
         <circle cx="23.5" cy="8.5" r="2.3" fill="#34d399" />
       </svg>
-      <span className="font-display text-lg font-bold tracking-[-0.03em] text-slate-950">JobTrak</span>
+      <span className="font-display text-lg font-bold tracking-[-0.03em] text-slate-900">JobTrak</span>
     </span>
   );
 }
@@ -40,8 +40,8 @@ export function PageHeader({
           </span>
         )}
         <div className="min-w-0">
-          <h1 className="animate-reveal font-display text-[26px] font-bold leading-tight tracking-[-0.03em] text-slate-950 sm:text-[32px]">{title}</h1>
-          {subtitle && <p className="mt-0.5 hidden text-sm text-slate-500 sm:block">{subtitle}</p>}
+          <h1 className="animate-reveal font-display text-3xl font-bold leading-tight tracking-[-0.03em] text-slate-900 sm:text-3xl">{title}</h1>
+          {subtitle && <p className="mt-1 hidden text-sm text-slate-500 sm:block">{subtitle}</p>}
         </div>
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -64,7 +64,7 @@ export function EmptyState({
 }) {
   return (
     <div className="card flex flex-col items-center px-6 py-14 text-center">
-      <div className="mb-4 rounded-2xl bg-slate-100 p-3.5 text-slate-600">
+      <div className="mb-4 rounded-2xl bg-slate-100 p-4 text-slate-500">
         <Icon className="h-7 w-7" />
       </div>
       <h3 className="text-base font-semibold text-slate-900">{title}</h3>
@@ -86,15 +86,15 @@ export function Segmented<T extends string>({
   onChange: (v: T) => void;
 }) {
   return (
-    <div className="inline-flex rounded-lg border border-slate-200/80 bg-white p-0.5" role="tablist">
+    <div className="inline-flex rounded-lg border border-slate-200/80 bg-white p-1" role="tablist">
       {options.map((o) => (
         <button
           key={o.value}
           role="tab"
           aria-selected={value === o.value}
           onClick={() => onChange(o.value)}
-          className={`rounded-md px-2.5 py-1 text-[13px] font-medium transition sm:px-3 sm:text-sm ${
-            value === o.value ? "bg-brand-600 text-white" : "text-slate-500 hover:text-slate-800"
+          className={`rounded-md px-3 py-1 text-sm font-semibold transition sm:px-3 sm:text-sm ${
+            value === o.value ? "bg-brand-600 text-white" : "text-slate-500 hover:text-slate-900"
           }`}
         >
           {o.label}
@@ -181,7 +181,7 @@ export function Modal({
           <div className="h-1 w-10 rounded-full bg-slate-300" />
         </div>
         <div className="mb-3 flex items-center justify-between gap-3 sm:mb-5">
-          <h2 className="truncate text-[17px] font-semibold tracking-[-0.02em] text-slate-950 sm:text-lg">{title}</h2>
+          <h2 className="truncate text-xl font-semibold tracking-[-0.02em] text-slate-900 sm:text-lg">{title}</h2>
           <button className="btn-ghost tap -mr-2" onClick={onClose} aria-label="Close">
             <X className="h-5 w-5" />
           </button>
@@ -223,9 +223,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`pointer-events-auto flex max-w-md items-center gap-2.5 rounded-xl bg-slate-900 px-4 py-3 text-sm font-medium text-white shadow-lift ${t.error ? "animate-shake" : "animate-pop-in"}`}
+            className={`pointer-events-auto flex max-w-md items-center gap-3 rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white shadow-lift ${t.error ? "animate-shake" : "animate-pop-in"}`}
           >
-            {t.error ? <AlertCircle className="h-4 w-4 shrink-0 text-red-300" /> : <CheckCircle2 className="h-4 w-4 shrink-0 animate-check-pop text-emerald-300 [animation-delay:120ms]" />}
+            {t.error ? <AlertCircle className="h-3.5 w-3.5 shrink-0 text-red-300" /> : <CheckCircle2 className="h-3.5 w-3.5 shrink-0 animate-check-pop text-emerald-300 [animation-delay:120ms]" />}
             {t.text}
           </div>
         ))}
@@ -239,13 +239,13 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 /** Company initial in a soft square. */
 export function Initial({ name }: { name: string }) {
   return (
-    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs font-bold uppercase text-slate-600">
+    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs font-semibold uppercase text-slate-500">
       {(name.trim()[0] ?? "?").toUpperCase()}
     </span>
   );
 }
 
-export function Spinner({ className = "h-4 w-4" }: { className?: string }) {
+export function Spinner({ className = "h-3.5 w-3.5" }: { className?: string }) {
   return <span className={`${className} inline-block animate-spin rounded-full border-2 border-current border-r-transparent`} aria-hidden />;
 }
 
@@ -272,7 +272,7 @@ export function PdfFrame({ src, title, className = "" }: { src: string; title: s
   if (!inline) {
     return (
       <div className="flex flex-col items-center rounded-xl border border-slate-100 bg-slate-50 px-6 py-12 text-center">
-        <p className="text-sm text-slate-600">Your browser opens PDFs in a new tab.</p>
+        <p className="text-sm text-slate-500">Your browser opens PDFs in a new tab.</p>
         <a href={src} target="_blank" rel="noopener noreferrer" className="btn-primary mt-3">
           Open PDF
         </a>

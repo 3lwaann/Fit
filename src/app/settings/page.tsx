@@ -13,10 +13,10 @@ export default function SettingsPage() {
       <PageHeader icon={SettingsIcon} title="Account settings" subtitle="Your name and sign-in." />
       <section className="card mb-4">
         <h2 className="mb-3 flex items-center gap-2 font-semibold text-slate-900">
-          <UserRound className="h-4 w-4 text-brand-600" /> Account
+          <UserRound className="h-3.5 w-3.5 text-brand-600" /> Account
         </h2>
         <NameForm />
-        <p className="mt-3 text-xs text-slate-400">Signed in as {email}</p>
+        <p className="mt-3 text-xs text-slate-500">Signed in as {email}</p>
       </section>
       <Link href="/profile" className="card flex items-center justify-between gap-3 transition hover:ring-1 hover:ring-brand-200">
         <span>

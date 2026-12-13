@@ -16,8 +16,8 @@ import { CompanyDetails } from "@/components/CompanyDetails";
 import { JOBS_CHANGED, JobForm, today, useAddJob } from "@/components/JobForm";
 
 const RESPONSE_STYLE: Record<string, string> = {
-  "No response": "bg-slate-100 text-slate-700",
-  "Called for interview": "bg-brand-50 text-brand-700",
+  "No response": "bg-slate-100 text-slate-900",
+  "Called for interview": "bg-brand-50 text-brand-600",
   Offer: "bg-emerald-50 text-emerald-700",
   Rejected: "bg-red-50 text-red-700",
   "Not interested": "bg-amber-50 text-amber-700",
@@ -25,8 +25,8 @@ const RESPONSE_STYLE: Record<string, string> = {
 };
 
 const STAGE_STYLE: Record<string, string> = {
-  None: "bg-white text-slate-400 ring-1 ring-slate-200",
-  Assessment: "bg-brand-50 text-brand-700",
+  None: "bg-white text-slate-500 ring-1 ring-slate-200",
+  Assessment: "bg-brand-50 text-brand-600",
   Interview: "bg-amber-50 text-amber-700",
   Other: "bg-sky-50 text-sky-700",
 };
@@ -49,14 +49,14 @@ type Fit = { score: number; label: FitLabel; exact: boolean; reason: string };
 const FIT_STYLE: Record<FitLabel, string> = {
   High: "bg-emerald-50 text-emerald-700",
   Moderate: "bg-amber-50 text-amber-700",
-  Low: "bg-slate-100 text-slate-600",
+  Low: "bg-slate-100 text-slate-500",
 };
 
 /** The quick fit estimate, in the same chip style as a checked job's "Fit 72". */
 function EstimateChip({ fit }: { fit?: Fit }) {
   if (!fit || fit.exact) return null;
   return (
-    <span className={`shrink-0 rounded px-1.5 text-[11px] font-medium ${FIT_STYLE[fit.label]}`} title={fit.reason}>
+    <span className={`shrink-0 rounded px-2 text-xs font-semibold ${FIT_STYLE[fit.label]}`} title={fit.reason}>
       Fit {fit.score} est.
     </span>
   );
@@ -103,8 +103,8 @@ const FILTERS: { value: Filter; label: string; test: (j: Job) => boolean }[] = [
 const DOT: Record<string, string> = {
   Waiting: "bg-slate-300",
   "Not applied": "bg-amber-400",
-  "Called for interview": "bg-brand-500",
-  Interview: "bg-brand-500",
+  "Called for interview": "bg-brand-600",
+  Interview: "bg-brand-600",
   Assessment: "bg-sky-500",
   Offer: "bg-emerald-500",
   Rejected: "bg-red-500",
@@ -114,8 +114,8 @@ const DOT: Record<string, string> = {
 const DOT_TEXT: Record<string, string> = {
   Waiting: "text-slate-500",
   "Not applied": "text-amber-700",
-  "Called for interview": "text-brand-700",
-  Interview: "text-brand-700",
+  "Called for interview": "text-brand-600",
+  Interview: "text-brand-600",
   Assessment: "text-sky-700",
   Offer: "text-emerald-700",
   Rejected: "text-red-600",
@@ -163,7 +163,7 @@ function TailoredChip({ check }: { check?: AnalysisSummary }) {
   return (
     <Link
       href={`/analyze/${check.id}`}
-      className="shrink-0 rounded bg-brand-50 px-1.5 text-[11px] font-medium text-brand-700 hover:bg-brand-100"
+      className="shrink-0 rounded bg-brand-50 px-2 text-xs font-semibold text-brand-600 hover:bg-brand-100"
       title={extra ? `Tailored. ${extra} item${extra === 1 ? "" : "s"} added from your Master Profile.` : `Checked: fit ${check.fit}`}
     >
       {extra ? `Tailored · +${extra}` : `Fit ${Math.round(Number(check.fit))}`}
@@ -352,10 +352,10 @@ export default function TrackerPage() {
         actions={
           <>
             <button className="btn-secondary" onClick={() => setImporting(true)}>
-              <Upload className="h-4 w-4" /> <span className="hidden sm:inline">Import</span>
+              <Upload className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Import</span>
             </button>
             <button className="btn-secondary" onClick={exportCsv} disabled={!jobs.length}>
-              <Download className="h-4 w-4" /> <span className="hidden sm:inline">Export</span>
+              <Download className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Export</span>
             </button>
           </>
         }
@@ -369,10 +369,10 @@ export default function TrackerPage() {
           action={
             <>
               <button className="btn-primary" onClick={() => addNew()}>
-                <Plus className="h-4 w-4" /> Add a job
+                <Plus className="h-3.5 w-3.5" /> Add a job
               </button>
               <button className="btn-secondary" onClick={() => setImporting(true)}>
-                <Upload className="h-4 w-4" /> Import a file
+                <Upload className="h-3.5 w-3.5" /> Import a file
               </button>
             </>
           }
@@ -380,23 +380,23 @@ export default function TrackerPage() {
       ) : (
         <>
           <div className="mb-3 flex flex-col gap-2 lg:mb-4 lg:flex-row lg:items-center lg:justify-between lg:gap-3">
-            <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+            <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
               {FILTERS.filter((f) => f.value === "all" || counts[f.value] > 0).map((f) => (
                 <button
                   key={f.value}
                   onClick={() => setFilter(f.value)}
-                  className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-[13px] font-medium transition sm:px-3.5 sm:py-1.5 sm:text-sm ${
-                    filter === f.value ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  className={`flex shrink-0 items-center gap-2 rounded-full px-3 py-1 text-sm font-semibold transition sm:px-4 sm:py-2 sm:text-sm ${
+                    filter === f.value ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-500 hover:bg-slate-200"
                   }`}
                 >
                   {f.label}
-                  <span className={`tabular-nums text-xs ${filter === f.value ? "text-slate-300" : "text-slate-400"}`}>{counts[f.value]}</span>
+                  <span className={`tabular-nums text-xs ${filter === f.value ? "text-slate-300" : "text-slate-500"}`}>{counts[f.value]}</span>
                 </button>
               ))}
             </div>
             <div className="flex gap-2">
               <div className="relative flex-1 lg:w-72">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
                 <input
                   ref={searchRef}
                   type="search"
@@ -408,16 +408,16 @@ export default function TrackerPage() {
                   onChange={(e) => setQuery(e.target.value)}
                   onKeyDown={(e) => e.key === "Escape" && (setQuery(""), e.currentTarget.blur())}
                 />
-                <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-slate-200 px-1.5 font-mono text-[10px] text-slate-400 md:block">/</kbd>
+                <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-slate-200 px-2 font-mono text-xs text-slate-500 md:block">/</kbd>
               </div>
               <button
-                className={`btn-secondary relative ${showFilters || activeFilters ? "border-brand-200 bg-brand-50 text-brand-700" : ""}`}
+                className={`btn-secondary relative ${showFilters || activeFilters ? "border-brand-200 bg-brand-50 text-brand-600" : ""}`}
                 onClick={() => setShowFilters((v) => !v)}
                 aria-expanded={showFilters}
               >
-                <SlidersHorizontal className="h-4 w-4" /> <span className="hidden sm:inline">Filters</span>
+                <SlidersHorizontal className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Filters</span>
                 {activeFilters > 0 && (
-                  <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-600 px-1 text-[11px] font-bold text-white">{activeFilters}</span>
+                  <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-600 px-1 text-xs font-semibold text-white">{activeFilters}</span>
                 )}
               </button>
             </div>
@@ -442,10 +442,10 @@ export default function TrackerPage() {
               </div>
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 md:hidden">
-                  <label className="text-xs font-medium text-slate-500" htmlFor="f-sort">Sort</label>
+                  <label className="text-xs font-semibold text-slate-500" htmlFor="f-sort">Sort</label>
                   <select
                     id="f-sort"
-                    className="input w-auto py-1.5 text-sm"
+                    className="input w-auto py-2 text-sm"
                     value={`${sort.key}:${sort.dir}`}
                     onChange={(e) => {
                       const [key, dir] = e.target.value.split(":");
@@ -458,7 +458,7 @@ export default function TrackerPage() {
                   </select>
                 </div>
                 <button className="btn-ghost ml-auto text-sm" onClick={() => setFilters(NO_FILTERS)} disabled={!activeFilters}>
-                  <X className="h-4 w-4" /> Clear filters
+                  <X className="h-3.5 w-3.5" /> Clear filters
                 </button>
               </div>
             </div>
@@ -498,17 +498,17 @@ export default function TrackerPage() {
                             <div className="flex items-center gap-3">
                               <CompanyLogo name={j.company} link={j.link} location={j.location} />
                               <div className="min-w-0 flex-1">
-                                <div className="flex min-w-0 items-center gap-1.5 font-semibold text-slate-900">
+                                <div className="flex min-w-0 items-center gap-2 font-semibold text-slate-900">
                                   <button className="truncate hover:text-brand-700 hover:underline" title={`See everything at ${j.company || "this company"}`} onClick={() => setCompany(j.company)}>
                                     {j.company || "Unknown company"}
                                   </button>
                                   {j.link && (
-                                    <a href={j.link} target="_blank" rel="noopener noreferrer" className="shrink-0 text-slate-400 hover:text-brand-600" aria-label="Open posting">
+                                    <a href={j.link} target="_blank" rel="noopener noreferrer" className="shrink-0 text-slate-500 hover:text-brand-600" aria-label="Open posting">
                                       <ExternalLink className="h-3.5 w-3.5" />
                                     </a>
                                   )}
                                   {j.status !== "Applied" && (
-                                    <span className="shrink-0 rounded bg-amber-50 px-1.5 text-[11px] font-medium text-amber-700">Not applied</span>
+                                    <span className="shrink-0 rounded bg-amber-50 px-2 text-xs font-semibold text-amber-700">Not applied</span>
                                   )}
                                   <TailoredChip check={checks.get(checkKey(j.company, j.job_title))} />
                                   <EstimateChip fit={fits.get(j.id)} />
@@ -516,7 +516,7 @@ export default function TrackerPage() {
                                 <div className="flex min-w-0 items-center gap-2 text-xs text-slate-500">
                                   <span className="truncate" title={j.job_title}>{j.job_title}</span>
                                   {j.location && (
-                                    <span className="inline-flex max-w-[40%] shrink-0 items-center gap-0.5 text-slate-400" title={j.location}>
+                                    <span className="inline-flex max-w-[40%] shrink-0 items-center gap-1 text-slate-500" title={j.location}>
                                       <MapPin className="h-3 w-3 shrink-0" />
                                       <span className="truncate">{j.location}</span>
                                     </span>
@@ -526,10 +526,10 @@ export default function TrackerPage() {
                             </div>
                           </td>
                           <td className="whitespace-nowrap px-4 py-3">
-                            <div className="text-slate-700">{w.date}</div>
-                            <div className="text-xs text-slate-400">{w.ago}</div>
+                            <div className="text-slate-900">{w.date}</div>
+                            <div className="text-xs text-slate-500">{w.ago}</div>
                           </td>
-                          <td className="hidden truncate px-4 py-3 text-slate-600 lg:table-cell" title={j.source}>{j.source || "—"}</td>
+                          <td className="hidden truncate px-4 py-3 text-slate-500 lg:table-cell" title={j.source}>{j.source || "—"}</td>
                           <td className="px-4 py-3">
                             <PillSelect value={j.response} options={RESPONSES} className={RESPONSE_STYLE[j.response]} onChange={(v) => quickUpdate(j, { response: v })} label="Response" />
                           </td>
@@ -553,10 +553,10 @@ export default function TrackerPage() {
                   const label = j.status !== "Applied" ? "Not applied" : j.response !== "No response" ? j.response : j.stage !== "None" ? j.stage : "Waiting";
                   return (
                     <li key={j.id}>
-                      <button className="flex w-full items-center gap-3 px-3 py-2.5 text-left active:bg-slate-50" onClick={() => setSheet(j)}>
+                      <button className="flex w-full items-center gap-3 px-3 py-3 text-left active:bg-slate-50" onClick={() => setSheet(j)}>
                         <CompanyLogo name={j.company} link={j.link} location={j.location} />
                         <span className="min-w-0 flex-1">
-                          <span className="flex items-center gap-1.5">
+                          <span className="flex items-center gap-2">
                             <span className="truncate text-sm font-semibold text-slate-900">{j.company || "Unknown company"}</span>
                             <TailoredChip check={checks.get(checkKey(j.company, j.job_title))} />
                             <EstimateChip fit={fits.get(j.id)} />
@@ -564,18 +564,18 @@ export default function TrackerPage() {
                           <span className="block truncate text-xs text-slate-500">{j.job_title}</span>
                         </span>
                         <span className="flex shrink-0 flex-col items-end gap-1">
-                          <span className={`flex items-center gap-1 text-[11px] font-semibold ${DOT_TEXT[label] ?? "text-slate-500"}`}>
+                          <span className={`flex items-center gap-1 text-xs font-semibold ${DOT_TEXT[label] ?? "text-slate-500"}`}>
                             <span className={`h-1.5 w-1.5 rounded-full ${DOT[label] ?? "bg-slate-300"}`} />
                             {label === "Called for interview" ? "Interview" : label}
                           </span>
-                          <span className="text-[11px] text-slate-400">{w.ago || w.date}</span>
+                          <span className="text-xs text-slate-500">{w.ago || w.date}</span>
                         </span>
                       </button>
                     </li>
                   );
                 })}
               </ul>
-              <p className="mt-3 text-center text-xs text-slate-400">
+              <p className="mt-3 text-center text-xs text-slate-500">
                 Showing {shown.length} of {jobs.length}
               </p>
             </>
@@ -652,7 +652,7 @@ function SortHeader({
     <th className={`px-4 py-2 ${className}`} aria-sort={active ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>
       <button
         onClick={() => onSort(k)}
-        className={`-mx-1.5 inline-flex items-center gap-1 rounded-md px-1.5 py-1 transition hover:bg-slate-100 ${active ? "text-brand-700" : ""}`}
+        className={`-mx-2 inline-flex items-center gap-1 rounded-md px-2 py-1 transition hover:bg-slate-100 ${active ? "text-brand-600" : ""}`}
       >
         {label}
         <Icon className={`h-3.5 w-3.5 ${active ? "" : "opacity-40"}`} />
@@ -709,7 +709,7 @@ function PillSelect({
         onChange(e.target.value);
       }}
       onAnimationEnd={() => setPulse(false)}
-      className={`${pulse ? "animate-pulse1" : ""} cursor-pointer appearance-none rounded-full border-0 py-1 pl-2.5 pr-6 text-xs font-semibold outline-none transition focus:ring-2 focus:ring-brand-500 ${className ?? ""}`}
+      className={`${pulse ? "animate-pulse1" : ""} cursor-pointer appearance-none rounded-full border-0 py-1 pl-3 pr-6 text-xs font-semibold outline-none transition focus:ring-2 focus:ring-brand-500 ${className ?? ""}`}
       style={{
         backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='3'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E\")",
         backgroundRepeat: "no-repeat",
@@ -727,12 +727,12 @@ function PillSelect({
 
 function RowActions({ onEdit, onDelete }: { onEdit: () => void; onDelete: () => void }) {
   return (
-    <div className="flex justify-end gap-0.5 md:opacity-0 md:transition md:group-hover:opacity-100 md:group-focus-within:opacity-100">
-      <button className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700" onClick={onEdit} aria-label="Edit">
-        <Pencil className="h-4 w-4" />
+    <div className="flex justify-end gap-1 md:opacity-0 md:transition md:group-hover:opacity-100 md:group-focus-within:opacity-100">
+      <button className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900" onClick={onEdit} aria-label="Edit">
+        <Pencil className="h-3.5 w-3.5" />
       </button>
-      <button className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600" onClick={onDelete} aria-label="Delete">
-        <Trash2 className="h-4 w-4" />
+      <button className="rounded-lg p-2 text-slate-500 hover:bg-red-50 hover:text-red-600" onClick={onDelete} aria-label="Delete">
+        <Trash2 className="h-3.5 w-3.5" />
       </button>
     </div>
   );
@@ -827,7 +827,7 @@ function JobSheet({
   const w = when(j.date_applied);
   const [tapped, setTapped] = useState("");
   const chips = <T extends string>(list: readonly T[], value: string, key: "response" | "stage", style: Record<string, string>) => (
-    <div className="flex flex-wrap gap-1.5">
+    <div className="flex flex-wrap gap-2">
       {list.map((v) => (
         <button
           key={v}
@@ -836,8 +836,8 @@ function JobSheet({
             onUpdate({ [key]: v });
           }}
           onAnimationEnd={() => setTapped("")}
-          className={`${tapped === `${key}:${v}` ? "animate-pulse1" : ""} min-h-[40px] rounded-full px-3.5 text-xs font-semibold transition active:scale-95 ${
-            value === v ? `${style[v] ?? "bg-slate-100 text-slate-700"} ring-2 ring-brand-500` : "bg-slate-50 text-slate-500 ring-1 ring-slate-200"
+          className={`${tapped === `${key}:${v}` ? "animate-pulse1" : ""} min-h-[40px] rounded-full px-4 text-xs font-semibold transition active:scale-95 ${
+            value === v ? `${style[v] ?? "bg-slate-100 text-slate-900"} ring-2 ring-brand-500` : "bg-slate-50 text-slate-500 ring-1 ring-slate-200"
           }`}
         >
           {v === "None" ? "No stage" : v}
@@ -857,16 +857,16 @@ function JobSheet({
         </div>
         {j.link && (
           <a href={j.link} target="_blank" rel="noopener noreferrer" className="btn-ghost" aria-label="Open posting">
-            <ExternalLink className="h-4 w-4" />
+            <ExternalLink className="h-3.5 w-3.5" />
           </a>
         )}
       </div>
       <div>
-        <div className="eyebrow mb-1.5">Response</div>
+        <div className="eyebrow mb-2">Response</div>
         {chips(RESPONSES, j.response, "response", RESPONSE_STYLE)}
       </div>
       <div>
-        <div className="eyebrow mb-1.5">Stage</div>
+        <div className="eyebrow mb-2">Stage</div>
         {chips(STAGES, j.stage, "stage", STAGE_STYLE)}
       </div>
       {j.status !== "Applied" && (
@@ -874,14 +874,14 @@ function JobSheet({
           Mark as applied today
         </button>
       )}
-      {j.notes.trim() && <p className="whitespace-pre-line rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">{j.notes}</p>}
+      {j.notes.trim() && <p className="whitespace-pre-line rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">{j.notes}</p>}
       <div className="grid grid-cols-3 gap-2">
         <button className="btn-secondary tap px-2" onClick={onCompany}>Company</button>
         <button className="btn-secondary tap px-2" onClick={onEdit}>
-          <Pencil className="h-4 w-4" /> Edit
+          <Pencil className="h-3.5 w-3.5" /> Edit
         </button>
         <button className="btn-danger tap px-2" onClick={onDelete}>
-          <Trash2 className="h-4 w-4" /> Delete
+          <Trash2 className="h-3.5 w-3.5" /> Delete
         </button>
       </div>
     </div>

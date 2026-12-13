@@ -39,7 +39,7 @@ export function NameForm({ onSaved, autoFocus = false }: { onSaved?: () => void;
       </label>
       <div className="flex gap-2">
         <div className="relative flex-1">
-          <UserRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <UserRound className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
           <input
             id="profile-name"
             className="input pl-9"
@@ -52,12 +52,12 @@ export function NameForm({ onSaved, autoFocus = false }: { onSaved?: () => void;
           />
         </div>
         <button className="btn-primary" disabled={busy || !dirty || !value.trim()}>
-          {busy ? <Spinner /> : <Check className="h-4 w-4" />} Save
+          {busy ? <Spinner /> : <Check className="h-3.5 w-3.5" />} Save
         </button>
       </div>
-      <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-500">
+      <p className="mt-2 flex items-center gap-2 text-xs text-slate-500">
         <FileDown className="h-3.5 w-3.5" /> Your CV downloads as
-        <code className="rounded bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-700">{cvFileName(value || "your name")}</code>
+        <code className="rounded bg-slate-100 px-2 py-1 font-semibold text-slate-900">{cvFileName(value || "your name")}</code>
       </p>
     </form>
   );

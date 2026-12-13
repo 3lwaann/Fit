@@ -75,10 +75,10 @@ export default function DashboardPage() {
           action={
             <>
               <button onClick={() => addJob()} className="btn-primary">
-                <Plus className="h-4 w-4" /> Add a job
+                <Plus className="h-3.5 w-3.5" /> Add a job
               </button>
               <Link href="/tracker?import=1" className="btn-secondary">
-                <Upload className="h-4 w-4" /> Import CSV / Excel
+                <Upload className="h-3.5 w-3.5" /> Import CSV / Excel
               </Link>
             </>
           }
@@ -111,7 +111,7 @@ export default function DashboardPage() {
         <div className="card text-sm text-slate-500">No applications in this period. Try a longer range.</div>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4 lg:gap-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-3 lg:grid-cols-4 lg:gap-4">
             <StatTile
               icon={Send}
               tone="brand"
@@ -122,7 +122,7 @@ export default function DashboardPage() {
                 <>
                   {s.thisWeek} this week
                   {weekDelta !== 0 && (
-                    <span className={weekDelta > 0 ? "text-emerald-600" : "text-slate-400"}>
+                    <span className={weekDelta > 0 ? "text-emerald-600" : "text-slate-500"}>
                       {" "}
                       ({weekDelta > 0 ? "+" : ""}
                       {weekDelta})
@@ -164,11 +164,11 @@ export default function DashboardPage() {
 
           <button
             onClick={() => setMore((m) => !m)}
-            className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white py-2.5 text-sm font-semibold text-slate-600 md:hidden"
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white py-3 text-sm font-semibold text-slate-500 md:hidden"
             aria-expanded={more}
           >
-            <BarChart3 className="h-4 w-4" /> {more ? "Hide stats" : "See pipeline, odds and charts"}
-            <ChevronDown className={`h-4 w-4 transition ${more ? "rotate-180" : ""}`} />
+            <BarChart3 className="h-3.5 w-3.5" /> {more ? "Hide stats" : "See pipeline, odds and charts"}
+            <ChevronDown className={`h-3.5 w-3.5 transition ${more ? "rotate-180" : ""}`} />
           </button>
 
           <div className={`space-y-3 lg:space-y-4 ${more ? "" : "hidden md:block"}`}>
@@ -176,7 +176,7 @@ export default function DashboardPage() {
             <ChartCard
               title={
                 <>
-                  <Sparkles className="h-4 w-4 text-slate-400" /> Your pipeline
+                  <Sparkles className="h-3.5 w-3.5 text-slate-500" /> Your pipeline
                 </>
               }
               subtitle="Where your applications go."
@@ -192,7 +192,7 @@ export default function DashboardPage() {
           </div>
 
           {s.notApplied > 0 && (
-            <p className="text-center text-xs text-slate-400">
+            <p className="text-center text-xs text-slate-500">
               {s.notApplied} saved job{s.notApplied === 1 ? "" : "s"} marked &quot;Not applied yet&quot; {s.notApplied === 1 ? "isn't" : "aren't"} counted.
             </p>
           )}
@@ -207,17 +207,17 @@ function OddsCard({ s }: { s: Insights }) {
     <section className="card relative overflow-hidden">
       <div className="relative">
         <h3 className="flex items-center gap-2">
-          <Target className="h-4 w-4 text-slate-400" /> Your odds
+          <Target className="h-[1em] w-[1em] text-slate-500" /> Your odds
         </h3>
         {s.perInterview ? (
           <div className="mt-2 flex flex-wrap items-baseline gap-x-2">
             <span className="figure animate-reveal text-4xl">
               1 in {s.perInterview}
             </span>
-            <span className="text-sm text-slate-600">apps lands an interview</span>
+            <span className="text-sm text-slate-500">apps lands an interview</span>
           </div>
         ) : (
-          <p className="mt-2 text-sm text-slate-600">No interviews yet. Your odds show after the first one.</p>
+          <p className="mt-2 text-sm text-slate-500">No interviews yet. Your odds show after the first one.</p>
         )}
 
         <div className="mt-4 rounded-lg border border-slate-100 p-3">
@@ -225,9 +225,9 @@ function OddsCard({ s }: { s: Insights }) {
           <div className="mt-2 grid grid-cols-3 gap-2 text-center">
             {(
               [
-                ["replies", per50(s.responseRate), "text-slate-950"],
-                ["interviews", per50(s.interviewRate), "text-slate-950"],
-                ["offers", per50(s.offerRate), "text-brand-700"],
+                ["replies", per50(s.responseRate), "text-slate-900"],
+                ["interviews", per50(s.interviewRate), "text-slate-900"],
+                ["offers", per50(s.offerRate), "text-brand-600"],
               ] as const
             ).map(([label, v, color]) => (
               <div key={label}>
@@ -239,10 +239,10 @@ function OddsCard({ s }: { s: Insights }) {
         </div>
 
         <div className="mt-4 flex items-center gap-2 text-sm font-semibold text-slate-900">
-          <TrendingUp className="h-4 w-4 text-slate-400" /> Next 30 days
+          <TrendingUp className="h-3.5 w-3.5 text-slate-500" /> Next 30 days
         </div>
         {s.pace > 0 ? (
-          <p className="mt-1 text-sm leading-relaxed text-slate-600">
+          <p className="mt-1 text-sm leading-relaxed text-slate-500">
             At <b className="text-slate-900">{s.pace}/week</b>, expect about <b className="text-slate-900">{s.forecast.apps} apps</b> and{" "}
             <b className="text-slate-900">
               {s.forecast.interviews} interview{s.forecast.interviews === 1 ? "" : "s"}
@@ -260,9 +260,9 @@ function OddsCard({ s }: { s: Insights }) {
             )}
           </p>
         ) : (
-          <p className="mt-1 text-sm text-slate-600">No applications in the last 4 weeks. Add some to see a forecast.</p>
+          <p className="mt-1 text-sm text-slate-500">No applications in the last 4 weeks. Add some to see a forecast.</p>
         )}
-        <p className="mt-3 text-[11px] text-slate-400">Based on your own history. Not a guarantee.</p>
+        <p className="mt-3 text-xs text-slate-500">Based on your own history. Not a guarantee.</p>
       </div>
     </section>
   );
@@ -303,14 +303,14 @@ function RolesCard({ s }: { s: Insights }) {
       <div className="mb-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="flex items-center gap-2 font-semibold text-slate-900">
-            <Briefcase className="h-4 w-4 text-slate-400" /> Roles you apply to
+            <Briefcase className="h-[1em] w-[1em] text-slate-500" /> Roles you apply to
           </h3>
           <div className="flex items-center gap-2 text-xs text-slate-500">
             <span>Show as</span>
             <Segmented value={show} options={SHOW} onChange={setShow} />
           </div>
         </div>
-        <p className="mt-0.5 text-[13px] text-slate-500">
+        <p className="mt-1 text-sm text-slate-500">
           {share}% of your applications are {top.label}. Tap a role to see those jobs.
         </p>
       </div>
@@ -328,11 +328,11 @@ function RolesCard({ s }: { s: Insights }) {
               <li key={r.label}>
                 <Link
                   href={`/tracker?role=${encodeURIComponent(r.label)}`}
-                  className="group -mx-2 grid min-h-[44px] grid-cols-[1fr_56px_76px] items-center gap-3 rounded-lg px-2 py-1.5 transition hover:bg-slate-50 active:scale-[0.99] sm:grid-cols-[minmax(0,180px)_1fr_60px_80px]"
+                  className="group -mx-2 grid min-h-[44px] grid-cols-[1fr_56px_76px] items-center gap-3 rounded-lg px-2 py-2 transition hover:bg-slate-50 active:scale-[0.99] sm:grid-cols-[minmax(0,180px)_1fr_60px_80px]"
                 >
                   <span className="min-w-0">
-                    <span className="block truncate text-[13.5px] font-medium text-slate-800">{r.label}</span>
-                    <span className="font-mono text-[11px] text-slate-500 sm:hidden">{pct ? `${appShare(r.apps)}% of applied` : `${r.apps} applied`}</span>
+                    <span className="block truncate text-sm font-semibold text-slate-900">{r.label}</span>
+                    <span className="font-mono text-xs text-slate-500 sm:hidden">{pct ? `${appShare(r.apps)}% of applied` : `${r.apps} applied`}</span>
                   </span>
                   <span className="hidden items-center gap-2 sm:flex">
                     <span className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
@@ -341,12 +341,12 @@ function RolesCard({ s }: { s: Insights }) {
                         style={{ width: `${(r.apps / max) * 100}%`, animationDelay: `${i * 50}ms` }}
                       />
                     </span>
-                    <span className="w-9 text-right font-mono text-[12px] tabular-nums text-slate-700">{pct ? `${appShare(r.apps)}%` : r.apps}</span>
+                    <span className="w-9 text-right font-mono text-xs tabular-nums text-slate-900">{pct ? `${appShare(r.apps)}%` : r.apps}</span>
                   </span>
-                  <span className={`text-right font-mono text-[12px] tabular-nums ${r.responseRate > s.responseRate ? "font-semibold text-emerald-700" : "text-slate-500"}`}>
+                  <span className={`text-right font-mono text-xs tabular-nums ${r.responseRate > s.responseRate ? "font-semibold text-emerald-700" : "text-slate-500"}`}>
                     {pct ? `${r.responseRate}%` : count(r.apps, r.responseRate)}
                   </span>
-                  <span className="flex items-center justify-end gap-1 text-right font-mono text-[12px] tabular-nums text-slate-500">
+                  <span className="flex items-center justify-end gap-1 text-right font-mono text-xs tabular-nums text-slate-500">
                     {pct ? `${r.interviewRate}%` : count(r.apps, r.interviewRate)}
                     <ChevronRight className="h-3.5 w-3.5 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-slate-500" />
                   </span>
@@ -354,15 +354,15 @@ function RolesCard({ s }: { s: Insights }) {
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-[11.5px] text-slate-400">Green = more replies than your average ({s.responseRate}%).</p>
+          <p className="mt-2 text-xs text-slate-500">Green = more replies than your average ({s.responseRate}%).</p>
         </div>
 
         <div className="lg:col-span-2">
           <div className="eyebrow mb-3">Most applied job titles</div>
           {s.topTitles.length ? <HBars data={s.topTitles} show={show} /> : <Empty />}
           {best && (
-            <p className="mt-4 flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-2.5 text-[13px] leading-relaxed text-slate-700">
-              <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+            <p className="mt-4 flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-3 text-sm leading-relaxed text-slate-900">
+              <Lightbulb className="mt-1 h-3.5 w-3.5 shrink-0 text-emerald-600" />
               <span>
                 <b className="font-semibold text-slate-900">{best.label}</b> gets the most replies: {best.responseRate}% vs your {s.responseRate}% average. Worth applying to more of these.
               </span>
@@ -384,7 +384,7 @@ function Breakdown({ s }: { s: Insights }) {
     <section className="card">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h3 className="flex items-center gap-2 font-semibold text-slate-900">
-          <BarChart3 className="h-4 w-4 text-slate-400" /> Breakdown
+          <BarChart3 className="h-[1em] w-[1em] text-slate-500" /> Breakdown
         </h3>
         <div className="-mx-1 flex gap-1 overflow-x-auto px-1" role="tablist">
           {TABS.map((t) => (
@@ -394,7 +394,7 @@ function Breakdown({ s }: { s: Insights }) {
               aria-selected={tab === t.value}
               onClick={() => setTab(t.value)}
               className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition ${
-                tab === t.value ? "bg-slate-900 text-white" : "text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                tab === t.value ? "bg-slate-900 text-white" : "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
               }`}
             >
               {t.label}
@@ -418,7 +418,7 @@ function Breakdown({ s }: { s: Insights }) {
                 Average <b className="text-slate-900">{s.pace}/week</b>
               </span>
               {s.streakWeeks > 1 && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-orange-50 px-2 py-0.5 font-semibold text-orange-600">
+                <span className="inline-flex items-center gap-1 rounded-full bg-orange-50 px-2 py-1 font-semibold text-orange-600">
                   <Flame className="h-3.5 w-3.5 animate-float" /> {s.streakWeeks}-week streak
                 </span>
               )}
@@ -434,8 +434,8 @@ function Breakdown({ s }: { s: Insights }) {
           ) : (
             <>
               {bestNote && (
-                <p className="mb-3 flex items-start gap-2 rounded-xl bg-amber-50/70 px-3 py-2 text-sm text-slate-700">
-                  <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+                <p className="mb-3 flex items-start gap-2 rounded-xl bg-amber-50/70 px-3 py-2 text-sm text-slate-900">
+                  <Lightbulb className="mt-1 h-3.5 w-3.5 shrink-0 text-amber-500" />
                   <span>
                     <b>{bestNote.label}</b> gets you the most interviews ({bestNote.interviewRate}%). Spend more time there.
                   </span>
@@ -445,17 +445,17 @@ function Breakdown({ s }: { s: Insights }) {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="text-left text-xs text-slate-500">
-                      <th className="px-1 pb-2 font-medium">Source</th>
-                      <th className="px-1 pb-2 text-right font-medium">Apps</th>
-                      <th className="px-1 pb-2 font-medium">Reply rate</th>
-                      <th className="px-1 pb-2 font-medium">Interview rate</th>
+                      <th className="px-1 pb-2 font-semibold">Source</th>
+                      <th className="px-1 pb-2 text-right font-semibold">Apps</th>
+                      <th className="px-1 pb-2 font-semibold">Reply rate</th>
+                      <th className="px-1 pb-2 font-semibold">Interview rate</th>
                     </tr>
                   </thead>
                   <tbody>
                     {s.sources.slice(0, 6).map((src) => (
                       <tr key={src.label} className="border-t border-slate-100">
-                        <td className="px-1 py-2 font-medium text-slate-800">{src.label}</td>
-                        <td className="px-1 py-2 text-right tabular-nums text-slate-600">{src.apps}</td>
+                        <td className="px-1 py-2 font-semibold text-slate-900">{src.label}</td>
+                        <td className="px-1 py-2 text-right tabular-nums text-slate-500">{src.apps}</td>
                         <td className="px-1 py-2">
                           <RateBar value={src.responseRate} />
                         </td>
@@ -475,28 +475,28 @@ function Breakdown({ s }: { s: Insights }) {
 }
 
 function Empty({ text = "No data for this period" }: { text?: string }) {
-  return <p className="py-16 text-center text-sm text-slate-400">{text}</p>;
+  return <p className="py-16 text-center text-sm text-slate-500">{text}</p>;
 }
 
 function TailorCard() {
   return (
-    <section className="card flex flex-col justify-between gap-3 border-brand-700 bg-brand-700 text-white">
+    <section className="card flex flex-col justify-between gap-3 border-brand-700 bg-brand-600 text-white">
       <div>
-        <div className="text-[11px] font-medium uppercase tracking-[0.07em] text-slate-400">Analyze & Tailor</div>
-        <h3 className="mt-2 font-display text-[22px] font-bold leading-tight tracking-[-0.03em] !text-white">
+        <div className="text-xs font-semibold uppercase tracking-[0.07em] text-slate-500">Analyze & Tailor</div>
+        <h3 className="mt-2 font-display text-xl font-bold leading-tight tracking-[-0.03em] !text-white">
           Found a job?
         </h3>
         <p className="mt-1 text-sm text-slate-300">Paste the link. See your fit and get a tailored CV in a minute.</p>
       </div>
       <Link href="/analyze" className="btn tap w-full bg-white text-slate-900 hover:bg-slate-100 active:scale-[0.98]">
-        <Sparkles className="h-4 w-4" /> Analyze & Tailor
+        <Sparkles className="h-3.5 w-3.5" /> Analyze & Tailor
       </Link>
     </section>
   );
 }
 
 const REPLY_TONE: Record<string, string> = {
-  "Called for interview": "bg-brand-50 text-brand-700",
+  "Called for interview": "bg-brand-50 text-brand-600",
   Offer: "bg-emerald-50 text-emerald-700",
   Rejected: "bg-red-50 text-red-700",
   "Not interested": "bg-amber-50 text-amber-700",
@@ -513,14 +513,14 @@ function LatestReplies({ jobs }: { jobs: Job[] }) {
     <section className="card lg:col-span-2">
       <div className="mb-2 flex items-center justify-between">
         <h3 className="flex items-center gap-2 font-semibold text-slate-900">
-          <MessageSquareReply className="h-4 w-4 text-slate-400" /> Latest replies
+          <MessageSquareReply className="h-[1em] w-[1em] text-slate-500" /> Latest replies
         </h3>
-        <Link href="/tracker" className="text-xs font-semibold text-brand-700 hover:underline">
+        <Link href="/tracker" className="text-xs font-semibold text-brand-600 hover:underline">
           All jobs
         </Link>
       </div>
       {list.length === 0 ? (
-        <p className="py-6 text-center text-sm text-slate-400">No replies yet. They show up here when you update a job.</p>
+        <p className="py-6 text-center text-sm text-slate-500">No replies yet. They show up here when you update a job.</p>
       ) : (
         <ul className="-mx-2 divide-y divide-slate-100">
           {list.map((j) => {
@@ -532,7 +532,7 @@ function LatestReplies({ jobs }: { jobs: Job[] }) {
                   <div className="truncate text-sm font-semibold text-slate-900">{j.company || "Unknown company"}</div>
                   <div className="truncate text-xs text-slate-500">{j.job_title}</div>
                 </div>
-                <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${REPLY_TONE[label] ?? "bg-amber-50 text-amber-700"}`}>
+                <span className={`shrink-0 rounded-full px-2 py-1 text-xs font-semibold ${REPLY_TONE[label] ?? "bg-amber-50 text-amber-700"}`}>
                   {label === "Called for interview" ? "Interview" : label}
                 </span>
               </li>

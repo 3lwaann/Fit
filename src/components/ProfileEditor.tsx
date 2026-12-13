@@ -120,31 +120,31 @@ export function ProfileSections({
       >
         <div className="space-y-3">
           {writeSummary && (
-            <div className="rounded-xl border border-brand-100 bg-brand-50/60 p-3 text-sm text-slate-700">
+            <div className="rounded-xl border border-brand-100 bg-brand-50/60 p-3 text-sm text-slate-900">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span>
                   <b>Present + Past + Future:</b> who you are, what you bring, and what you want to do. 3 sentences, 5 lines at most.
                 </span>
-                <button type="button" className="btn-primary py-1.5 text-sm" onClick={draft} disabled={drafting}>
-                  {drafting ? <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent" /> : <Sparkles className="h-4 w-4" />}
+                <button type="button" className="btn-primary py-2 text-sm" onClick={draft} disabled={drafting}>
+                  {drafting ? <span className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-r-transparent" /> : <Sparkles className="h-3.5 w-3.5" />}
                   Write it for me
                 </button>
               </div>
-              <p className="mt-1.5 text-xs text-slate-500">Uses only what is in your profile, so fill in the other sections first. Your current summary stays below.</p>
-              {draftErr && <p className="mt-1.5 text-xs text-rose-600">{draftErr}</p>}
+              <p className="mt-2 text-xs text-slate-500">Uses only what is in your profile, so fill in the other sections first. Your current summary stays below.</p>
+              {draftErr && <p className="mt-2 text-xs text-rose-600">{draftErr}</p>}
             </div>
           )}
           {bank.summaries.map((s, i) => (
             <div key={i} className="rounded-xl border border-slate-100 bg-slate-50/50 p-3">
               <div className="mb-2 flex items-center gap-2">
                 <input
-                  className="input py-1.5 text-sm font-semibold"
+                  className="input py-2 text-sm font-semibold"
                   value={s.label}
                   placeholder="Label, e.g. Data focus"
                   onChange={(e) => set({ summaries: bank.summaries.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)) })}
                   aria-label="Summary label"
                 />
-                {i === 0 && <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">On your CV</span>}
+                {i === 0 && <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700">On your CV</span>}
                 <RemoveButton onClick={() => set({ summaries: bank.summaries.filter((_, j) => j !== i) })} />
               </div>
               <textarea
@@ -185,16 +185,16 @@ export function ProfileSections({
             const upd = (patch: Partial<typeof c>) => set({ credentials: bank.credentials.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
             return (
               <div key={c.id} className="grid gap-2 rounded-xl border border-slate-100 bg-slate-50/50 p-3 sm:grid-cols-[130px_1fr_1fr_110px_auto]">
-                <select className="input py-1.5 text-sm" value={c.kind} onChange={(e) => upd({ kind: e.target.value as typeof c.kind })} aria-label="Type">
+                <select className="input py-2 text-sm" value={c.kind} onChange={(e) => upd({ kind: e.target.value as typeof c.kind })} aria-label="Type">
                   {CRED_KINDS.map((k) => <option key={k}>{k}</option>)}
                 </select>
-                <input className="input py-1.5 text-sm" value={c.name} placeholder={CRED_HINT[c.kind][0]} onChange={(e) => upd({ name: e.target.value })} aria-label="Name" />
-                <input className="input py-1.5 text-sm" value={c.issuer} placeholder={CRED_HINT[c.kind][1]} onChange={(e) => upd({ issuer: e.target.value })} aria-label="School or issuer" />
-                <input className="input py-1.5 text-sm" value={c.date} placeholder="2024" onChange={(e) => upd({ date: e.target.value })} aria-label="Date" />
+                <input className="input py-2 text-sm" value={c.name} placeholder={CRED_HINT[c.kind][0]} onChange={(e) => upd({ name: e.target.value })} aria-label="Name" />
+                <input className="input py-2 text-sm" value={c.issuer} placeholder={CRED_HINT[c.kind][1]} onChange={(e) => upd({ issuer: e.target.value })} aria-label="School or issuer" />
+                <input className="input py-2 text-sm" value={c.date} placeholder="2024" onChange={(e) => upd({ date: e.target.value })} aria-label="Date" />
                 <RemoveButton onClick={() => set({ credentials: bank.credentials.filter((_, j) => j !== i) })} />
                 {c.kind === "Other" && (
                   <input
-                    className="input py-1.5 text-sm sm:col-span-5"
+                    className="input py-2 text-sm sm:col-span-5"
                     value={c.other ?? ""}
                     placeholder="What is it? This becomes its heading on your CV, e.g. Diploma or Publications"
                     onChange={(e) => upd({ other: e.target.value })}
@@ -202,7 +202,7 @@ export function ProfileSections({
                   />
                 )}
                 <input
-                  className="input py-1.5 text-sm sm:col-span-5"
+                  className="input py-2 text-sm sm:col-span-5"
                   value={c.details}
                   placeholder="Details (optional): grade, honours, topics"
                   onChange={(e) => upd({ details: e.target.value })}
@@ -268,20 +268,20 @@ export function Block({
     <section className={`card p-0 transition ${open ? "ring-1 ring-brand-100" : ""}`}>
       <button className="flex w-full items-center gap-3 px-4 py-3 text-left sm:px-5 sm:py-4" onClick={onToggle} aria-expanded={open}>
         <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${open ? "bg-brand-600 text-white" : "bg-brand-50 text-brand-600"}`}>
-          <Icon className="h-4 w-4" />
+          <Icon className="h-3.5 w-3.5" />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block font-semibold text-slate-900">{title}</span>
           <span className="block truncate text-xs text-slate-500">{hint}</span>
         </span>
         {count > 0 ? (
-          <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold tabular-nums text-emerald-700">{count}</span>
+          <span className="rounded-full bg-emerald-50 px-2 py-1 text-xs font-semibold tabular-nums text-emerald-700">{count}</span>
         ) : (
-          <span className="text-xs text-slate-400">Empty</span>
+          <span className="text-xs text-slate-500">Empty</span>
         )}
-        <ChevronDown className={`h-5 w-5 shrink-0 text-slate-400 transition ${open ? "rotate-180" : ""}`} />
+        <ChevronDown className={`h-5 w-5 shrink-0 text-slate-500 transition ${open ? "rotate-180" : ""}`} />
       </button>
-      {open && <div className="animate-fade-up border-t border-slate-100 px-3.5 py-3 sm:px-5 sm:py-4">{children}</div>}
+      {open && <div className="animate-fade-up border-t border-slate-100 px-4 py-3 sm:px-5 sm:py-4">{children}</div>}
     </section>
   );
 }
@@ -291,17 +291,17 @@ function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-slate-200 py-2.5 text-sm font-semibold text-slate-500 transition hover:border-brand-300 hover:text-brand-700"
+      className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-200 py-3 text-sm font-semibold text-slate-500 transition hover:border-brand-300 hover:text-brand-700"
     >
-      <Plus className="h-4 w-4" /> {label}
+      <Plus className="h-3.5 w-3.5" /> {label}
     </button>
   );
 }
 
 function RemoveButton({ onClick }: { onClick: () => void }) {
   return (
-    <button type="button" className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600" onClick={onClick} aria-label="Remove">
-      <Trash2 className="h-4 w-4" />
+    <button type="button" className="rounded-lg p-2 text-slate-500 hover:bg-rose-50 hover:text-rose-600" onClick={onClick} aria-label="Remove">
+      <Trash2 className="h-3.5 w-3.5" />
     </button>
   );
 }
@@ -310,11 +310,11 @@ function RemoveButton({ onClick }: { onClick: () => void }) {
 
 const CAT_TONE: Record<SkillCategory, string> = {
   Languages: "bg-sky-50 text-sky-800 ring-sky-100",
-  Frameworks: "bg-brand-50 text-brand-800 ring-brand-100",
+  Frameworks: "bg-brand-50 text-slate-900 ring-brand-100",
   Tools: "bg-amber-50 text-amber-800 ring-amber-100",
   "Domain knowledge": "bg-emerald-50 text-emerald-800 ring-emerald-100",
   "Soft skills": "bg-rose-50 text-rose-800 ring-rose-100",
-  Other: "bg-slate-100 text-slate-700 ring-slate-200",
+  Other: "bg-slate-100 text-slate-900 ring-slate-200",
 };
 
 /** Skills grouped by category, with "Other" split by the user's own category names. */
@@ -386,14 +386,14 @@ function SkillsEditor({ bank, set }: { bank: MasterProfile; set: (p: Partial<Mas
           <input className="input sm:w-44" value={otherCat} onChange={(e) => setOtherCat(e.target.value)} placeholder="Category name" aria-label="Your category name" />
         )}
         <button type="button" className="btn-primary" onClick={() => add(text)} disabled={!text.trim()}>
-          <Plus className="h-4 w-4" /> Add
+          <Plus className="h-3.5 w-3.5" /> Add
         </button>
       </div>
 
       {bank.skills.length > 15 && (
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-          <input className="input py-1.5 pl-8 text-sm" value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${bank.skills.length} skills`} aria-label="Search skills" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+          <input className="input py-2 pl-8 text-sm" value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${bank.skills.length} skills`} aria-label="Search skills" />
         </div>
       )}
 
@@ -425,19 +425,19 @@ function SkillsEditor({ bank, set }: { bank: MasterProfile; set: (p: Partial<Mas
       )}
 
       {bank.skills.length === 0 ? (
-        <p className="text-sm text-slate-400">No skills yet. Paste your full list from LinkedIn or an old CV.</p>
+        <p className="text-sm text-slate-500">No skills yet. Paste your full list from LinkedIn or an old CV.</p>
       ) : (
         <div className="space-y-3">
           {skillGroups(shown).map(([c, list]) => {
             return (
               <div key={c}>
-                <div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  {c} <span className="font-normal text-slate-400">{list.length}</span>
+                <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  {c} <span className="font-normal text-slate-500">{list.length}</span>
                 </div>
-                <ul className="flex flex-wrap gap-1.5">
+                <ul className="flex flex-wrap gap-2">
                   {list.map((k) => (
-                    <li key={k.name} className={`group inline-flex items-center rounded-lg text-xs font-medium ring-1 ${CAT_TONE[k.category]} ${editing === k.name ? "ring-2 ring-brand-400" : ""}`}>
-                      <button type="button" className="py-1 pl-2.5 pr-1" onClick={() => setEditing(k.name === editing ? null : k.name)} title="Set category, level or years">
+                    <li key={k.name} className={`group inline-flex items-center rounded-lg text-xs font-semibold ring-1 ${CAT_TONE[k.category]} ${editing === k.name ? "ring-2 ring-brand-400" : ""}`}>
+                      <button type="button" className="py-1 pl-3 pr-1" onClick={() => setEditing(k.name === editing ? null : k.name)} title="Set category, level or years">
                         {k.name}
                         {(k.level || k.years) && (
                           <span className="ml-1 opacity-60">{[k.level, k.years ? `${k.years}y` : ""].filter(Boolean).join(" · ")}</span>
@@ -445,7 +445,7 @@ function SkillsEditor({ bank, set }: { bank: MasterProfile; set: (p: Partial<Mas
                       </button>
                       <button
                         type="button"
-                        className="rounded-r-lg py-1 pl-0.5 pr-1.5 opacity-50 hover:opacity-100"
+                        className="rounded-r-lg py-1 pl-1 pr-2 opacity-50 hover:opacity-100"
                         onClick={() => {
                           set({ skills: bank.skills.filter((x) => x.name !== k.name) });
                           if (editing === k.name) setEditing(null);
@@ -460,7 +460,7 @@ function SkillsEditor({ bank, set }: { bank: MasterProfile; set: (p: Partial<Mas
               </div>
             );
           })}
-          <button type="button" className="text-xs font-medium text-slate-400 hover:text-rose-600" onClick={() => confirm("Remove all skills?") && set({ skills: [] })}>
+          <button type="button" className="text-xs font-semibold text-slate-500 hover:text-rose-600" onClick={() => confirm("Remove all skills?") && set({ skills: [] })}>
             Remove all
           </button>
         </div>
@@ -494,18 +494,18 @@ function EntriesEditor({
         const bullets = e.bullets.split("\n").filter((l) => l.trim()).length;
         return (
           <div key={e.id} className="rounded-xl border border-slate-100 bg-slate-50/50">
-            <button type="button" className="flex w-full items-center gap-3 px-3 py-2.5 text-left" onClick={() => setOpenId(isOpen ? null : e.id)}>
-              <span className="rounded-md bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-600 ring-1 ring-slate-200">{e.kind === "Other" && e.other?.trim() ? e.other : e.kind}</span>
+            <button type="button" className="flex w-full items-center gap-3 px-3 py-3 text-left" onClick={() => setOpenId(isOpen ? null : e.id)}>
+              <span className="rounded-md bg-white px-2 py-1 text-xs font-semibold text-slate-500 ring-1 ring-slate-200">{e.kind === "Other" && e.other?.trim() ? e.other : e.kind}</span>
               <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">
                 {e.title || "Untitled"} {e.org && <span className="font-normal text-slate-500">· {e.org}</span>}
               </span>
-              <span className="hidden text-xs text-slate-400 sm:inline">{[e.start, e.end].filter(Boolean).join(" – ")}</span>
-              <span className="text-xs text-slate-400">{bullets} bullet{bullets === 1 ? "" : "s"}</span>
-              <ChevronDown className={`h-4 w-4 text-slate-400 transition ${isOpen ? "rotate-180" : ""}`} />
+              <span className="hidden text-xs text-slate-500 sm:inline">{[e.start, e.end].filter(Boolean).join(" – ")}</span>
+              <span className="text-xs text-slate-500">{bullets} bullet{bullets === 1 ? "" : "s"}</span>
+              <ChevronDown className={`h-3.5 w-3.5 text-slate-500 transition ${isOpen ? "rotate-180" : ""}`} />
             </button>
             {isOpen && (
               <div className="grid gap-2 border-t border-slate-100 p-3 sm:grid-cols-2">
-                <select className="input py-1.5 text-sm" value={e.kind} onChange={(ev) => upd(e.id, { kind: ev.target.value as BankEntry["kind"] })} aria-label="Type">
+                <select className="input py-2 text-sm" value={e.kind} onChange={(ev) => upd(e.id, { kind: ev.target.value as BankEntry["kind"] })} aria-label="Type">
                   {ENTRY_KINDS.map((k) => (
                     <option key={k} value={k}>
                       {k === "Other" ? "Other (name your own section)" : `${k} (goes under ${ENTRY_SECTION[k].toLowerCase()})`}
@@ -514,18 +514,18 @@ function EntriesEditor({
                 </select>
                 {e.kind === "Other" && (
                   <input
-                    className="input py-1.5 text-sm sm:col-span-2"
+                    className="input py-2 text-sm sm:col-span-2"
                     value={e.other ?? ""}
                     placeholder="Section name on your CV, e.g. Publications, Research, Competitions"
                     onChange={(ev) => upd(e.id, { other: ev.target.value })}
                     aria-label="Section name"
                   />
                 )}
-                <input className="input py-1.5 text-sm" value={e.title} placeholder={placeholder} onChange={(ev) => upd(e.id, { title: ev.target.value })} aria-label="Title" />
-                <input className="input py-1.5 text-sm" value={e.org} placeholder="Company, client or school" onChange={(ev) => upd(e.id, { org: ev.target.value })} aria-label="Organization" />
-                <input className="input py-1.5 text-sm" value={e.location} placeholder="Location (optional)" onChange={(ev) => upd(e.id, { location: ev.target.value })} aria-label="Location" />
-                <input className="input py-1.5 text-sm" value={e.start} placeholder="Start, e.g. Jan 2023" onChange={(ev) => upd(e.id, { start: ev.target.value })} aria-label="Start" />
-                <input className="input py-1.5 text-sm" value={e.end} placeholder="End, e.g. Present" onChange={(ev) => upd(e.id, { end: ev.target.value })} aria-label="End" />
+                <input className="input py-2 text-sm" value={e.title} placeholder={placeholder} onChange={(ev) => upd(e.id, { title: ev.target.value })} aria-label="Title" />
+                <input className="input py-2 text-sm" value={e.org} placeholder="Company, client or school" onChange={(ev) => upd(e.id, { org: ev.target.value })} aria-label="Organization" />
+                <input className="input py-2 text-sm" value={e.location} placeholder="Location (optional)" onChange={(ev) => upd(e.id, { location: ev.target.value })} aria-label="Location" />
+                <input className="input py-2 text-sm" value={e.start} placeholder="Start, e.g. Jan 2023" onChange={(ev) => upd(e.id, { start: ev.target.value })} aria-label="Start" />
+                <input className="input py-2 text-sm" value={e.end} placeholder="End, e.g. Present" onChange={(ev) => upd(e.id, { end: ev.target.value })} aria-label="End" />
                 <textarea
                   className="textarea h-32 text-sm sm:col-span-2"
                   value={e.bullets}
@@ -534,14 +534,14 @@ function EntriesEditor({
                   aria-label="Bullets"
                 />
                 <input
-                  className="input py-1.5 text-sm sm:col-span-2"
+                  className="input py-2 text-sm sm:col-span-2"
                   defaultValue={e.tags.join(", ")}
                   placeholder="Tags (optional): forecasting, python, fintech"
                   onBlur={(ev) => upd(e.id, { tags: splitSkills(ev.target.value) })}
                   aria-label="Tags"
                 />
                 <div className="flex justify-end sm:col-span-2">
-                  <button type="button" className="btn-danger py-1.5 text-xs" onClick={() => onChange(entries.filter((x) => x.id !== e.id))}>
+                  <button type="button" className="btn-danger py-2 text-xs" onClick={() => onChange(entries.filter((x) => x.id !== e.id))}>
                     <Trash2 className="h-3.5 w-3.5" /> Remove
                   </button>
                 </div>

@@ -52,7 +52,7 @@ type StepData = {
 };
 type StepNode = Node<StepData, "step">;
 
-const W = 140;
+const W = 160;
 
 function StepCard({ data }: NodeProps<StepNode>) {
   const t = TONES[data.tone];
@@ -61,7 +61,7 @@ function StepCard({ data }: NodeProps<StepNode>) {
   const hidden = "!h-1 !w-1 !min-w-0 !border-0 !bg-transparent";
   return (
     <div
-      className={`animate-pop-in overflow-hidden rounded-xl border bg-white px-3 pb-2.5 pt-2.5 shadow-card transition hover:-translate-y-0.5 hover:shadow-lift ${
+      className={`animate-pop-in overflow-hidden rounded-xl border bg-white px-3 pb-3 pt-3 shadow-card transition hover:-translate-y-0.5 hover:shadow-lift ${
         data.branch ? "border-dashed border-slate-300" : "border-slate-200"
       }`}
       style={{ width: W, animationDelay: `${data.delay}ms` }}
@@ -69,13 +69,13 @@ function StepCard({ data }: NodeProps<StepNode>) {
       <Handle type="target" position={v ? Position.Top : Position.Left} className={hidden} />
       <Handle type="target" id="t" position={v ? Position.Left : Position.Top} className={hidden} />
       <div className="flex items-center justify-between gap-2">
-        <span className="truncate text-[10.5px] font-medium uppercase tracking-[0.07em] text-slate-500">{data.label}</span>
+        <span className="truncate text-xs font-semibold uppercase tracking-[0.04em] text-slate-500">{data.label}</span>
         <Icon className={`h-3.5 w-3.5 shrink-0 ${t.text}`} />
       </div>
-      <div className="mt-1 font-display text-[24px] font-bold leading-none tracking-[-0.03em] text-slate-950 tabular-nums">
+      <div className="mt-1 font-display text-xl font-bold leading-none tracking-[-0.03em] text-slate-900 tabular-nums">
         {data.value}
       </div>
-      <div className="mt-1 truncate text-[11px] text-slate-500">{data.note}</div>
+      <div className="mt-1 truncate text-xs text-slate-500">{data.note}</div>
       <div className="mt-2 h-1 overflow-hidden rounded-full bg-slate-100">
         <div
           className={`animate-reveal-x h-full rounded-full ${t.bar}`}
@@ -190,7 +190,7 @@ function build(s: Insights, vertical: boolean) {
       animated: value > 0,
       label: `${s.funnel[i + 1].ofPrevious}%`,
       labelStyle: {
-        fontSize: 11,
+        fontSize: 12,
         fontWeight: 600,
         fontFamily: "var(--font-mono)",
         fill: isWeak ? "#b45309" : "#1b2a4a",
@@ -269,31 +269,31 @@ function PhoneFlow({ s }: { s: Insights }) {
         return (
           <li key={st.label} className="animate-fade-up" style={{ animationDelay: `${i * 60}ms` }}>
             {i > 0 && (
-              <div className="flex items-center gap-2 py-1.5 pl-5">
+              <div className="flex items-center gap-2 py-2 pl-5">
                 <span
                   className="w-0 self-stretch border-l-[3px] border-dotted"
                   style={{ borderColor: t.line, minHeight: 22, opacity: st.f.value ? 0.9 : 0.3 }}
                   aria-hidden
                 />
                 <span
-                  className={`rounded-md border px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
-                    isWeak ? "border-amber-300 bg-amber-50 text-amber-700" : "border-slate-200 bg-white text-slate-700"
+                  className={`rounded-md border px-2 py-1 font-mono text-xs font-semibold tabular-nums ${
+                    isWeak ? "border-amber-300 bg-amber-50 text-amber-700" : "border-slate-200 bg-white text-slate-900"
                   }`}
                 >
                   {st.f.ofPrevious}%
                 </span>
-                <span className="text-[11px] text-slate-400">moved on{isWeak ? " · biggest drop" : ""}</span>
+                <span className="text-xs text-slate-500">moved on{isWeak ? " · biggest drop" : ""}</span>
               </div>
             )}
             <div className="flex items-stretch gap-2">
-              <div className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-card">
+              <div className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-3 shadow-card">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10.5px] font-medium uppercase tracking-[0.07em] text-slate-500">{st.label}</span>
+                  <span className="text-xs font-semibold uppercase tracking-[0.07em] text-slate-500">{st.label}</span>
                   <Icon className={`h-3.5 w-3.5 ${t.text}`} />
                 </div>
                 <div className="mt-1 flex items-baseline gap-2">
-                  <span className="font-display text-[22px] font-bold leading-none tracking-[-0.03em] text-slate-950 tabular-nums">{st.f.value}</span>
-                  <span className="truncate text-[11px] text-slate-500">{st.note}</span>
+                  <span className="font-display text-xl font-bold leading-none tracking-[-0.03em] text-slate-900 tabular-nums">{st.f.value}</span>
+                  <span className="truncate text-xs text-slate-500">{st.note}</span>
                 </div>
                 <div className="mt-2 h-1 overflow-hidden rounded-full bg-slate-100">
                   <div className={`animate-reveal-x h-full rounded-full ${t.bar}`} style={{ width: `${Math.max(st.f.value ? 3 : 0, share * 100)}%` }} />
@@ -302,13 +302,13 @@ function PhoneFlow({ s }: { s: Insights }) {
               {st.branch && (
                 <div className="flex w-[38%] shrink-0 items-center">
                   <span className="w-3 border-t-2 border-dashed" style={{ borderColor: TONES[st.branch.tone].line, opacity: 0.7 }} aria-hidden />
-                  <div className="min-w-0 flex-1 rounded-xl border border-dashed border-slate-300 bg-white px-2.5 py-2">
+                  <div className="min-w-0 flex-1 rounded-xl border border-dashed border-slate-300 bg-white px-3 py-2">
                     <div className="flex items-center justify-between gap-1">
-                      <span className="text-[10px] font-medium uppercase leading-tight tracking-[0.04em] text-slate-500">{st.branch.label}</span>
+                      <span className="text-xs font-semibold uppercase leading-tight tracking-[0.04em] text-slate-500">{st.branch.label}</span>
                       <st.branch.icon className={`h-3 w-3 shrink-0 ${TONES[st.branch.tone].text}`} />
                     </div>
-                    <div className="mt-0.5 font-display text-[18px] font-bold leading-tight tracking-[-0.03em] text-slate-950 tabular-nums">{st.branch.value}</div>
-                    <div className="text-[10.5px] text-slate-500">{st.branch.pct}% of applied</div>
+                    <div className="mt-1 font-display text-xl font-bold leading-tight tracking-[-0.03em] text-slate-900 tabular-nums">{st.branch.value}</div>
+                    <div className="text-xs text-slate-500">{st.branch.pct}% of applied</div>
                   </div>
                 </div>
               )}
@@ -370,21 +370,21 @@ export function PipelineFlow({ s }: { s: Insights }) {
         </ReactFlowProvider>
       </div>
       )}
-      <div className={`mt-3 flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-slate-500 ${vertical ? "hidden" : "flex"}`}>
-        <span className="flex items-center gap-1.5">
+      <div className={`mt-3 flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 ${vertical ? "hidden" : "flex"}`}>
+        <span className="flex items-center gap-2">
           <span className="h-0.5 w-4 rounded bg-brand-600" /> Main path
         </span>
-        <span className="flex items-center gap-1.5">
+        <span className="flex items-center gap-2">
           <span className="h-0.5 w-4 rounded bg-emerald-600" /> Offer
         </span>
-        <span className="flex items-center gap-1.5">
+        <span className="flex items-center gap-2">
           <span className="h-0 w-4 border-t-2 border-dashed border-slate-400" /> Left the path
         </span>
         <span>Thicker line = more applications</span>
       </div>
       {weak && (
-        <p className="mt-3 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2.5 text-[13px] leading-relaxed text-slate-700">
-          <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+        <p className="mt-3 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-3 text-sm leading-relaxed text-slate-900">
+          <Lightbulb className="mt-1 h-3.5 w-3.5 shrink-0 text-amber-500" />
           <span>
             <b className="font-semibold text-slate-900">Biggest drop:</b> {SHORT[weak.from.label] ?? weak.from.label} to{" "}
             {SHORT[weak.label] ?? weak.label} ({weak.ofPrevious}%). {TIPS[weak.label]}

@@ -149,11 +149,11 @@ export function JobForm({
               role="tab"
               aria-selected={mode === m}
               onClick={() => setMode(m)}
-              className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-semibold transition ${
-                mode === m ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"
+              className={`flex items-center justify-center gap-2 rounded-lg py-2 text-sm font-semibold transition ${
+                mode === m ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900"
               }`}
             >
-              <Icon className="h-4 w-4" /> {label}
+              <Icon className="h-3.5 w-3.5" /> {label}
             </button>
           ))}
         </div>
@@ -161,12 +161,12 @@ export function JobForm({
 
       {mode === "link" && (
       <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-        <label className="label flex items-center gap-1.5 text-brand-900" htmlFor="f-link">
-          <Wand2 className="h-4 w-4" /> Paste the job link to fill this in
+        <label className="label flex items-center gap-2 text-slate-900" htmlFor="f-link">
+          <Wand2 className="h-3.5 w-3.5" /> Paste the job link to fill this in
         </label>
         <div className="flex gap-2">
           <div className="relative flex-1">
-            <Link2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Link2 className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
             <input
               id="f-link"
               type="text"
@@ -191,24 +191,24 @@ export function JobForm({
             />
           </div>
           <button type="button" className="btn-secondary bg-white" onClick={() => autofill(value.link, value)} disabled={filling || !value.link.trim()}>
-            {filling ? <Spinner /> : <Wand2 className="h-4 w-4" />} Fill
+            {filling ? <Spinner /> : <Wand2 className="h-3.5 w-3.5" />} Fill
           </button>
         </div>
         {fillMsg && (
           <p
             key={fillMsg.text}
-            className={`mt-2 flex items-center gap-1.5 text-xs ${fillMsg.ok ? "animate-fade-up text-emerald-700" : "animate-shake text-slate-600"}`}
+            className={`mt-2 flex items-center gap-2 text-xs ${fillMsg.ok ? "animate-fade-up text-emerald-700" : "animate-shake text-slate-500"}`}
           >
             {fillMsg.ok && <CheckCircle2 className="h-3.5 w-3.5 animate-check-pop" />}
             {fillMsg.text}
             {!fillMsg.ok && (
-              <button type="button" className="font-semibold text-brand-700 underline" onClick={() => setMode("manual")}>
+              <button type="button" className="font-semibold text-brand-600 underline" onClick={() => setMode("manual")}>
                 Type it in
               </button>
             )}
           </p>
         )}
-        <p className="mt-2 text-[11px] text-brand-900/60">Works with LinkedIn, Indeed, Bayt, Greenhouse, Lever, Workday and most career pages.</p>
+        <p className="mt-2 text-xs text-slate-900/60">Works with LinkedIn, Indeed, Bayt, Greenhouse, Lever, Workday and most career pages.</p>
       </div>
       )}
 
@@ -225,7 +225,7 @@ export function JobForm({
         <div>
           {field("source", "Found on", { placeholder: "LinkedIn", list: "sources" })}
           {sourceAuto && value.source && (
-            <p className="mt-1 animate-fade-up text-[11px] text-slate-500">From the link. You can change it.</p>
+            <p className="mt-1 animate-fade-up text-xs text-slate-500">From the link. You can change it.</p>
           )}
         </div>
       </div>
@@ -238,7 +238,7 @@ export function JobForm({
       </datalist>
 
       <button type="button" className="flex items-center gap-1 text-sm font-semibold text-brand-600 hover:text-brand-800" onClick={() => setMore((m) => !m)}>
-        <ChevronDown className={`h-4 w-4 transition ${more ? "rotate-180" : ""}`} />
+        <ChevronDown className={`h-3.5 w-3.5 transition ${more ? "rotate-180" : ""}`} />
         {more ? "Fewer details" : "Status, response, contact and notes"}
       </button>
       {more && (
