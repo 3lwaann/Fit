@@ -1,6 +1,8 @@
 import { callText, mergeUsage } from "./llm";
 import { borrowedTerms, dropUnknownSkills, summaryText, unchangedShare, unknownSkills, validateRewrite, type RewriteViolation } from "./rewriteGuard";
 import type { AnalysisReport, UsageInfo } from "./types";
+import { claimableTitles, fixIdentity, identityProblems, unbackedRoleWords } from "./identity";
+import { noEmDash, withMandate } from "./mandate";
 import { bankToPrompt, detectBankUsed, isBankEmpty, type BankUsed, type MasterProfile } from "./bank";
 
 const BANK_RULES = `
@@ -38,9 +40,12 @@ PROFILE SUMMARY (the personal brand statement):
 - Follow PRESENT + PAST + FUTURE:
   1. Present: who the candidate is, using a title they can truly claim (from their roles, degree, training or
      projects), pointed at this job. "A data analyst who turns transaction data into clear business reports."
+     NEVER open with the title of the job being applied for unless the candidate has held that exact job.
+     Applying to be a "Buyer" does not make someone a buyer.
   2. Past: what they bring: background and the tools they really used, the ones this job asks for first.
      "With a background in financial operations and hands-on SQL, Power BI and Python from 4 projects."
-  3. Future: what they want to do, tied to this job's work, naming 2 or 3 real strengths.
+  3. Future: what they want to do, tied to this job's work, naming 2 or 3 real strengths. This is the only
+     place the target role may be named, as a goal ("…to a buyer role at the company").
      "Keen to bring dashboarding and data cleaning skills to help [the company's area] make faster decisions."
 - Concrete and specific. No "fresh graduate", "entry-level", "aspiring", or empty filler stacked together.
 - Every skill and domain named must be in the profile.
@@ -57,8 +62,8 @@ const TAILOR_RULES = `
 YOUR JOB: tailor the resume to this opening so it passes applicant tracking systems and gets the candidate to the
 next stage, using only what the profile already has. Customize these five things:
 1. TITLES: under the name, up to 3 titles separated by " | ", closest to this job first. Use only titles the
-   candidate can claim from their roles, degree, bootcamp or projects. Use the job's exact title only if the
-   candidate has done that work.
+   candidate can claim from their roles, degree, bootcamp or projects. Never put the target job's title there
+   unless the candidate has held that exact job.
 2. PROFILE SUMMARY: write a new one for this job (rules below).
 3. HIGHLIGHTED SKILLS: only skills from the profile. Group them into short categories that fit this job
    (e.g. "Data Analytics: SQL | Python | Excel"), job-relevant ones first, using the job's spelling of the same
@@ -137,9 +142,9 @@ export async function generateRewrite(
   bankUsed: BankUsed | null;
 }> {
   const bankText = bank && !isBankEmpty(bank) ? bankToPrompt(bank) : "";
-  const system = `You are an expert career coach and resume writer. You tailor resumes to job openings, strictly from the candidate's own data.\n\n${GROUNDING}\n\n${TAILOR_RULES}${
+  const system = withMandate("cv", `You are an expert career coach and resume writer. You tailor resumes to job openings, strictly from the candidate's own data.\n\n${GROUNDING}\n\n${TAILOR_RULES}${
     bankText ? `\n\n${BANK_RULES}` : ""
-  }\n\n${ATS_FORMAT}`;
+  }\n\n${ATS_FORMAT}`);
   // Facts the rewrite may use: the resume, plus the Master Profile when there is one.
   const facts = bankText ? `${resumeText}\n\n${bankText}` : resumeText;
   const maxWords = bankText ? Math.max(800, Math.round(words(resumeText) * 1.3)) : Infinity;
@@ -149,6 +154,8 @@ export async function generateRewrite(
     return u.skills.length || u.items.length ? u : null;
   };
   const gaps = nothingMissing(report);
+  const titles = claimableTitles(resumeText);
+  const notThem = unbackedRoleWords(jobTitle, facts);
   const baseUser = [
     `Target role: ${jobTitle || "(unspecified)"} at ${company || "(unspecified)"}`,
     `Job description:\n"""\n${jdText}\n"""`,
@@ -156,6 +163,10 @@ export async function generateRewrite(
     quickWins(report) && `Edits to make:\n${quickWins(report)}`,
     keywordBrief(report),
     gaps && `The candidate does NOT have these. Do not mention them: ${gaps}`,
+    titles.length &&
+      `Titles the candidate can claim (open the summary with one, and use only these on the titles line): ${titles.slice(0, 6).join("; ")}`,
+    notThem.length &&
+      `IMPORTANT: "${jobTitle}" is the job they are applying for. They have NEVER been a ${notThem.join("/")}. Do not call them one anywhere. Name "${jobTitle}" only in the last summary sentence, as the goal.`,
     report.ats?.missing.length && `Job words the profile does NOT have. Do not use them: ${report.ats.missing.join(", ")}`,
     `Current resume (${bankText ? "the base to tailor" : "the only source of facts"}):\n"""\n${resumeText}\n"""`,
     bankText &&
@@ -168,14 +179,18 @@ export async function generateRewrite(
   const jobOnly = report.ats?.missing ?? [];
   // Skills the profile doesn't back are removed in code, whatever the model wrote.
   const clean = (t: string) => dropUnknownSkills(facts, t);
+  // Last safety net: a false job title is taken out of the titles line and summary.
+  const safe = (t: string) => noEmDash(fixIdentity(facts, resumeText, t, jobTitle));
   const problemsOf = (t: string) => {
     const check = validateRewrite(facts, t);
     const borrowed = borrowedTerms(facts, t, jobOnly);
     const issues = tailorProblems(resumeText, t);
+    const identity = identityProblems(facts, t, jobTitle, titles);
     if (words(t) > maxWords) issues.push(`It is ${words(t)} words. Keep it to one page: under ${maxWords} words.`);
     const violations = [
       ...check.violations,
       ...borrowed.map((b) => ({ kind: "invented_entry" as const, detail: `"${b}" is from the job, not the profile. Remove it.` })),
+      ...identity.map((d) => ({ kind: "invented_entry" as const, detail: d })),
     ];
     return { violations, issues };
   };
@@ -184,7 +199,7 @@ export async function generateRewrite(
   const firstText = clean(first.data);
   const p1 = problemsOf(firstText);
   if (p1.violations.length === 0 && p1.issues.length === 0) {
-    return { text: firstText, usage: first.usage, violations: [], valid: true, bankUsed: used(firstText) };
+    return { text: safe(firstText), usage: first.usage, violations: [], valid: true, bankUsed: used(firstText) };
   }
 
   // One corrective retry: feed the problems back so the model fixes them.
@@ -202,9 +217,13 @@ export async function generateRewrite(
   const p2 = problemsOf(secondText);
   const usage = mergeUsage([first.usage, second.usage]);
   // Prefer an attempt with no fact problems.
-  if (p2.violations.length === 0) return { text: secondText, usage, violations: [], valid: true, bankUsed: used(secondText) };
-  if (p1.violations.length === 0) return { text: firstText, usage, violations: [], valid: true, bankUsed: used(firstText) };
-  return { text: secondText, usage, violations: p2.violations, valid: false, bankUsed: null };
+  if (p2.violations.length === 0) return { text: safe(secondText), usage, violations: [], valid: true, bankUsed: used(secondText) };
+  if (p1.violations.length === 0) return { text: safe(firstText), usage, violations: [], valid: true, bankUsed: used(firstText) };
+  // Both had problems. If the only problem was a false title, the safety net fixes it.
+  const fixed = safe(secondText);
+  const left = problemsOf(fixed).violations;
+  if (left.length === 0) return { text: fixed, usage, violations: [], valid: true, bankUsed: used(fixed) };
+  return { text: fixed, usage, violations: left, valid: false, bankUsed: null };
 }
 
 /** Ways the rewrite isn't tailored enough (empty when it's fine). */
@@ -241,23 +260,23 @@ export async function generateCoverLetter(
     ? `\n\nMaster Profile (more true facts from the candidate; use at most one or two items that fit this job best):\n"""\n${bankText}\n"""`
     : "";
   const { data, usage } = await callText({
-    system: `You write a concise, honest cover letter grounded only in the candidate's real resume${bankText ? " and Master Profile" : ""}.\n\n${GROUNDING}\n\nThe letter should connect the candidate's genuine strengths to the role's needs, acknowledge fit honestly, and avoid generic filler. ~250-350 words.`,
+    system: withMandate("cover", `You write a concise, honest cover letter grounded only in the candidate's real resume${bankText ? " and Master Profile" : ""}.\n\n${GROUNDING}\n\nThe letter should connect the candidate's genuine strengths to the role's needs, acknowledge fit honestly, and avoid generic filler. ~250-350 words. Never say the candidate is, or has worked as, the role they are applying for unless the resume shows that exact job.`),
     user: `Role: ${jobTitle || "(unspecified)"} at ${company || "(unspecified)"}${
       report.ats?.missing.length ? `\n\nJob words the candidate does NOT have (do not claim them): ${report.ats.missing.join(", ")}` : ""
     }\n\nJob description:\n"""\n${jdText}\n"""\n\nHow the candidate matches the job:\n"""\n${matchBrief(report) || "(see full resume)"}\n"""\n\nResume (source of truth):\n"""\n${resumeText}\n"""${extra}\n\nWrite the cover letter as plain text.`,
     maxTokens: 2000,
     temperature: 0.3,
   });
-  return { text: data, usage };
+  return { text: noEmDash(data), usage };
 }
 
 /** A profile summary written from the profile alone, with the Present + Past + Future formula. */
 export async function generateSummary(profileText: string, target: string): Promise<{ text: string; usage: UsageInfo }> {
   const { data, usage } = await callText({
-    system: `You write the profile summary (personal brand statement) at the top of a resume.\n\n${GROUNDING}\n\n${SUMMARY_RULES}\n\nReturn only the summary paragraph as plain text. No heading, no quotes.`,
+    system: withMandate("summary", `You write the profile summary (personal brand statement) at the top of a resume.\n\n${GROUNDING}\n\n${SUMMARY_RULES}\n\nReturn only the summary paragraph as plain text. No heading, no quotes.`),
     user: `${target.trim() ? `Roles the candidate is aiming for: ${target.trim()}\n\n` : ""}Candidate profile (the only source of facts):\n"""\n${profileText.slice(0, 20_000)}\n"""`,
     maxTokens: 600,
     temperature: 0.3,
   });
-  return { text: data.replace(/^["'\s]+|["'\s]+$/g, "").replace(/^(summary|profile)\s*:?\s*/i, ""), usage };
+  return { text: noEmDash(data).replace(/^["'\s]+|["'\s]+$/g, "").replace(/^(summary|profile)\s*:?\s*/i, ""), usage };
 }
