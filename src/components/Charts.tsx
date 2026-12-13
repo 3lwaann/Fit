@@ -60,10 +60,10 @@ export function ChartCard({
 }) {
   return (
     <section className={`card ${className}`}>
-      <div className="mb-3 flex items-start justify-between gap-3">
+      <div className="mb-6 flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <h3 className="flex items-center gap-2 font-semibold text-slate-900">{title}</h3>
-          {subtitle && <p className="mt-1 text-xs text-slate-500">{subtitle}</p>}
+          <h3 className="text-slate-900">{title}</h3>
+          {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}
         </div>
         {action}
       </div>
@@ -90,13 +90,14 @@ export function StatTile({
   delay?: number;
 }) {
   return (
-    <div className="card animate-fade-up p-4 sm:p-4" style={{ animationDelay: `${delay}ms` }}>
-      <div className="flex items-center justify-between gap-2">
-        <span className="eyebrow truncate">{label}</span>
-        <Icon className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+    <div className="card animate-fade-up" style={{ animationDelay: `${delay}ms` }}>
+      <div className="flex items-start justify-between gap-2">
+        {/* Labels wrap instead of being cut off on narrow phones. */}
+        <span className="eyebrow">{label}</span>
+        <Icon className="hidden h-3.5 w-3.5 shrink-0 text-slate-500 sm:block" />
       </div>
-      <div className="mt-3 flex items-end justify-between gap-2">
-        <div className="figure animate-reveal text-3xl leading-none sm:text-3xl" style={{ animationDelay: `${delay + 80}ms` }}>
+      <div className="mt-4 flex items-end justify-between gap-2">
+        <div className="figure animate-reveal text-3xl leading-none" style={{ animationDelay: `${delay + 80}ms` }}>
           {value}
         </div>
         {spark && spark.length > 1 && <Sparkline data={spark} color="#1b2a4a" />}

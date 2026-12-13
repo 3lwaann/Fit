@@ -470,7 +470,7 @@ export default function TrackerPage() {
             <>
               {/* Desktop table */}
               <div className="card hidden overflow-x-auto p-0 md:block">
-                <table className="w-full min-w-[720px] table-fixed text-sm">
+                <table className="w-full min-w-[720px] table-fixed text-sm [&_td:first-child]:pl-6 [&_th:first-child]:pl-6 [&_td]:py-4">
                   <colgroup>
                     <col />
                     <col className="w-[8.5rem]" />

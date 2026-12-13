@@ -4,12 +4,12 @@ function band(score: number): { bar: string; text: string; label: string } {
   return { bar: "bg-rose-500", text: "text-rose-700", label: "Low" };
 }
 
-/** A score as a clear number with a thin bar under it. */
+/** A score as a clear number with a thin bar under it. No box of its own: the parent lays
+ *  scores out in a strip split by hairlines, so labels never get cut off. */
 export function ScoreGauge({
   value,
   title,
   subtitle,
-  compact = false,
 }: {
   value: number;
   title: string;
@@ -18,21 +18,19 @@ export function ScoreGauge({
 }) {
   const { bar, text, label } = band(value);
   return (
-    <div
-      className={`flex flex-col rounded-xl border border-slate-200 bg-white ${compact ? "p-3" : "p-4"}`}
-      role="img"
-      aria-label={`${title}: ${value} out of 100`}
-    >
-      <div className="eyebrow truncate">{title}</div>
-      <div className="mt-2 flex items-baseline gap-2">
-        <span className={`figure animate-reveal ${compact ? "text-3xl" : "text-3xl"} leading-none`}>{value}</span>
+    <div className="flex min-w-0 flex-col" role="img" aria-label={`${title}: ${value} out of 100, ${label}`}>
+      <div className="eyebrow">{title}</div>
+      <div className="mt-3 flex items-baseline gap-1">
+        <span className="figure animate-reveal text-3xl leading-none">{value}</span>
         <span className="font-mono text-xs text-slate-500">/100</span>
-        <span className={`ml-auto text-xs font-semibold ${text}`}>{label}</span>
       </div>
       <div className="mt-3 h-1 overflow-hidden rounded-full bg-slate-100">
         <div className={`animate-reveal-x h-full rounded-full ${bar}`} style={{ width: `${value}%` }} />
       </div>
-      {subtitle && <div className="mt-2 text-xs text-slate-500">{subtitle}</div>}
+      <div className="mt-2 text-xs text-slate-500">
+        <span className={`font-semibold ${text}`}>{label}</span>
+        {subtitle && <> · {subtitle}</>}
+      </div>
     </div>
   );
 }

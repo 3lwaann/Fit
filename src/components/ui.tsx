@@ -24,7 +24,6 @@ export function PageHeader({
   title,
   subtitle,
   actions,
-  icon: Icon,
 }: {
   title: React.ReactNode;
   subtitle?: string;
@@ -32,17 +31,11 @@ export function PageHeader({
   icon?: React.ComponentType<{ className?: string }>;
 }) {
   return (
-    <header className="mb-4 flex animate-fade-up flex-wrap items-center justify-between gap-x-3 gap-y-2 md:mb-5 md:items-end">
-      <div className="flex min-w-0 items-center gap-3">
-        {Icon && (
-          <span className="icon-chip hidden h-10 w-10 sm:flex">
-            <Icon className="h-5 w-5" />
-          </span>
-        )}
-        <div className="min-w-0">
-          <h1 className="animate-reveal font-display text-3xl font-bold leading-tight tracking-[-0.03em] text-slate-900 sm:text-3xl">{title}</h1>
-          {subtitle && <p className="mt-1 hidden text-sm text-slate-500 sm:block">{subtitle}</p>}
-        </div>
+    // One left edge for title and content; the icon prop is kept for callers but not drawn.
+    <header className="mb-6 flex animate-fade-up flex-wrap items-end justify-between gap-x-6 gap-y-4 md:mb-8">
+      <div className="min-w-0">
+        <h1 className="animate-reveal font-display text-3xl font-bold tracking-[-0.03em] text-slate-900">{title}</h1>
+        {subtitle && <p className="mt-2 hidden max-w-[60ch] text-sm text-slate-500 sm:block">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </header>

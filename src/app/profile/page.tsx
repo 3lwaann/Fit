@@ -221,8 +221,8 @@ export default function ProfilePage() {
     <div className="pb-24">
       <PageHeader icon={UserRound} title="Your profile" subtitle="Every job check and tailored CV uses this. Keep it complete and correct." />
 
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)] lg:items-start lg:gap-5">
-        <div className="order-2 min-w-0 space-y-3 lg:order-none lg:space-y-4">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] lg:items-start lg:gap-6">
+        <div className="order-2 min-w-0 space-y-4 lg:order-none lg:space-y-6">
           {review && (
             <div className="flex gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
               <AlertTriangle className="mt-1 h-5 w-5 shrink-0 text-amber-500" />
