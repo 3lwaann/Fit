@@ -74,7 +74,7 @@ export function ProfileSections({
   );
 
   return (
-    <div className="space-y-3">
+    <div className="card divide-y divide-slate-100 overflow-hidden p-0">
       <Block
         icon={Globe}
         title="Contact and links"
@@ -265,23 +265,19 @@ export function Block({
   children: React.ReactNode;
 }) {
   return (
-    <section className={`card p-0 transition ${open ? "ring-1 ring-brand-100" : ""}`}>
-      <button className="flex w-full items-center gap-3 px-4 py-3 text-left sm:px-5 sm:py-4" onClick={onToggle} aria-expanded={open}>
-        <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${open ? "bg-brand-600 text-white" : "bg-brand-50 text-brand-600"}`}>
-          <Icon className="h-3.5 w-3.5" />
-        </span>
+    <section className={`transition ${open ? "bg-stone-50/60" : ""}`}>
+      <button className="flex w-full items-center gap-4 px-5 py-4 text-left hover:bg-stone-50 sm:px-6 sm:py-5" onClick={onToggle} aria-expanded={open}>
+        <Icon className={`h-3.5 w-3.5 shrink-0 ${open ? "text-brand-600" : "text-slate-500"}`} />
         <span className="min-w-0 flex-1">
-          <span className="block font-semibold text-slate-900">{title}</span>
-          <span className="block truncate text-xs text-slate-500">{hint}</span>
+          <span className="block text-sm font-semibold text-slate-900">{title}</span>
+          <span className="mt-1 block truncate text-xs text-slate-500">{hint}</span>
         </span>
-        {count > 0 ? (
-          <span className="rounded-full bg-emerald-50 px-2 py-1 text-xs font-semibold tabular-nums text-emerald-700">{count}</span>
-        ) : (
-          <span className="text-xs text-slate-500">Empty</span>
-        )}
-        <ChevronDown className={`h-5 w-5 shrink-0 text-slate-500 transition ${open ? "rotate-180" : ""}`} />
+        <span className={`w-12 text-right font-mono text-xs tabular-nums ${count > 0 ? "font-semibold text-emerald-700" : "text-slate-500"}`}>
+          {count > 0 ? count : "Empty"}
+        </span>
+        <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-slate-500 transition ${open ? "rotate-180" : ""}`} />
       </button>
-      {open && <div className="animate-fade-up border-t border-slate-100 px-4 py-3 sm:px-5 sm:py-4">{children}</div>}
+      {open && <div className="animate-fade-up px-5 pb-6 sm:px-6 sm:pl-[3.375rem]">{children}</div>}
     </section>
   );
 }

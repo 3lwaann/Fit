@@ -61,7 +61,7 @@ function StepCard({ data }: NodeProps<StepNode>) {
   const hidden = "!h-1 !w-1 !min-w-0 !border-0 !bg-transparent";
   return (
     <div
-      className={`animate-pop-in overflow-hidden rounded-xl border bg-white px-3 pb-3 pt-3 shadow-card transition hover:-translate-y-0.5 hover:shadow-lift ${
+      className={`animate-pop-in overflow-hidden rounded-lg border bg-white px-3 pb-3 pt-3 shadow-card transition hover:-translate-y-0.5 hover:shadow-lift ${
         data.branch ? "border-dashed border-slate-300" : "border-slate-200"
       }`}
       style={{ width: W, animationDelay: `${data.delay}ms` }}
@@ -286,7 +286,7 @@ function PhoneFlow({ s }: { s: Insights }) {
               </div>
             )}
             <div className="flex items-stretch gap-2">
-              <div className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-3 shadow-card">
+              <div className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 py-3 shadow-card">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold uppercase tracking-[0.07em] text-slate-500">{st.label}</span>
                   <Icon className={`h-3.5 w-3.5 ${t.text}`} />
@@ -302,7 +302,7 @@ function PhoneFlow({ s }: { s: Insights }) {
               {st.branch && (
                 <div className="flex w-[38%] shrink-0 items-center">
                   <span className="w-3 border-t-2 border-dashed" style={{ borderColor: TONES[st.branch.tone].line, opacity: 0.7 }} aria-hidden />
-                  <div className="min-w-0 flex-1 rounded-xl border border-dashed border-slate-300 bg-white px-3 py-2">
+                  <div className="min-w-0 flex-1 rounded-lg border border-dashed border-slate-300 bg-white px-3 py-2">
                     <div className="flex items-center justify-between gap-1">
                       <span className="text-xs font-semibold uppercase leading-tight tracking-[0.04em] text-slate-500">{st.branch.label}</span>
                       <st.branch.icon className={`h-3 w-3 shrink-0 ${TONES[st.branch.tone].text}`} />
@@ -340,7 +340,7 @@ export function PipelineFlow({ s }: { s: Insights }) {
       ) : (
       <div
         ref={box}
-        className={`overflow-hidden rounded-xl border border-slate-200 bg-stone-50 h-[236px]`}
+        className="h-[236px] overflow-hidden rounded-xl bg-stone-50"
         aria-label="Your application pipeline"
       >
         <ReactFlowProvider>
@@ -370,7 +370,7 @@ export function PipelineFlow({ s }: { s: Insights }) {
         </ReactFlowProvider>
       </div>
       )}
-      <div className={`mt-3 flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 ${vertical ? "hidden" : "flex"}`}>
+      <div className={`mt-4 flex-wrap items-center gap-x-6 gap-y-1 text-xs text-slate-500 ${vertical ? "hidden" : "flex"}`}>
         <span className="flex items-center gap-2">
           <span className="h-0.5 w-4 rounded bg-brand-600" /> Main path
         </span>
@@ -383,7 +383,7 @@ export function PipelineFlow({ s }: { s: Insights }) {
         <span>Thicker line = more applications</span>
       </div>
       {weak && (
-        <p className="mt-3 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-3 text-sm leading-relaxed text-slate-900">
+        <p className="mt-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-3 text-sm leading-relaxed text-slate-900">
           <Lightbulb className="mt-1 h-3.5 w-3.5 shrink-0 text-amber-500" />
           <span>
             <b className="font-semibold text-slate-900">Biggest drop:</b> {SHORT[weak.from.label] ?? weak.from.label} to{" "}

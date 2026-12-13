@@ -162,7 +162,8 @@ export default function AnalyzePage() {
       <PageHeader icon={ScanSearch} title="Analyze & Tailor" subtitle="See how well you fit a job, fix what's weak, and download a tailored resume." />
 
       {/* How it works */}
-      <ol className="mb-6 hidden gap-2 sm:grid sm:grid-cols-3">
+      {/* Three steps on one shared baseline, split by hairlines instead of boxes. */}
+      <ol className="mb-8 hidden border-y border-slate-200 sm:grid sm:grid-cols-3 sm:divide-x sm:divide-slate-200">
         {[
           [Link2, "Add the job", "Paste a link or the text"],
           [Sparkles, "See your fit", "Scores, quick wins and gaps"],
@@ -170,15 +171,14 @@ export default function AnalyzePage() {
         ].map(([Icon, title, text], i) => {
           const I = Icon as typeof Link2;
           return (
-            <li key={i} className="flex items-center gap-3 rounded-2xl border border-slate-100 bg-white px-4 py-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white">
-                <I className="h-3.5 w-3.5" />
-              </span>
+            <li key={i} className={`flex items-start gap-3 py-4 ${i ? "pl-6" : ""} pr-6`}>
+              <I className="mt-1 h-3.5 w-3.5 shrink-0 text-slate-500" />
               <div className="min-w-0">
                 <div className="text-sm font-semibold text-slate-900">
-                  {i + 1}. {title as string}
+                  <span className="mr-2 font-mono text-xs text-slate-500">0{i + 1}</span>
+                  {title as string}
                 </div>
-                <div className="truncate text-xs text-slate-500">{text as string}</div>
+                <div className="mt-1 truncate text-xs text-slate-500">{text as string}</div>
               </div>
             </li>
           );
@@ -186,7 +186,7 @@ export default function AnalyzePage() {
       </ol>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-6">
-        <div className="card relative space-y-5">
+        <div className="card relative space-y-6">
           {busy === "analyze" && <Progress step={step} />}
 
           {/* Resume status */}
@@ -203,12 +203,12 @@ export default function AnalyzePage() {
             </div>
           ) : (
             resume && (
-              <div className="flex items-center gap-2 rounded-xl bg-emerald-50/70 px-3 py-2 text-sm text-emerald-900">
+              <div className="flex items-center gap-2 text-sm text-slate-500">
                 <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
                 <span className="min-w-0 truncate">
-                  Using your <b className="font-semibold">profile</b>
+                  Using your <b className="font-semibold text-slate-900">profile</b>
                 </span>
-                <Link href="/profile" className="ml-auto shrink-0 font-semibold text-emerald-700 hover:text-emerald-900">
+                <Link href="/profile" className="ml-auto shrink-0 font-semibold text-brand-600 hover:underline">
                   Edit
                 </Link>
               </div>
@@ -345,25 +345,25 @@ export default function AnalyzePage() {
 
         {/* Past checks */}
         <aside className="card p-0 lg:sticky lg:top-20">
-          <div className="flex items-center justify-between px-5 pt-5">
-            <h2 className="font-semibold text-slate-900">Past checks</h2>
+          <div className="flex items-baseline justify-between px-5 pt-5 sm:px-6 sm:pt-6">
+            <h3>Past checks</h3>
             <span className="text-xs text-slate-500">{history.length}</span>
           </div>
           {history.length > 5 && (
-            <div className="relative mx-5 mt-3">
+            <div className="relative mx-5 mt-4 sm:mx-6">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
               <input className="input py-2 pl-8 text-sm" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search past checks" />
             </div>
           )}
           {history.length === 0 ? (
-            <div className="flex flex-col items-center px-5 pb-6 pt-4 text-center">
+            <div className="flex flex-col items-center px-6 pb-8 pt-6 text-center">
               <FileText className="h-8 w-8 text-slate-300" />
               <p className="mt-2 text-sm text-slate-500">Your checks show up here, with their tailored resumes.</p>
             </div>
           ) : (
-            <ul className="mt-2 max-h-[calc(100vh-14rem)] overflow-y-auto pb-2">
+            <ul className="mt-4 max-h-[calc(100vh-14rem)] divide-y divide-slate-100 overflow-y-auto border-t border-slate-100 pb-2">
               {shown.map((a) => (
-                <li key={a.id} className="group flex items-center gap-3 px-5 py-3 hover:bg-slate-50">
+                <li key={a.id} className="group flex items-center gap-3 px-5 py-3 hover:bg-slate-50 sm:px-6">
                   <CompanyLogo name={a.company || a.job_title} />
                   <Link href={`/analyze/${a.id}`} className="min-w-0 flex-1">
                     <div className="truncate text-sm font-semibold text-slate-900">{a.job_title || "Untitled role"}</div>

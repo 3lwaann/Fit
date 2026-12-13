@@ -6,7 +6,6 @@ import Link from "next/link";
 import {
   Award,
   BarChart3,
-  Briefcase,
   ChevronRight,
   ChevronDown,
   Flame,
@@ -17,7 +16,6 @@ import {
   Send,
   Sparkles,
   Target,
-  TrendingUp,
   Upload,
   Users,
 } from "lucide-react";
@@ -96,7 +94,7 @@ export default function DashboardPage() {
         : "Here's how your job search is going.";
 
   return (
-    <div className="space-y-3 lg:space-y-4">
+    <div className="space-y-4 lg:space-y-6">
       <PageHeader
         title={<Hello />}
         subtitle={mood}
@@ -111,7 +109,7 @@ export default function DashboardPage() {
         <div className="card text-sm text-slate-500">No applications in this period. Try a longer range.</div>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 sm:gap-3 lg:grid-cols-4 lg:gap-4">
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-6">
             <StatTile
               icon={Send}
               tone="brand"
@@ -157,7 +155,7 @@ export default function DashboardPage() {
             />
           </div>
 
-          <div className="grid gap-3 lg:grid-cols-3 lg:gap-4">
+          <div className="grid gap-4 lg:grid-cols-3 lg:gap-6">
             <TailorCard />
             <LatestReplies jobs={jobs} />
           </div>
@@ -171,14 +169,10 @@ export default function DashboardPage() {
             <ChevronDown className={`h-3.5 w-3.5 transition ${more ? "rotate-180" : ""}`} />
           </button>
 
-          <div className={`space-y-3 lg:space-y-4 ${more ? "" : "hidden md:block"}`}>
-          <div className="grid gap-3 lg:grid-cols-3 lg:gap-4">
+          <div className={`space-y-4 lg:space-y-6 ${more ? "" : "hidden md:block"}`}>
+          <div className="grid gap-4 lg:grid-cols-3 lg:gap-6">
             <ChartCard
-              title={
-                <>
-                  <Sparkles className="h-3.5 w-3.5 text-slate-500" /> Your pipeline
-                </>
-              }
+              title="Your pipeline"
               subtitle="Where your applications go."
               className="lg:col-span-2"
             >
@@ -206,23 +200,21 @@ function OddsCard({ s }: { s: Insights }) {
   return (
     <section className="card relative overflow-hidden">
       <div className="relative">
-        <h3 className="flex items-center gap-2">
-          <Target className="h-[1em] w-[1em] text-slate-500" /> Your odds
-        </h3>
+        <h3>Your odds</h3>
         {s.perInterview ? (
-          <div className="mt-2 flex flex-wrap items-baseline gap-x-2">
+          <div className="mt-6 flex flex-wrap items-baseline gap-x-2">
             <span className="figure animate-reveal text-4xl">
               1 in {s.perInterview}
             </span>
             <span className="text-sm text-slate-500">apps lands an interview</span>
           </div>
         ) : (
-          <p className="mt-2 text-sm text-slate-500">No interviews yet. Your odds show after the first one.</p>
+          <p className="mt-6 text-sm text-slate-500">No interviews yet. Your odds show after the first one.</p>
         )}
 
-        <div className="mt-4 rounded-lg border border-slate-100 p-3">
+        <div className="mt-6 border-t border-slate-100 pt-6">
           <div className="eyebrow">For every 50 applications</div>
-          <div className="mt-2 grid grid-cols-3 gap-2 text-center">
+          <div className="mt-3 grid grid-cols-3 gap-4">
             {(
               [
                 ["replies", per50(s.responseRate), "text-slate-900"],
@@ -238,11 +230,9 @@ function OddsCard({ s }: { s: Insights }) {
           </div>
         </div>
 
-        <div className="mt-4 flex items-center gap-2 text-sm font-semibold text-slate-900">
-          <TrendingUp className="h-3.5 w-3.5 text-slate-500" /> Next 30 days
-        </div>
+        <div className="eyebrow mt-6 border-t border-slate-100 pt-6">Next 30 days</div>
         {s.pace > 0 ? (
-          <p className="mt-1 text-sm leading-relaxed text-slate-500">
+          <p className="mt-3 max-w-[48ch] text-sm leading-relaxed text-slate-500">
             At <b className="text-slate-900">{s.pace}/week</b>, expect about <b className="text-slate-900">{s.forecast.apps} apps</b> and{" "}
             <b className="text-slate-900">
               {s.forecast.interviews} interview{s.forecast.interviews === 1 ? "" : "s"}
@@ -260,9 +250,9 @@ function OddsCard({ s }: { s: Insights }) {
             )}
           </p>
         ) : (
-          <p className="mt-1 text-sm text-slate-500">No applications in the last 4 weeks. Add some to see a forecast.</p>
+          <p className="mt-3 text-sm text-slate-500">No applications in the last 4 weeks. Add some to see a forecast.</p>
         )}
-        <p className="mt-3 text-xs text-slate-500">Based on your own history. Not a guarantee.</p>
+        <p className="mt-4 text-xs text-slate-500">Based on your own history. Not a guarantee.</p>
       </div>
     </section>
   );
@@ -300,11 +290,9 @@ function RolesCard({ s }: { s: Insights }) {
 
   return (
     <section className="card">
-      <div className="mb-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="flex items-center gap-2 font-semibold text-slate-900">
-            <Briefcase className="h-[1em] w-[1em] text-slate-500" /> Roles you apply to
-          </h3>
+      <div className="mb-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h3>Roles you apply to</h3>
           <div className="flex items-center gap-2 text-xs text-slate-500">
             <span>Show as</span>
             <Segmented value={show} options={SHOW} onChange={setShow} />
@@ -382,24 +370,10 @@ function Breakdown({ s }: { s: Insights }) {
 
   return (
     <section className="card">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h3 className="flex items-center gap-2 font-semibold text-slate-900">
-          <BarChart3 className="h-[1em] w-[1em] text-slate-500" /> Breakdown
-        </h3>
-        <div className="-mx-1 flex gap-1 overflow-x-auto px-1" role="tablist">
-          {TABS.map((t) => (
-            <button
-              key={t.value}
-              role="tab"
-              aria-selected={tab === t.value}
-              onClick={() => setTab(t.value)}
-              className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition ${
-                tab === t.value ? "bg-slate-900 text-white" : "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <h3>Breakdown</h3>
+        <div className="-mx-1 overflow-x-auto px-1">
+          <Segmented value={tab} options={TABS} onChange={setTab} />
         </div>
       </div>
 
@@ -480,13 +454,11 @@ function Empty({ text = "No data for this period" }: { text?: string }) {
 
 function TailorCard() {
   return (
-    <section className="card flex flex-col justify-between gap-3 border-brand-700 bg-brand-600 text-white">
+    <section className="card flex flex-col justify-between gap-6 border-brand-600 bg-brand-600 text-white">
       <div>
-        <div className="text-xs font-semibold uppercase tracking-[0.07em] text-slate-500">Analyze & Tailor</div>
-        <h3 className="mt-2 font-display text-xl font-bold leading-tight tracking-[-0.03em] !text-white">
-          Found a job?
-        </h3>
-        <p className="mt-1 text-sm text-slate-300">Paste the link. See your fit and get a tailored CV in a minute.</p>
+        <div className="eyebrow !text-slate-300">Analyze & Tailor</div>
+        <h3 className="mt-3 !text-white">Found a job?</h3>
+        <p className="mt-2 max-w-[40ch] text-sm leading-relaxed text-slate-300">Paste the link. See your fit and get a tailored CV in a minute.</p>
       </div>
       <Link href="/analyze" className="btn tap w-full bg-white text-slate-900 hover:bg-slate-100 active:scale-[0.98]">
         <Sparkles className="h-3.5 w-3.5" /> Analyze & Tailor
@@ -511,22 +483,20 @@ function LatestReplies({ jobs }: { jobs: Job[] }) {
     .slice(0, 4);
   return (
     <section className="card lg:col-span-2">
-      <div className="mb-2 flex items-center justify-between">
-        <h3 className="flex items-center gap-2 font-semibold text-slate-900">
-          <MessageSquareReply className="h-[1em] w-[1em] text-slate-500" /> Latest replies
-        </h3>
-        <Link href="/tracker" className="text-xs font-semibold text-brand-600 hover:underline">
+      <div className="mb-4 flex items-baseline justify-between gap-4">
+        <h3>Latest replies</h3>
+        <Link href="/tracker" className="text-sm font-semibold text-brand-600 hover:underline">
           All jobs
         </Link>
       </div>
       {list.length === 0 ? (
         <p className="py-6 text-center text-sm text-slate-500">No replies yet. They show up here when you update a job.</p>
       ) : (
-        <ul className="-mx-2 divide-y divide-slate-100">
+        <ul className="divide-y divide-slate-100 border-t border-slate-100">
           {list.map((j) => {
             const label = j.response !== "No response" ? j.response : j.stage;
             return (
-              <li key={j.id} className="flex items-center gap-3 px-2 py-2">
+              <li key={j.id} className="flex items-center gap-3 py-3">
                 <CompanyLogo name={j.company} link={j.link} location={j.location} />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-semibold text-slate-900">{j.company || "Unknown company"}</div>

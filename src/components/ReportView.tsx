@@ -70,7 +70,7 @@ function Tabs<T extends string>({
   tabs: { value: T; label: string; count?: number | string; tone?: string }[];
 }) {
   return (
-    <div className="-mx-1 flex gap-1 overflow-x-auto border-b border-slate-100 px-1" role="tablist">
+    <div className="flex gap-6 overflow-x-auto border-b border-slate-100" role="tablist">
       {tabs.map((t) => {
         const on = t.value === value;
         return (
@@ -79,7 +79,7 @@ function Tabs<T extends string>({
             role="tab"
             aria-selected={on}
             onClick={() => onChange(t.value)}
-            className={`-mb-px flex items-center gap-2 whitespace-nowrap border-b-2 px-3 py-3 text-sm font-semibold transition ${
+            className={`-mb-px flex items-center gap-2 whitespace-nowrap border-b-2 py-4 text-sm font-semibold transition ${
               on ? "border-brand-600 text-brand-600" : "border-transparent text-slate-500 hover:text-slate-900"
             }`}
           >
@@ -160,15 +160,15 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
   const docBusy = busy === (docTab === "resume" ? "rewrite" : "cover-letter");
 
   return (
-    <div className="space-y-5">
-      {/* ── Summary ─────────────────────────────────────────────────────── */}
+    <div className="space-y-4 lg:space-y-6">
+      {/* ── Summary: who and what on top, the four scores in one strip below ── */}
       <div className="card">
-        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center">
+        <div>
           <div className="min-w-0">
             <div className="flex items-center gap-3">
               <CompanyLogo name={company || jobTitle} link={analysis.source_url ?? undefined} size={44} />
               <div className="min-w-0">
-                <h2 className="truncate font-display text-xl font-bold tracking-tight text-slate-900">{jobTitle || "Untitled role"}</h2>
+                <h2 className="truncate font-display text-xl font-bold tracking-[-0.02em] text-slate-900">{jobTitle || "Untitled role"}</h2>
                 <div className="flex items-center gap-2 text-sm text-slate-500">
                   <span className="truncate">{company || "No company"}</span>
                   {analysis.source_url && (
@@ -180,16 +180,16 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
               </div>
             </div>
             {verdict ? (
-              <div className={`mt-4 rounded-xl border-l-4 ${lvl.border} ${lvl.bg} px-4 py-3`}>
+              <div className={`mt-6 max-w-[72ch] rounded-lg border-l-4 ${lvl.border} ${lvl.bg} px-4 py-3`}>
                 <div className={`font-semibold ${lvl.text}`}>{verdict.headline}</div>
                 <p className="mt-1 text-sm text-slate-900">{verdict.reasoning}</p>
               </div>
             ) : (
               <p className="mt-3 text-sm text-slate-500">{report.oneLineRead}</p>
             )}
-            {verdict && report.oneLineRead && <p className="mt-2 text-sm text-slate-500">{report.oneLineRead}</p>}
+            {verdict && report.oneLineRead && <p className="mt-3 max-w-[72ch] text-sm text-slate-500">{report.oneLineRead}</p>}
           </div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:w-[440px]">
+          <div className="mt-6 grid grid-cols-2 gap-y-6 border-t border-slate-100 pt-6 sm:grid-cols-4 sm:divide-x sm:divide-slate-100 [&>*]:px-0 sm:[&>*:not(:first-child)]:pl-6 sm:[&>*]:pr-6">
             <ScoreGauge compact value={score.fit} title="Your fit" />
             {report.ats && <ScoreGauge compact value={report.ats.score} title="ATS score" />}
             {ceiling && <ScoreGauge compact value={ceiling.fit} title="Possible fit" subtitle="after tailoring" />}
@@ -220,9 +220,9 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
       {err && <div className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{err}</div>}
 
       {/* ── Two columns: what to fix | your documents ──────────────────── */}
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-start">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-start lg:gap-6">
         <section className="card p-0">
-          <div className="px-5 pt-3">
+          <div className="px-5 sm:px-6">
             <Tabs
               value={fixTab}
               onChange={setFixTab}
@@ -230,11 +230,11 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
                 { value: "wins", label: "Quick wins", count: actionable.length },
                 { value: "gaps", label: "Gaps", count: realGaps.length, tone: realGaps.length ? "bg-red-50 text-red-600" : undefined },
                 ...(report.ats ? [{ value: "keywords" as FixTab, label: "Keywords", count: `${report.ats.keywordScore}%` }] : []),
-                { value: "all", label: "All requirements", count: report.matches.length },
+                { value: "all", label: "All", count: report.matches.length },
               ]}
             />
           </div>
-          <div className="max-h-none p-5 lg:max-h-[calc(100vh-9rem)] lg:overflow-y-auto">
+          <div className="max-h-none p-5 sm:p-6 lg:max-h-[calc(100vh-9rem)] lg:overflow-y-auto">
             {fixTab === "wins" && <QuickWins items={actionable} />}
             {fixTab === "gaps" && <Gaps gaps={realGaps} subjective={subjective} />}
             {fixTab === "keywords" && report.ats && <AtsSection ats={report.ats} />}
@@ -243,7 +243,7 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
         </section>
 
         <section ref={docs} className="card scroll-mt-20 p-0 lg:sticky lg:top-20">
-          <div className="flex flex-wrap items-end justify-between gap-2 px-5 pt-3">
+          <div className="flex flex-wrap items-end justify-between gap-2 px-5 sm:px-6">
             <div className="min-w-0 flex-1">
               <Tabs
                 value={docTab}
@@ -258,7 +258,7 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
               />
             </div>
           </div>
-          <div className="p-5">
+          <div className="p-5 sm:p-6">
             {docBusy ? (
               <div className="flex h-[60vh] flex-col items-center justify-center gap-3 rounded-xl bg-slate-50 text-center">
                 <Spinner className="h-6 w-6 text-brand-600" />
@@ -495,16 +495,16 @@ function QuickWins({ items }: { items: { requirement: string; suggestion: string
   if (items.length === 0) return <p className="text-sm text-slate-500">Nothing to add. Your strong matches already show.</p>;
   return (
     <>
-      <p className="mb-3 flex items-center gap-2 text-xs text-slate-500">
+      <p className="mb-4 flex items-center gap-2 text-xs text-slate-500">
         <Lightbulb className="h-3.5 w-3.5 text-amber-500" /> Things you already have but don&apos;t show well. Tailoring fixes these.
       </p>
-      <ul className="space-y-3">
+      <ul className="divide-y divide-slate-100 border-t border-slate-100">
         {items.map((s, i) => (
-          <li key={i} className="rounded-xl border border-slate-100 bg-slate-50/60 p-4 text-sm">
+          <li key={i} className="py-4 text-sm">
             <div className="font-semibold text-slate-900">{s.requirement}</div>
             <div className="mt-1 text-slate-500">{s.suggestion}</div>
             {s.basedOnEvidence.length > 0 && (
-              <div className="mt-2 border-l-2 border-slate-200 pl-3 text-xs italic text-slate-500">
+              <div className="mt-3 border-l-2 border-slate-200 pl-3 text-xs italic text-slate-500">
                 {s.basedOnEvidence.map((e, j) => (
                   <div key={j}>&ldquo;{e}&rdquo;</div>
                 ))}
@@ -519,17 +519,17 @@ function QuickWins({ items }: { items: { requirement: string; suggestion: string
 
 function Gaps({ gaps, subjective }: { gaps: { requirement: string; reasoning: string; type: string }[]; subjective: string[] }) {
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div>
-        <p className="mb-2 text-xs text-slate-500">
+        <p className="mb-4 text-xs text-slate-500">
           Your resume has no proof of these. A rewrite can&apos;t fix them. Build the skill, or mention related work in a cover letter.
         </p>
         {gaps.length === 0 ? (
           <p className="text-sm text-emerald-700">No real gaps. Nice.</p>
         ) : (
-          <ul className="space-y-2">
+          <ul className="divide-y divide-slate-100 border-t border-slate-100">
             {gaps.map((g, i) => (
-              <li key={i} className="flex items-start gap-3 rounded-xl bg-red-50/60 p-3 text-sm">
+              <li key={i} className="flex items-start gap-3 py-4 text-sm">
                 <X className="mt-1 h-3.5 w-3.5 shrink-0 text-red-500" />
                 <div className="min-w-0">
                   <div className="font-semibold text-slate-900">
@@ -544,7 +544,7 @@ function Gaps({ gaps, subjective }: { gaps: { requirement: string; reasoning: st
       </div>
       {subjective.length > 0 && (
         <div>
-          <div className="mb-1 text-xs font-semibold uppercase text-slate-500">Judged at interview, not scored</div>
+          <div className="eyebrow mb-3">Judged at interview, not scored</div>
           <ul className="flex flex-wrap gap-2">
             {subjective.map((t, i) => (
               <li key={i} className="rounded-lg bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-500">
