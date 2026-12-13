@@ -47,25 +47,17 @@ const SORTS: { value: string; label: string }[] = [
 /** A job's fit: the score from a full check when there is one, else the quick estimate. */
 type Fit = { score: number; label: FitLabel; exact: boolean; reason: string };
 const FIT_STYLE: Record<FitLabel, string> = {
-  High: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-  Moderate: "bg-amber-50 text-amber-700 ring-amber-200",
-  Low: "bg-slate-100 text-slate-600 ring-slate-200",
+  High: "bg-emerald-50 text-emerald-700",
+  Moderate: "bg-amber-50 text-amber-700",
+  Low: "bg-slate-100 text-slate-600",
 };
 
-function FitBadge({ fit, noResume }: { fit?: Fit; noResume?: boolean }) {
-  if (!fit)
-    return (
-      <span className="text-xs text-slate-400" title={noResume ? "Add your resume on the Profile page to see fit." : "The job title is too general to score."}>
-        n/a
-      </span>
-    );
+/** The quick fit estimate, in the same chip style as a checked job's "Fit 72". */
+function EstimateChip({ fit }: { fit?: Fit }) {
+  if (!fit || fit.exact) return null;
   return (
-    <span
-      className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[12px] font-semibold tabular-nums ring-1 ring-inset ${FIT_STYLE[fit.label]}`}
-      title={fit.reason}
-    >
-      {fit.score}
-      {!fit.exact && <span className="font-sans text-[10px] font-medium opacity-70">est.</span>}
+    <span className={`shrink-0 rounded px-1.5 text-[11px] font-medium ${FIT_STYLE[fit.label]}`} title={fit.reason}>
+      Fit {fit.score} est.
     </span>
   );
 }
@@ -174,7 +166,7 @@ function TailoredChip({ check }: { check?: AnalysisSummary }) {
       className="shrink-0 rounded bg-brand-50 px-1.5 text-[11px] font-medium text-brand-700 hover:bg-brand-100"
       title={extra ? `Tailored. ${extra} item${extra === 1 ? "" : "s"} added from your Master Profile.` : `Checked: fit ${check.fit}`}
     >
-      {extra ? `Tailored · +${extra}` : "Checked"}
+      {extra ? `Tailored · +${extra}` : `Fit ${Math.round(Number(check.fit))}`}
     </Link>
   );
 }
@@ -478,10 +470,9 @@ export default function TrackerPage() {
             <>
               {/* Desktop table */}
               <div className="card hidden overflow-x-auto p-0 md:block">
-                <table className="w-full min-w-[800px] table-fixed text-sm">
+                <table className="w-full min-w-[720px] table-fixed text-sm">
                   <colgroup>
                     <col />
-                    <col className="w-[5.5rem]" />
                     <col className="w-[8.5rem]" />
                     <col className="hidden w-[8.5rem] lg:table-column" />
                     <col className="w-[11.5rem]" />
@@ -491,7 +482,6 @@ export default function TrackerPage() {
                   <thead className="bg-slate-50/80">
                     <tr className="text-left text-xs font-semibold text-slate-500">
                       <SortHeader label="Company" k="company" sort={sort} onSort={toggleSort} />
-                      <SortHeader label="Fit" k="fit" sort={sort} onSort={toggleSort} />
                       <SortHeader label="Applied" k="date" sort={sort} onSort={toggleSort} />
                       <SortHeader label="Source" k="source" sort={sort} onSort={toggleSort} className="hidden lg:table-cell" />
                       <SortHeader label="Response" k="response" sort={sort} onSort={toggleSort} />
@@ -521,6 +511,7 @@ export default function TrackerPage() {
                                     <span className="shrink-0 rounded bg-amber-50 px-1.5 text-[11px] font-medium text-amber-700">Not applied</span>
                                   )}
                                   <TailoredChip check={checks.get(checkKey(j.company, j.job_title))} />
+                                  <EstimateChip fit={fits.get(j.id)} />
                                 </div>
                                 <div className="flex min-w-0 items-center gap-2 text-xs text-slate-500">
                                   <span className="truncate" title={j.job_title}>{j.job_title}</span>
@@ -533,9 +524,6 @@ export default function TrackerPage() {
                                 </div>
                               </div>
                             </div>
-                          </td>
-                          <td className="px-4 py-3">
-                            <FitBadge fit={fits.get(j.id)} noResume={!profile} />
                           </td>
                           <td className="whitespace-nowrap px-4 py-3">
                             <div className="text-slate-700">{w.date}</div>
@@ -571,6 +559,7 @@ export default function TrackerPage() {
                           <span className="flex items-center gap-1.5">
                             <span className="truncate text-sm font-semibold text-slate-900">{j.company || "Unknown company"}</span>
                             <TailoredChip check={checks.get(checkKey(j.company, j.job_title))} />
+                            <EstimateChip fit={fits.get(j.id)} />
                           </span>
                           <span className="block truncate text-xs text-slate-500">{j.job_title}</span>
                         </span>
@@ -579,10 +568,7 @@ export default function TrackerPage() {
                             <span className={`h-1.5 w-1.5 rounded-full ${DOT[label] ?? "bg-slate-300"}`} />
                             {label === "Called for interview" ? "Interview" : label}
                           </span>
-                          <span className="flex items-center gap-1.5 text-[11px] text-slate-400">
-                            {fits.get(j.id) && <FitBadge fit={fits.get(j.id)} />}
-                            {w.ago || w.date}
-                          </span>
+                          <span className="text-[11px] text-slate-400">{w.ago || w.date}</span>
                         </span>
                       </button>
                     </li>
