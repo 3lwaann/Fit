@@ -324,7 +324,7 @@ export default function AnalyzePage() {
           )}
 
           {err && <div className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{err}</div>}
-          <button className="btn-primary w-full py-4 text-base" onClick={analyze} disabled={busy !== null || !ready}>
+          <button className="btn-accent w-full py-4 text-base" onClick={analyze} disabled={busy !== null || !ready}>
             <Sparkles className="h-5 w-5" /> Analyze my fit
           </button>
           {!ready && !noResume && (

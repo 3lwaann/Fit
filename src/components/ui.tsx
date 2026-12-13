@@ -9,9 +9,9 @@ export function Logo({ size = 32 }: { size?: number }) {
   return (
     <span className="inline-flex items-center gap-2">
       <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden>
-        <rect width="32" height="32" rx="8" fill="#1b2a4a" />
+        <rect width="32" height="32" rx="8" fill="#2e3250" />
         <path d="M18.5 8.5v10a4.75 4.75 0 0 1-9.5 0" fill="none" stroke="white" strokeWidth="3.2" strokeLinecap="round" />
-        <circle cx="23.5" cy="8.5" r="2.3" fill="#34d399" />
+        <circle cx="23.5" cy="8.5" r="2.3" fill="#ff6b1a" />
       </svg>
       <span className="font-display text-lg font-bold tracking-[-0.03em] text-slate-900">JobTrak</span>
     </span>
@@ -82,7 +82,7 @@ export function Segmented<T extends string>({
   onChange: (v: T) => void;
 }) {
   return (
-    <div className="inline-flex rounded-full bg-slate-100 p-1" role="tablist">
+    <div className="inline-flex rounded-full bg-slate-900/[0.06] p-1" role="tablist">
       {options.map((o) => (
         <button
           key={o.value}

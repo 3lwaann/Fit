@@ -18,16 +18,16 @@ const config: Config = {
     },
     // Weights: regular and semibold for reading text; bold only with the display font.
     fontWeight: { normal: "400", medium: "600", semibold: "600", bold: "700" },
-    // Corners: 8 for small things, 16 for cards and sheets, full for pills.
+    // Corners: 8 for small things, 20 for cards and sheets, full for pills.
     borderRadius: {
       none: "0",
       sm: "8px",
       DEFAULT: "8px",
       md: "8px",
       lg: "8px",
-      xl: "16px",
-      "2xl": "16px",
-      "3xl": "16px",
+      xl: "20px",
+      "2xl": "20px",
+      "3xl": "20px",
       full: "9999px",
       inherit: "inherit",
     },
@@ -37,27 +37,61 @@ const config: Config = {
         display: ["var(--font-display)", "ui-sans-serif", "system-ui", "sans-serif"],
         mono: ["var(--font-mono)", "ui-monospace", "SFMono-Regular", "monospace"],
       },
+      // 60/30/10 palette.
+      // 60: Starlight Aluminium, the warm light gray of pages and surfaces.
+      // 30: Slate Indigo, for text, navigation and dark panels.
+      // 10: Tangelo Flash (#FF6B1A), only for the main action and small highlights.
       colors: {
-        // One accent color for the whole app.
-        brand: {
-          50: "#f1f4f9",
-          100: "#e2e8f2",
-          200: "#c5d0e3",
-          300: "#9aaccc",
-          400: "#6b80a8",
-          500: "#3d5283",
-          600: "#1b2a4a",
-          700: "#141f38",
-          800: "#0f182c",
-          900: "#0a101f",
+        alu: {
+          50: "#faf9f7",
+          100: "#f2f0ec",
+          200: "#e9e6e0",
+          300: "#dcd8d0",
+          400: "#c4bfb5",
         },
+        brand: {
+          50: "#f0f1f6",
+          100: "#e1e3ed",
+          200: "#c3c6d9",
+          300: "#9a9fbb",
+          400: "#6c7296",
+          500: "#474d72",
+          600: "#2e3250",
+          700: "#252942",
+          800: "#1c1f33",
+          900: "#141625",
+        },
+        accent: {
+          50: "#fff4ed",
+          100: "#ffe4d3",
+          200: "#ffc6a3",
+          300: "#ffa06b",
+          400: "#ff8540",
+          500: "#ff6b1a",
+          600: "#e8590b",
+          700: "#c0460a",
+        },
+        // Grays tuned to sit between aluminium and indigo: warm hairlines, indigo text.
+        slate: {
+          50: "#f6f5f2",
+          100: "#eceae5",
+          200: "#dfdcd5",
+          300: "#b8b5b0",
+          400: "#8e8f9c",
+          500: "#666a80",
+          600: "#4c5068",
+          700: "#3a3d55",
+          800: "#2c2f45",
+          900: "#22253a",
+        },
+        stone: { 50: "#f2f0ec" },
       },
       // One shadow style for cards, modals and popovers.
       boxShadow: {
-        card: "0 1px 2px rgba(15, 23, 42, 0.04)",
-        sm: "0 1px 2px rgba(15, 23, 42, 0.04)",
-        DEFAULT: "0 1px 2px rgba(15, 23, 42, 0.04)",
-        lift: "0 12px 32px -12px rgba(15, 23, 42, 0.22)",
+        card: "0 1px 2px rgba(34, 37, 58, 0.05)",
+        sm: "0 1px 2px rgba(34, 37, 58, 0.05)",
+        DEFAULT: "0 1px 2px rgba(34, 37, 58, 0.05)",
+        lift: "0 12px 32px -12px rgba(34, 37, 58, 0.25)",
       },
       keyframes: {
         "fade-up": { from: { opacity: "0", transform: "translateY(6px)" }, to: { opacity: "1", transform: "none" } },
@@ -66,7 +100,7 @@ const config: Config = {
         "grow-x": { from: { transform: "scaleX(0)" }, to: { transform: "scaleX(1)" } },
         draw: { from: { strokeDasharray: "1", strokeDashoffset: "1" }, to: { strokeDasharray: "1", strokeDashoffset: "0" } },
         float: { "0%, 100%": { transform: "translateY(0)" }, "50%": { transform: "translateY(-4px)" } },
-        pulse1: { "0%": { transform: "scale(1)", boxShadow: "0 0 0 0 rgba(27,42,74,0.35)" }, "40%": { transform: "scale(1.06)" }, "100%": { transform: "scale(1)", boxShadow: "0 0 0 10px rgba(27,42,74,0)" } },
+        pulse1: { "0%": { transform: "scale(1)", boxShadow: "0 0 0 0 rgba(255,107,26,0.35)" }, "40%": { transform: "scale(1.06)" }, "100%": { transform: "scale(1)", boxShadow: "0 0 0 10px rgba(255,107,26,0)" } },
         reveal: { from: { clipPath: "inset(0 0 100% 0)", transform: "translateY(0.3em)" }, to: { clipPath: "inset(0 0 0 0)", transform: "none" } },
         "reveal-x": { from: { clipPath: "inset(0 100% 0 0)" }, to: { clipPath: "inset(0 0 0 0)" } },
         "sheet-up": { from: { transform: "translateY(100%)" }, to: { transform: "none" } },
