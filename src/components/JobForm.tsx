@@ -213,7 +213,7 @@ export function JobForm({
       )}
 
       <div className="flex items-center gap-3">
-        <CompanyLogo name={value.company} link={value.link} size={40} />
+        <CompanyLogo name={value.company} link={value.link} location={value.location} size={40} />
         <div className="grid flex-1 gap-3 sm:grid-cols-2">
           {field("company", "Company", { placeholder: "Acme", autoFocus: mode === "manual" && !editing })}
           {field("job_title", "Job title", { placeholder: "Data Analyst" })}

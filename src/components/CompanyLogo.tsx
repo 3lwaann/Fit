@@ -5,8 +5,8 @@ import { useLogo } from "@/lib/logoCache";
 // Company logo, found once (company site, LinkedIn) and saved, so it isn't
 // looked up again. Shows the first letter until a logo is found, or if none exists.
 
-export function CompanyLogo({ name, link, size = 32 }: { name: string; link?: string; size?: number }) {
-  const logo = useLogo(name || "", link);
+export function CompanyLogo({ name, link, location, size = 32 }: { name: string; link?: string; location?: string; size?: number }) {
+  const logo = useLogo(name || "", link, location);
   const letter = (name.trim()[0] ?? "?").toUpperCase();
   const box = { width: size, height: size };
 
