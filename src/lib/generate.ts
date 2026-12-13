@@ -3,6 +3,8 @@ import { borrowedTerms, dropUnknownSkills, summaryText, unchangedShare, unknownS
 import type { AnalysisReport, UsageInfo } from "./types";
 import { claimableTitles, fixIdentity, identityProblems, unbackedRoleWords } from "./identity";
 import { noEmDash, withMandate } from "./mandate";
+import { orderForJob } from "./tailorOrder";
+import { extractKeywords } from "./ats";
 import { bankToPrompt, detectBankUsed, isBankEmpty, type BankUsed, type MasterProfile } from "./bank";
 
 const BANK_RULES = `
@@ -180,7 +182,9 @@ export async function generateRewrite(
   // Skills the profile doesn't back are removed in code, whatever the model wrote.
   const clean = (t: string) => dropUnknownSkills(facts, t);
   // Last safety net: a false job title is taken out of the titles line and summary.
-  const safe = (t: string) => noEmDash(fixIdentity(facts, resumeText, t, jobTitle));
+  // Then, with no AI, the job's words decide the order of bullets and skills.
+  const jobTerms = [...(report.ats?.matched ?? []), ...extractKeywords(jdText, 30)].filter((k) => !jobOnly.includes(k));
+  const safe = (t: string) => orderForJob(noEmDash(fixIdentity(facts, resumeText, t, jobTitle)), jobTerms);
   const problemsOf = (t: string) => {
     const check = validateRewrite(facts, t);
     const borrowed = borrowedTerms(facts, t, jobOnly);
@@ -216,7 +220,9 @@ export async function generateRewrite(
   const secondText = clean(second.data);
   const p2 = problemsOf(secondText);
   const usage = mergeUsage([first.usage, second.usage]);
-  // Prefer an attempt with no fact problems.
+  // Prefer an attempt with no fact problems; when both are clean, the one that changed more.
+  if (p1.violations.length === 0 && p2.violations.length === 0 && unchangedShare(resumeText, firstText) < unchangedShare(resumeText, secondText))
+    return { text: safe(firstText), usage, violations: [], valid: true, bankUsed: used(firstText) };
   if (p2.violations.length === 0) return { text: safe(secondText), usage, violations: [], valid: true, bankUsed: used(secondText) };
   if (p1.violations.length === 0) return { text: safe(firstText), usage, violations: [], valid: true, bankUsed: used(firstText) };
   // Both had problems. If the only problem was a false title, the safety net fixes it.
