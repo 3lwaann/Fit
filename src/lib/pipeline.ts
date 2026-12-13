@@ -1,5 +1,6 @@
 import { Type, type Schema } from "@google/genai";
 import { callStructured } from "./llm";
+import { withMandate } from "./mandate";
 import {
   computeScore,
   finalizeFit,
@@ -189,7 +190,7 @@ export async function analyzeJd(
     requirements: AnalyzedRequirement[];
     suggestions: Suggestion[];
   }>({
-    system: ANALYSIS_SYSTEM,
+    system: withMandate("analysis", ANALYSIS_SYSTEM),
     user: `Job description:\n"""\n${jdText}\n"""\n\nCandidate resume:\n"""\n${resumeText}\n"""\n\nReturn the consolidated requirements (no more than ${MAX_REQUIREMENTS}, each with a verdict + cited evidence) and suggestions for the closeable partials.`,
     responseSchema: ANALYSIS_SCHEMA,
     maxTokens: 8192,

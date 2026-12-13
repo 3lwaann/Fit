@@ -2,6 +2,7 @@ import { callText, mergeUsage } from "./llm";
 import { borrowedTerms, dropUnknownSkills, summaryText, unchangedShare, unknownSkills, validateRewrite, type RewriteViolation } from "./rewriteGuard";
 import type { AnalysisReport, UsageInfo } from "./types";
 import { claimableTitles, fixIdentity, identityProblems, unbackedRoleWords } from "./identity";
+import { noEmDash, withMandate } from "./mandate";
 import { bankToPrompt, detectBankUsed, isBankEmpty, type BankUsed, type MasterProfile } from "./bank";
 
 const BANK_RULES = `
@@ -141,9 +142,9 @@ export async function generateRewrite(
   bankUsed: BankUsed | null;
 }> {
   const bankText = bank && !isBankEmpty(bank) ? bankToPrompt(bank) : "";
-  const system = `You are an expert career coach and resume writer. You tailor resumes to job openings, strictly from the candidate's own data.\n\n${GROUNDING}\n\n${TAILOR_RULES}${
+  const system = withMandate("cv", `You are an expert career coach and resume writer. You tailor resumes to job openings, strictly from the candidate's own data.\n\n${GROUNDING}\n\n${TAILOR_RULES}${
     bankText ? `\n\n${BANK_RULES}` : ""
-  }\n\n${ATS_FORMAT}`;
+  }\n\n${ATS_FORMAT}`);
   // Facts the rewrite may use: the resume, plus the Master Profile when there is one.
   const facts = bankText ? `${resumeText}\n\n${bankText}` : resumeText;
   const maxWords = bankText ? Math.max(800, Math.round(words(resumeText) * 1.3)) : Infinity;
@@ -179,7 +180,7 @@ export async function generateRewrite(
   // Skills the profile doesn't back are removed in code, whatever the model wrote.
   const clean = (t: string) => dropUnknownSkills(facts, t);
   // Last safety net: a false job title is taken out of the titles line and summary.
-  const safe = (t: string) => fixIdentity(facts, resumeText, t, jobTitle);
+  const safe = (t: string) => noEmDash(fixIdentity(facts, resumeText, t, jobTitle));
   const problemsOf = (t: string) => {
     const check = validateRewrite(facts, t);
     const borrowed = borrowedTerms(facts, t, jobOnly);
@@ -259,23 +260,23 @@ export async function generateCoverLetter(
     ? `\n\nMaster Profile (more true facts from the candidate; use at most one or two items that fit this job best):\n"""\n${bankText}\n"""`
     : "";
   const { data, usage } = await callText({
-    system: `You write a concise, honest cover letter grounded only in the candidate's real resume${bankText ? " and Master Profile" : ""}.\n\n${GROUNDING}\n\nThe letter should connect the candidate's genuine strengths to the role's needs, acknowledge fit honestly, and avoid generic filler. ~250-350 words. Never say the candidate is, or has worked as, the role they are applying for unless the resume shows that exact job.`,
+    system: withMandate("cover", `You write a concise, honest cover letter grounded only in the candidate's real resume${bankText ? " and Master Profile" : ""}.\n\n${GROUNDING}\n\nThe letter should connect the candidate's genuine strengths to the role's needs, acknowledge fit honestly, and avoid generic filler. ~250-350 words. Never say the candidate is, or has worked as, the role they are applying for unless the resume shows that exact job.`),
     user: `Role: ${jobTitle || "(unspecified)"} at ${company || "(unspecified)"}${
       report.ats?.missing.length ? `\n\nJob words the candidate does NOT have (do not claim them): ${report.ats.missing.join(", ")}` : ""
     }\n\nJob description:\n"""\n${jdText}\n"""\n\nHow the candidate matches the job:\n"""\n${matchBrief(report) || "(see full resume)"}\n"""\n\nResume (source of truth):\n"""\n${resumeText}\n"""${extra}\n\nWrite the cover letter as plain text.`,
     maxTokens: 2000,
     temperature: 0.3,
   });
-  return { text: data, usage };
+  return { text: noEmDash(data), usage };
 }
 
 /** A profile summary written from the profile alone, with the Present + Past + Future formula. */
 export async function generateSummary(profileText: string, target: string): Promise<{ text: string; usage: UsageInfo }> {
   const { data, usage } = await callText({
-    system: `You write the profile summary (personal brand statement) at the top of a resume.\n\n${GROUNDING}\n\n${SUMMARY_RULES}\n\nReturn only the summary paragraph as plain text. No heading, no quotes.`,
+    system: withMandate("summary", `You write the profile summary (personal brand statement) at the top of a resume.\n\n${GROUNDING}\n\n${SUMMARY_RULES}\n\nReturn only the summary paragraph as plain text. No heading, no quotes.`),
     user: `${target.trim() ? `Roles the candidate is aiming for: ${target.trim()}\n\n` : ""}Candidate profile (the only source of facts):\n"""\n${profileText.slice(0, 20_000)}\n"""`,
     maxTokens: 600,
     temperature: 0.3,
   });
-  return { text: data.replace(/^["'\s]+|["'\s]+$/g, "").replace(/^(summary|profile)\s*:?\s*/i, ""), usage };
+  return { text: noEmDash(data).replace(/^["'\s]+|["'\s]+$/g, "").replace(/^(summary|profile)\s*:?\s*/i, ""), usage };
 }
