@@ -28,6 +28,14 @@ eq("no dot host", sourceFromUrl("https://localhost/x"), "");
 eq("WhatsApp", sourceFromUrl("https://wa.me/97300000000"), "WhatsApp");
 eq("old label merged", canonicalSource("Company website"), "Company Careers Website");
 eq("careers page merged", canonicalSource("careers page"), "Company Careers Website");
+eq("career merged", canonicalSource("Career"), "Company Careers Website");
+eq("careers merged", canonicalSource(" Careers "), "Company Careers Website");
+eq("careers website merged", canonicalSource("Careers Website"), "Company Careers Website");
+eq("company career website merged", canonicalSource("Company career website"), "Company Careers Website");
+eq("company's careers merged", canonicalSource("Company's careers page"), "Company Careers Website");
+eq("linkedin untouched", canonicalSource("LinkedIn"), "LinkedIn");
+eq("email untouched", canonicalSource("Email"), "Email");
+eq("linkedin careers untouched", canonicalSource("LinkedIn careers"), "LinkedIn careers");
 eq("other labels kept", canonicalSource(" LinkedIn "), "LinkedIn");
 
 console.log(`${passed} passed, ${failed} failed`);
