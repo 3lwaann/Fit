@@ -263,9 +263,11 @@ export default function TrackerPage() {
     const m = new Map<string, Fit>();
     for (const j of jobs ?? []) {
       const c = checks.get(checkKey(j.company, j.job_title));
-      if (c && typeof c.fit === "number") {
-        const label: FitLabel = c.fit >= 70 ? "High" : c.fit >= 45 ? "Moderate" : "Low";
-        m.set(j.id, { score: Math.round(c.fit), label, exact: true, reason: `Fit ${Math.round(c.fit)} from your full check of this job.` });
+      const checked = c ? Number(c.fit) : NaN;
+      if (Number.isFinite(checked)) {
+        const score = Math.round(checked);
+        const label: FitLabel = score >= 70 ? "High" : score >= 45 ? "Moderate" : "Low";
+        m.set(j.id, { score, label, exact: true, reason: `Fit ${score} from your full check of this job.` });
         continue;
       }
       const e = profile && estimateFit(j.job_title, profile);
@@ -479,21 +481,21 @@ export default function TrackerPage() {
                 <table className="w-full min-w-[800px] table-fixed text-sm">
                   <colgroup>
                     <col />
+                    <col className="w-[5.5rem]" />
                     <col className="w-[8.5rem]" />
                     <col className="hidden w-[8.5rem] lg:table-column" />
                     <col className="w-[11.5rem]" />
                     <col className="w-[8.5rem]" />
-                    <col className="w-[5.5rem]" />
                     <col className="w-[4.75rem]" />
                   </colgroup>
                   <thead className="bg-slate-50/80">
                     <tr className="text-left text-xs font-semibold text-slate-500">
                       <SortHeader label="Company" k="company" sort={sort} onSort={toggleSort} />
+                      <SortHeader label="Fit" k="fit" sort={sort} onSort={toggleSort} />
                       <SortHeader label="Applied" k="date" sort={sort} onSort={toggleSort} />
                       <SortHeader label="Source" k="source" sort={sort} onSort={toggleSort} className="hidden lg:table-cell" />
                       <SortHeader label="Response" k="response" sort={sort} onSort={toggleSort} />
                       <SortHeader label="Stage" k="stage" sort={sort} onSort={toggleSort} />
-                      <SortHeader label="Fit" k="fit" sort={sort} onSort={toggleSort} />
                       <th className="px-3 py-3" />
                     </tr>
                   </thead>
@@ -532,6 +534,9 @@ export default function TrackerPage() {
                               </div>
                             </div>
                           </td>
+                          <td className="px-4 py-3">
+                            <FitBadge fit={fits.get(j.id)} noResume={!profile} />
+                          </td>
                           <td className="whitespace-nowrap px-4 py-3">
                             <div className="text-slate-700">{w.date}</div>
                             <div className="text-xs text-slate-400">{w.ago}</div>
@@ -542,9 +547,6 @@ export default function TrackerPage() {
                           </td>
                           <td className="px-4 py-3">
                             <PillSelect value={j.stage} options={STAGES} className={STAGE_STYLE[j.stage]} onChange={(v) => quickUpdate(j, { stage: v })} label="Stage" />
-                          </td>
-                          <td className="px-4 py-3">
-                            <FitBadge fit={fits.get(j.id)} noResume={!profile} />
                           </td>
                           <td className="px-2 py-3">
                             <RowActions onEdit={() => setEditing({ id: j.id, job: j })} onDelete={() => remove(j)} />
