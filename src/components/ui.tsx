@@ -24,18 +24,21 @@ export function PageHeader({
   title,
   subtitle,
   actions,
+  eyebrow,
 }: {
   title: React.ReactNode;
   subtitle?: string;
   actions?: React.ReactNode;
+  eyebrow?: React.ReactNode;
   icon?: React.ComponentType<{ className?: string }>;
 }) {
   return (
-    // One left edge for title and content; the icon prop is kept for callers but not drawn.
-    <header className="mb-6 flex animate-fade-up flex-wrap items-end justify-between gap-x-6 gap-y-4 md:mb-8">
+    // One left edge for label, title and content. A hairline closes the header.
+    <header className="mb-6 flex animate-fade-up flex-wrap items-end justify-between gap-x-6 gap-y-4 border-b border-slate-200 pb-6 md:mb-8 md:pb-8">
       <div className="min-w-0">
-        <h1 className="animate-reveal font-display text-3xl font-bold tracking-[-0.03em] text-slate-900">{title}</h1>
-        {subtitle && <p className="mt-2 hidden max-w-[60ch] text-sm text-slate-500 sm:block">{subtitle}</p>}
+        {eyebrow && <div className="kicker mb-3">{eyebrow}</div>}
+        <h1 className="animate-reveal font-display text-3xl font-semibold tracking-[-0.035em] text-slate-900 md:text-4xl">{title}</h1>
+        {subtitle && <p className="mt-2 hidden max-w-[60ch] text-sm leading-relaxed text-slate-500 sm:block">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </header>
@@ -79,15 +82,15 @@ export function Segmented<T extends string>({
   onChange: (v: T) => void;
 }) {
   return (
-    <div className="inline-flex rounded-lg border border-slate-200/80 bg-white p-1" role="tablist">
+    <div className="inline-flex rounded-full bg-slate-100 p-1" role="tablist">
       {options.map((o) => (
         <button
           key={o.value}
           role="tab"
           aria-selected={value === o.value}
           onClick={() => onChange(o.value)}
-          className={`rounded-md px-3 py-1 text-sm font-semibold transition sm:px-3 sm:text-sm ${
-            value === o.value ? "bg-brand-600 text-white" : "text-slate-500 hover:text-slate-900"
+          className={`rounded-full px-3 py-1 text-sm font-semibold transition ${
+            value === o.value ? "bg-brand-600 text-white shadow-sm" : "text-slate-500 hover:text-slate-900"
           }`}
         >
           {o.label}

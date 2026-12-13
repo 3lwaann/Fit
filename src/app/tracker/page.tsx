@@ -347,6 +347,7 @@ export default function TrackerPage() {
     <div>
       <PageHeader
         icon={ListChecks}
+        eyebrow="Applications"
         title="Tracker"
         subtitle={jobs.length ? `${jobs.length} job${jobs.length === 1 ? "" : "s"} tracked. Your dashboard is built from this list.` : "Every job you apply to, in one list."}
         actions={

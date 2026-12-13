@@ -17,7 +17,6 @@ import "@xyflow/react/dist/style.css";
 import {
   Award,
   Clock3,
-  Lightbulb,
   MessageSquareReply,
   PenLine,
   Send,
@@ -383,13 +382,13 @@ export function PipelineFlow({ s }: { s: Insights }) {
         <span>Thicker line = more applications</span>
       </div>
       {weak && (
-        <p className="mt-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-3 text-sm leading-relaxed text-slate-900">
-          <Lightbulb className="mt-1 h-3.5 w-3.5 shrink-0 text-amber-500" />
-          <span>
-            <b className="font-semibold text-slate-900">Biggest drop:</b> {SHORT[weak.from.label] ?? weak.from.label} to{" "}
+        <div className="note-warn mt-6">
+          <div className="eyebrow mb-1 !text-amber-600">Biggest drop</div>
+          <p className="first-letter:uppercase">
+            {SHORT[weak.from.label] ?? weak.from.label} to{" "}
             {SHORT[weak.label] ?? weak.label} ({weak.ofPrevious}%). {TIPS[weak.label]}
-          </span>
-        </p>
+          </p>
+        </div>
       )}
     </div>
   );

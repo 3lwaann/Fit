@@ -90,14 +90,14 @@ export function StatTile({
   delay?: number;
 }) {
   return (
-    <div className="card animate-fade-up" style={{ animationDelay: `${delay}ms` }}>
+    <div className="min-w-0 animate-fade-up p-5 sm:p-6" style={{ animationDelay: `${delay}ms` }}>
       <div className="flex items-start justify-between gap-2">
         {/* Labels wrap instead of being cut off on narrow phones. */}
         <span className="eyebrow">{label}</span>
         <Icon className="hidden h-3.5 w-3.5 shrink-0 text-slate-500 sm:block" />
       </div>
       <div className="mt-4 flex items-end justify-between gap-2">
-        <div className="figure animate-reveal text-3xl leading-none" style={{ animationDelay: `${delay + 80}ms` }}>
+        <div className="figure animate-reveal text-3xl leading-none lg:text-4xl" style={{ animationDelay: `${delay + 80}ms` }}>
           {value}
         </div>
         {spark && spark.length > 1 && <Sparkline data={spark} color="#1b2a4a" />}
