@@ -38,6 +38,21 @@ const SOURCES: [RegExp, string][] = [
   [/(^|\.)mail\.google\.com$|(^|\.)outlook\.(live|office)\.com$/, "Email"],
 ];
 
+/** Board names as they are typed, letters only, and the label to show. */
+const BOARD_NAMES: [string, string][] = [
+  ["linkedin", "LinkedIn"],
+  ["lnkdin", "LinkedIn"],
+  ["indeed", "Indeed"],
+  ["glassdoor", "Glassdoor"],
+  ["naukrigulf", "Naukrigulf"],
+  ["gulftalent", "GulfTalent"],
+  ["bayt", "Bayt"],
+  ["wellfound", "Wellfound"],
+  ["ziprecruiter", "ZipRecruiter"],
+  ["handshake", "Handshake"],
+  ["googlejobs", "Google Jobs"],
+];
+
 /** "LinkedIn", "Indeed", … or "Company Careers Website" for any other job page. Empty when it isn't a link. */
 export function sourceFromUrl(url: string): string {
   let u: URL;
@@ -62,5 +77,8 @@ export function canonicalSource(s: string): string {
   const OK = new Set(["company", "companys", "career", "careers", "website", "websites", "web", "site", "page", "portal", "official", "corporate", "the", "s"]);
   const KEY = /^(company|companys|career|careers|website|official|corporate)$/;
   if (words.length && words.every((w) => OK.has(w)) && words.some((w) => KEY.test(w))) return COMPANY_SITE;
+  // "Linkedin", "Linked In", "LinkedIn Easy Apply", "linkedin.com"... become "LinkedIn". Same for other boards.
+  const flat = words.join("");
+  for (const [needle, name] of BOARD_NAMES) if (flat.includes(needle)) return name;
   return t;
 }
