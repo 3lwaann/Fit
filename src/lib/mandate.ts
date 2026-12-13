@@ -72,7 +72,8 @@ const PART_NOTE: Record<MandatePart, string> = {
   analysis:
     'This request asks only for sub-part 1 and 2 (Executive Fit and the Requirement-by-Requirement Gap Matrix), returned in the JSON format below. In that format, "strong" means Strong Match, "partial" means Partial or Adjacent, and "none" means Gap. The app shows these in its own screens.',
   cv:
-    "This request asks only for sub-part 3 (the Tailored CV Draft), returned in the exact format below. The app builds the audit itself, so do not add the other sections to the CV text.",
+    "This request asks only for sub-part 3 (the Tailored CV Draft), returned in the exact format below. The app builds the audit itself, so do not add the other sections to the CV text.\n" +
+    "The truth rules limit WHAT you may say, not HOW you say it. Tailoring is still required: a new summary for this job, bullets reworded in the job's language (same facts) and reordered so the most relevant come first, skills regrouped with the job's skills first, and unrelated items cut. Returning the resume mostly unchanged is a failed answer.",
   summary:
     "This request asks only for the Summary section of sub-part 3 (the Tailored CV Draft), returned in the exact format below.",
   cover:
