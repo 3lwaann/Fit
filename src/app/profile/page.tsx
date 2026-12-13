@@ -151,7 +151,7 @@ export default function ProfilePage() {
   const nameCard = (
     <div className="card">
       <div className="mb-4 flex items-center gap-3">
-        <span className="icon-chip h-11 w-11 text-sm font-bold uppercase">
+        <span className="icon-chip h-11 w-11 text-sm font-semibold uppercase">
           {(name.trim() ? name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("") : email[0]) || "?"}
         </span>
         <div className="min-w-0">
@@ -172,11 +172,11 @@ export default function ProfilePage() {
         {hasOldResume && (
           <div className="card flex flex-col gap-3 sm:flex-row sm:items-center">
             <Sparkles className="h-6 w-6 shrink-0 text-brand-600" />
-            <p className="flex-1 text-sm text-slate-600">
+            <p className="flex-1 text-sm text-slate-500">
               You already saved a resume. Turn it into profile sections so the app always knows what is a job and what is a project.
             </p>
             <button className="btn-primary" onClick={fillFromSaved} disabled={busy !== null}>
-              {busy ? <Spinner /> : <Sparkles className="h-4 w-4" />} Fill from my resume
+              {busy ? <Spinner /> : <Sparkles className="h-3.5 w-3.5" />} Fill from my resume
             </button>
           </div>
         )}
@@ -204,7 +204,7 @@ export default function ProfilePage() {
         </button>
         {fileInput}
         <button
-          className="w-full text-center text-sm font-medium text-slate-500 hover:text-slate-800"
+          className="w-full text-center text-sm font-semibold text-slate-500 hover:text-slate-900"
           onClick={() => {
             setStarted(true);
             setOpen(new Set<Section>(["identity"]));
@@ -225,7 +225,7 @@ export default function ProfilePage() {
         <div className="order-2 min-w-0 space-y-3 lg:order-none lg:space-y-4">
           {review && (
             <div className="flex gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" />
+              <AlertTriangle className="mt-1 h-5 w-5 shrink-0 text-amber-500" />
               <div>
                 <b>Please check your profile.</b> We filled it in from {fileName || "your resume"}. Look through each section, make sure
                 jobs are under Experience and projects under Projects, fix anything wrong, then press Save.
@@ -233,15 +233,15 @@ export default function ProfilePage() {
             </div>
           )}
           {empty && hasOldResume && !review && (
-            <div className="flex flex-col gap-3 rounded-2xl border border-brand-100 bg-brand-50/60 px-4 py-3 text-sm text-slate-700 sm:flex-row sm:items-center">
+            <div className="flex flex-col gap-3 rounded-2xl border border-brand-100 bg-brand-50/60 px-4 py-3 text-sm text-slate-900 sm:flex-row sm:items-center">
               <span className="flex-1">Your saved resume isn&apos;t in these sections yet.</span>
-              <button className="btn-primary py-1.5" onClick={fillFromSaved} disabled={busy !== null}>
-                {busy ? <Spinner /> : <Sparkles className="h-4 w-4" />} Fill from my resume
+              <button className="btn-primary py-2" onClick={fillFromSaved} disabled={busy !== null}>
+                {busy ? <Spinner /> : <Sparkles className="h-3.5 w-3.5" />} Fill from my resume
               </button>
             </div>
           )}
           {busy && (
-            <div className="flex items-center gap-2 rounded-2xl bg-brand-50 px-4 py-3 text-sm font-medium text-brand-800">
+            <div className="flex items-center gap-2 rounded-2xl bg-brand-50 px-4 py-3 text-sm font-semibold text-slate-900">
               <Spinner /> {busy}
             </div>
           )}
@@ -258,11 +258,11 @@ export default function ProfilePage() {
             }}
           />
           <div className="flex flex-wrap gap-2 text-xs">
-            <button className="font-medium text-slate-500 hover:text-slate-800" onClick={() => setOpen(new Set(ALL_SECTIONS))}>
+            <button className="font-semibold text-slate-500 hover:text-slate-900" onClick={() => setOpen(new Set(ALL_SECTIONS))}>
               Open all
             </button>
             <span className="text-slate-300">·</span>
-            <button className="font-medium text-slate-500 hover:text-slate-800" onClick={() => setOpen(new Set())}>
+            <button className="font-semibold text-slate-500 hover:text-slate-900" onClick={() => setOpen(new Set())}>
               Close all
             </button>
           </div>
@@ -271,7 +271,7 @@ export default function ProfilePage() {
         <div className="order-1 min-w-0 space-y-4 lg:sticky lg:top-20 lg:order-none">
           <div className="hidden lg:block">{nameCard}</div>
           {/* Phone: one compact row of actions */}
-          <div className="grid grid-cols-4 gap-1.5 lg:hidden">
+          <div className="grid grid-cols-4 gap-2 lg:hidden">
             {(
               [
                 ["Upload", UploadCloud, () => input.current?.click()],
@@ -279,17 +279,17 @@ export default function ProfilePage() {
                 ["PDF", Download, () => downloadBlob(resumeToPdf(cvText, "Resume"), cvFile)],
               ] as const
             ).map(([label, Icon, go]) => (
-              <button key={label} onClick={go} disabled={busy !== null || (label !== "Upload" && !cvText.trim())} className="flex flex-col items-center gap-1 rounded-xl border border-slate-200 bg-white py-2 text-[11px] font-semibold text-slate-600 active:bg-slate-50 disabled:opacity-50">
-                {label === "Upload" && busy ? <Spinner /> : <Icon className="h-4 w-4" />} {label}
+              <button key={label} onClick={go} disabled={busy !== null || (label !== "Upload" && !cvText.trim())} className="flex flex-col items-center gap-1 rounded-xl border border-slate-200 bg-white py-2 text-xs font-semibold text-slate-500 active:bg-slate-50 disabled:opacity-50">
+                {label === "Upload" && busy ? <Spinner /> : <Icon className="h-3.5 w-3.5" />} {label}
               </button>
             ))}
-            <Link href="/analyze" className="flex flex-col items-center gap-1 rounded-xl bg-brand-600 py-2 text-[11px] font-semibold text-white">
-              <ScanSearch className="h-4 w-4" /> Tailor
+            <Link href="/analyze" className="flex flex-col items-center gap-1 rounded-xl bg-brand-600 py-2 text-xs font-semibold text-white">
+              <ScanSearch className="h-3.5 w-3.5" /> Tailor
             </Link>
           </div>
           <div className="card hidden space-y-2 lg:block">
             <button className="btn-secondary w-full" onClick={() => input.current?.click()} disabled={busy !== null}>
-              {busy ? <Spinner /> : <UploadCloud className="h-4 w-4" />} Upload a resume to fill it in
+              {busy ? <Spinner /> : <UploadCloud className="h-3.5 w-3.5" />} Upload a resume to fill it in
             </button>
             {fileInput}
             <div className="grid grid-cols-2 gap-2">
@@ -299,36 +299,36 @@ export default function ProfilePage() {
                 disabled={!cvText.trim()}
                 title={`Saves as ${cvFile}`}
               >
-                <Download className="h-4 w-4" /> CV PDF
+                <Download className="h-3.5 w-3.5" /> CV PDF
               </button>
               <Link href="/analyze" className="btn-primary">
-                <ScanSearch className="h-4 w-4" /> Tailor
+                <ScanSearch className="h-3.5 w-3.5" /> Tailor
               </Link>
             </div>
           </div>
           <div className="card hidden p-3 lg:block">
-            <div className="mb-2 flex items-center gap-1.5 px-1 text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <div className="mb-2 flex items-center gap-2 px-1 text-xs font-semibold uppercase tracking-wide text-slate-500">
               <PencilLine className="h-3.5 w-3.5" /> Your CV from this profile
             </div>
             {preview.trim() ? (
               <PagePreview text={preview} letter={false} />
             ) : (
-              <p className="py-12 text-center text-sm text-slate-400">Fill in a section to see your CV here.</p>
+              <p className="py-12 text-center text-sm text-slate-500">Fill in a section to see your CV here.</p>
             )}
           </div>
         </div>
       </div>
 
       <Modal open={showPreview} title="Your CV" onClose={() => setShowPreview(false)} wide>
-        {cvText.trim() ? <PagePreview text={cvText} letter={false} /> : <p className="py-10 text-center text-sm text-slate-400">Fill in a section first.</p>}
+        {cvText.trim() ? <PagePreview text={cvText} letter={false} /> : <p className="py-10 text-center text-sm text-slate-500">Fill in a section first.</p>}
       </Modal>
 
       {dirty && (
         <div className="fixed inset-x-0 bottom-20 z-30 flex justify-center px-4 md:bottom-6">
-          <div className="flex animate-fade-up items-center gap-3 rounded-2xl border border-slate-200 bg-white/95 px-4 py-2.5 shadow-lift backdrop-blur">
-            <span className="text-sm text-slate-600">{review ? "Checked everything?" : "Unsaved changes"}</span>
+          <div className="flex animate-fade-up items-center gap-3 rounded-2xl border border-slate-200 bg-white/95 px-4 py-3 shadow-lift backdrop-blur">
+            <span className="text-sm text-slate-500">{review ? "Checked everything?" : "Unsaved changes"}</span>
             <button
-              className="btn-ghost py-1.5 text-sm"
+              className="btn-ghost py-2 text-sm"
               onClick={() => {
                 setBank(JSON.parse(saved));
                 setReview(false);
@@ -337,7 +337,7 @@ export default function ProfilePage() {
             >
               Discard
             </button>
-            <button className="btn-primary py-1.5" onClick={save} disabled={saving}>
+            <button className="btn-primary py-2" onClick={save} disabled={saving}>
               {saving && <Spinner />} Save profile
             </button>
           </div>

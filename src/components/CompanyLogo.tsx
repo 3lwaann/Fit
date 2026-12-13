@@ -12,12 +12,12 @@ export function CompanyLogo({ name, link, location, size = 32 }: { name: string;
 
   return (
     <span
-      className="relative flex shrink-0 items-center justify-center overflow-hidden rounded-lg bg-slate-100 text-xs font-bold text-slate-600 ring-1 ring-slate-200/70"
+      className="relative flex shrink-0 items-center justify-center overflow-hidden rounded-lg bg-slate-100 text-xs font-semibold text-slate-500 ring-1 ring-slate-200/70"
       style={box}
     >
       {logo ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={logo} alt="" className="absolute inset-0 h-full w-full bg-white object-contain p-0.5" />
+        <img src={logo} alt="" className="absolute inset-0 h-full w-full bg-white object-contain p-1" />
       ) : (
         letter
       )}

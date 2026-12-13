@@ -3,6 +3,34 @@ import type { Config } from "tailwindcss";
 const config: Config = {
   content: ["./src/**/*.{js,ts,jsx,tsx,mdx}"],
   theme: {
+    // Design tokens. Every value is either the same or clearly different: no near-duplicates.
+    // Type: caption 12, body 14, heading 22, title 32, figure 44.
+    fontSize: {
+      xs: ["12px", { lineHeight: "16px" }],
+      sm: ["14px", { lineHeight: "20px" }],
+      base: ["14px", { lineHeight: "20px" }],
+      lg: ["22px", { lineHeight: "28px" }],
+      xl: ["22px", { lineHeight: "28px" }],
+      "2xl": ["22px", { lineHeight: "28px" }],
+      "3xl": ["32px", { lineHeight: "38px" }],
+      "4xl": ["44px", { lineHeight: "48px" }],
+      "5xl": ["44px", { lineHeight: "48px" }],
+    },
+    // Weights: regular and semibold for reading text; bold only with the display font.
+    fontWeight: { normal: "400", medium: "600", semibold: "600", bold: "700" },
+    // Corners: 8 for small things, 16 for cards and sheets, full for pills.
+    borderRadius: {
+      none: "0",
+      sm: "8px",
+      DEFAULT: "8px",
+      md: "8px",
+      lg: "8px",
+      xl: "16px",
+      "2xl": "16px",
+      "3xl": "16px",
+      full: "9999px",
+      inherit: "inherit",
+    },
     extend: {
       fontFamily: {
         sans: ["var(--font-sans)", "ui-sans-serif", "system-ui", "sans-serif"],
@@ -24,8 +52,11 @@ const config: Config = {
           900: "#0a101f",
         },
       },
+      // One shadow style for cards, modals and popovers.
       boxShadow: {
         card: "0 1px 2px rgba(15, 23, 42, 0.04)",
+        sm: "0 1px 2px rgba(15, 23, 42, 0.04)",
+        DEFAULT: "0 1px 2px rgba(15, 23, 42, 0.04)",
         lift: "0 12px 32px -12px rgba(15, 23, 42, 0.22)",
       },
       keyframes: {
@@ -35,7 +66,7 @@ const config: Config = {
         "grow-x": { from: { transform: "scaleX(0)" }, to: { transform: "scaleX(1)" } },
         draw: { from: { strokeDasharray: "1", strokeDashoffset: "1" }, to: { strokeDasharray: "1", strokeDashoffset: "0" } },
         float: { "0%, 100%": { transform: "translateY(0)" }, "50%": { transform: "translateY(-4px)" } },
-        pulse1: { "0%": { transform: "scale(1)", boxShadow: "0 0 0 0 rgba(20,184,166,0.45)" }, "40%": { transform: "scale(1.06)" }, "100%": { transform: "scale(1)", boxShadow: "0 0 0 10px rgba(20,184,166,0)" } },
+        pulse1: { "0%": { transform: "scale(1)", boxShadow: "0 0 0 0 rgba(27,42,74,0.35)" }, "40%": { transform: "scale(1.06)" }, "100%": { transform: "scale(1)", boxShadow: "0 0 0 10px rgba(27,42,74,0)" } },
         reveal: { from: { clipPath: "inset(0 0 100% 0)", transform: "translateY(0.3em)" }, to: { clipPath: "inset(0 0 0 0)", transform: "none" } },
         "reveal-x": { from: { clipPath: "inset(0 100% 0 0)" }, to: { clipPath: "inset(0 0 0 0)" } },
         "sheet-up": { from: { transform: "translateY(100%)" }, to: { transform: "none" } },

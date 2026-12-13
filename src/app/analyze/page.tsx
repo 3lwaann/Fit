@@ -147,10 +147,10 @@ export default function AnalyzePage() {
     return (
       <div>
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <button className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-500 hover:text-slate-900" onClick={reset}>
-            <ArrowLeft className="h-4 w-4" /> Check another job
+          <button className="inline-flex items-center gap-2 text-sm font-semibold text-slate-500 hover:text-slate-900" onClick={reset}>
+            <ArrowLeft className="h-3.5 w-3.5" /> Check another job
           </button>
-          <span className="text-xs text-slate-400">Saved to your past checks</span>
+          <span className="text-xs text-slate-500">Saved to your past checks</span>
         </div>
         <ReportView key={result.analysis.id} analysis={result.analysis} usage={result.usage} />
       </div>
@@ -172,7 +172,7 @@ export default function AnalyzePage() {
           return (
             <li key={i} className="flex items-center gap-3 rounded-2xl border border-slate-100 bg-white px-4 py-3">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white">
-                <I className="h-4 w-4" />
+                <I className="h-3.5 w-3.5" />
               </span>
               <div className="min-w-0">
                 <div className="text-sm font-semibold text-slate-900">
@@ -192,7 +192,7 @@ export default function AnalyzePage() {
           {/* Resume status */}
           {noResume ? (
             <div className="flex items-start gap-3 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <AlertTriangle className="mt-1 h-3.5 w-3.5 shrink-0" />
               <span>
                 First, add your resume on the{" "}
                 <Link className="font-semibold underline" href="/profile">
@@ -204,7 +204,7 @@ export default function AnalyzePage() {
           ) : (
             resume && (
               <div className="flex items-center gap-2 rounded-xl bg-emerald-50/70 px-3 py-2 text-sm text-emerald-900">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
                 <span className="min-w-0 truncate">
                   Using your <b className="font-semibold">profile</b>
                 </span>
@@ -228,11 +228,11 @@ export default function AnalyzePage() {
                 role="tab"
                 aria-selected={mode === m}
                 onClick={() => setMode(m)}
-                className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-semibold transition ${
-                  mode === m ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"
+                className={`flex items-center justify-center gap-2 rounded-lg py-2 text-sm font-semibold transition ${
+                  mode === m ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900"
                 }`}
               >
-                <Icon className="h-4 w-4" /> {label}
+                <Icon className="h-3.5 w-3.5" /> {label}
               </button>
             ))}
           </div>
@@ -243,11 +243,11 @@ export default function AnalyzePage() {
                 <div className="flex items-start gap-3">
                   <CompanyLogo name={company} link={url} size={48} />
                   <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-2">
-                    <input className="input py-1.5 font-semibold" value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} placeholder="Job title" aria-label="Job title" />
-                    <input className="input py-1.5" value={company} onChange={(e) => setCompany(e.target.value)} placeholder="Company" aria-label="Company" />
+                    <input className="input py-2 font-semibold" value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} placeholder="Job title" aria-label="Job title" />
+                    <input className="input py-2" value={company} onChange={(e) => setCompany(e.target.value)} placeholder="Company" aria-label="Company" />
                   </div>
                   <button className="btn-ghost shrink-0 p-2" onClick={reset} aria-label="Use a different job">
-                    <X className="h-4 w-4" />
+                    <X className="h-3.5 w-3.5" />
                   </button>
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
@@ -270,7 +270,7 @@ export default function AnalyzePage() {
               <div>
                 <div className="flex gap-2">
                   <div className="relative flex-1">
-                    <Link2 className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <Link2 className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
                     <input
                       className="input py-3 pl-10 text-base"
                       value={url}
@@ -293,13 +293,13 @@ export default function AnalyzePage() {
                     />
                   </div>
                   <button className="btn-primary whitespace-nowrap px-5" onClick={() => fetchUrl(url)} disabled={busy !== null || !isUrl(url)}>
-                    {busy === "fetch" ? <Spinner /> : <Search className="h-4 w-4" />} Get job
+                    {busy === "fetch" ? <Spinner /> : <Search className="h-3.5 w-3.5" />} Get job
                   </button>
                 </div>
-                <p className="mt-2 text-xs text-slate-400">LinkedIn, Indeed, Bayt, Greenhouse, Lever, Workday, company career pages and more.</p>
+                <p className="mt-2 text-xs text-slate-500">LinkedIn, Indeed, Bayt, Greenhouse, Lever, Workday, company career pages and more.</p>
                 {linkErr && (
                   <div key={linkErr} className="mt-3 flex animate-shake flex-wrap items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
-                    <AlertTriangle className="h-4 w-4 shrink-0" /> {linkErr}
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0" /> {linkErr}
                     <button className="font-semibold underline" onClick={() => setMode("text")}>
                       Paste the text instead
                     </button>
@@ -325,7 +325,7 @@ export default function AnalyzePage() {
                   placeholder="Copy the whole job post (duties, requirements, skills) and paste it here."
                   aria-label="Job description"
                 />
-                <span className={`absolute bottom-3 right-3 rounded-md bg-white/90 px-1.5 text-xs tabular-nums ${words && words < 30 ? "text-amber-600" : "text-slate-400"}`}>
+                <span className={`absolute bottom-3 right-3 rounded-md bg-white/90 px-2 text-xs tabular-nums ${words && words < 30 ? "text-amber-600" : "text-slate-500"}`}>
                   {words} words
                 </span>
               </div>
@@ -333,11 +333,11 @@ export default function AnalyzePage() {
           )}
 
           {err && <div className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{err}</div>}
-          <button className="btn-primary w-full py-3.5 text-base" onClick={analyze} disabled={busy !== null || !ready}>
+          <button className="btn-primary w-full py-4 text-base" onClick={analyze} disabled={busy !== null || !ready}>
             <Sparkles className="h-5 w-5" /> Analyze my fit
           </button>
           {!ready && !noResume && (
-            <p className="-mt-2 text-center text-xs text-slate-400">
+            <p className="-mt-2 text-center text-xs text-slate-500">
               {mode === "link" ? "Paste a job link to start." : "Paste at least 30 words of the job post."}
             </p>
           )}
@@ -347,23 +347,23 @@ export default function AnalyzePage() {
         <aside className="card p-0 lg:sticky lg:top-20">
           <div className="flex items-center justify-between px-5 pt-5">
             <h2 className="font-semibold text-slate-900">Past checks</h2>
-            <span className="text-xs text-slate-400">{history.length}</span>
+            <span className="text-xs text-slate-500">{history.length}</span>
           </div>
           {history.length > 5 && (
             <div className="relative mx-5 mt-3">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-              <input className="input py-1.5 pl-8 text-sm" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search past checks" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+              <input className="input py-2 pl-8 text-sm" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search past checks" />
             </div>
           )}
           {history.length === 0 ? (
             <div className="flex flex-col items-center px-5 pb-6 pt-4 text-center">
-              <FileText className="h-8 w-8 text-slate-200" />
+              <FileText className="h-8 w-8 text-slate-300" />
               <p className="mt-2 text-sm text-slate-500">Your checks show up here, with their tailored resumes.</p>
             </div>
           ) : (
             <ul className="mt-2 max-h-[calc(100vh-14rem)] overflow-y-auto pb-2">
               {shown.map((a) => (
-                <li key={a.id} className="group flex items-center gap-3 px-5 py-2.5 hover:bg-slate-50">
+                <li key={a.id} className="group flex items-center gap-3 px-5 py-3 hover:bg-slate-50">
                   <CompanyLogo name={a.company || a.job_title} />
                   <Link href={`/analyze/${a.id}`} className="min-w-0 flex-1">
                     <div className="truncate text-sm font-semibold text-slate-900">{a.job_title || "Untitled role"}</div>
@@ -371,7 +371,7 @@ export default function AnalyzePage() {
                       {a.company || "No company"} · {new Date(a.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
                     </div>
                   </Link>
-                  <span className={`rounded-md px-1.5 py-0.5 text-xs font-bold tabular-nums ${scoreTone(a.fit)}`} title="Fit score">
+                  <span className={`rounded-md px-2 py-1 text-xs font-semibold tabular-nums ${scoreTone(a.fit)}`} title="Fit score">
                     {a.fit}
                   </span>
                   <button
@@ -379,12 +379,12 @@ export default function AnalyzePage() {
                     onClick={() => remove(a.id)}
                     aria-label="Delete"
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <Trash2 className="h-3.5 w-3.5" />
                   </button>
-                  <ChevronRight className="h-4 w-4 text-slate-300" />
+                  <ChevronRight className="h-3.5 w-3.5 text-slate-300" />
                 </li>
               ))}
-              {shown.length === 0 && <li className="px-5 py-3 text-sm text-slate-400">No match.</li>}
+              {shown.length === 0 && <li className="px-5 py-3 text-sm text-slate-500">No match.</li>}
             </ul>
           )}
         </aside>
@@ -398,16 +398,16 @@ function Progress({ step }: { step: number }) {
     <div className="absolute inset-0 z-10 !mt-0 flex flex-col items-center justify-center rounded-[inherit] bg-white/95 px-6 backdrop-blur-sm">
       <Spinner className="h-8 w-8 text-brand-600" />
       <p className="mt-3 font-semibold text-slate-900">Analyzing your fit</p>
-      <p className="text-xs text-slate-400">Usually 20 to 30 seconds</p>
+      <p className="text-xs text-slate-500">Usually 20 to 30 seconds</p>
       <ol className="mt-5 space-y-2 text-sm">
         {STEPS.map((s, i) => (
-          <li key={s} className={`flex items-center gap-2 transition ${i <= step ? "text-slate-800" : "text-slate-300"}`}>
+          <li key={s} className={`flex items-center gap-2 transition ${i <= step ? "text-slate-900" : "text-slate-300"}`}>
             {i < step ? (
-              <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
             ) : i === step ? (
-              <Spinner className="h-4 w-4 text-brand-600" />
+              <Spinner className="h-3.5 w-3.5 text-brand-600" />
             ) : (
-              <span className="h-4 w-4 rounded-full border-2 border-slate-200" />
+              <span className="h-3.5 w-3.5 rounded-full border-2 border-slate-200" />
             )}
             {s}
           </li>

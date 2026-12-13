@@ -41,11 +41,11 @@ export function Nav({ email }: { email: string }) {
     <Link
       key={l.href}
       href={l.href}
-      className={`flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-semibold transition ${
+      className={`flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold transition ${
         isActive(l.href) ? "bg-brand-600 text-white" : "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
       }`}
     >
-      <l.icon className="h-4 w-4" />
+      <l.icon className="h-3.5 w-3.5" />
       {l.label}
     </Link>
   ));
@@ -55,7 +55,7 @@ export function Nav({ email }: { email: string }) {
       <Link
         key={l.href}
         href={l.href}
-        className={`flex flex-1 flex-col items-center gap-0.5 py-1 text-[10.5px] font-semibold transition ${active ? "text-brand-600" : "text-slate-400"}`}
+        className={`flex flex-1 flex-col items-center gap-1 py-1 text-xs font-semibold transition ${active ? "text-brand-600" : "text-slate-500"}`}
         aria-current={active ? "page" : undefined}
       >
         <span className={`flex h-7 w-12 items-center justify-center rounded-full transition ${active ? "bg-brand-50" : ""}`}>
@@ -75,7 +75,7 @@ export function Nav({ email }: { email: string }) {
           </Link>
           <nav className="hidden flex-1 items-center gap-1 md:flex">{desktopLinks}</nav>
           <button onClick={() => addJob()} className="btn-primary ml-auto hidden md:inline-flex" aria-label="Add job">
-            <Plus className="h-4 w-4" /> <span className="hidden sm:inline">Add job</span>
+            <Plus className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Add job</span>
           </button>
           <div className="relative ml-auto md:ml-0" ref={menu}>
             <button
@@ -95,24 +95,24 @@ export function Nav({ email }: { email: string }) {
                 <Link
                   href="/settings"
                   onClick={() => setOpen(false)}
-                  className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50"
                 >
-                  <Settings className="h-4 w-4" /> Account settings
+                  <Settings className="h-3.5 w-3.5" /> Account settings
                 </Link>
                 {admin && (
                   <Link
                     href="/admin"
                     onClick={() => setOpen(false)}
-                    className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50"
                   >
-                    <ShieldCheck className="h-4 w-4" /> Admin
+                    <ShieldCheck className="h-3.5 w-3.5" /> Admin
                   </Link>
                 )}
                 <button
                   onClick={() => supabase.auth.signOut()}
-                  className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50"
                 >
-                  <LogOut className="h-4 w-4" /> Sign out
+                  <LogOut className="h-3.5 w-3.5" /> Sign out
                 </button>
               </div>
             )}

@@ -15,7 +15,7 @@
 }
 
 body {
-  @apply bg-stone-50 text-[15px] text-slate-700 antialiased;
+  @apply bg-stone-50 text-sm text-slate-900 antialiased;
   font-feature-settings: "cv11", "ss03";
   text-rendering: optimizeLegibility;
   background-attachment: fixed;
@@ -25,7 +25,7 @@ body {
 h1,
 h2,
 h3 {
-  @apply tracking-[-0.02em] text-slate-950;
+  @apply tracking-[-0.02em] text-slate-900;
 }
 
 .tabular-nums {
@@ -34,23 +34,23 @@ h3 {
 }
 
 ::selection {
-  @apply bg-brand-100 text-brand-900;
+  @apply bg-brand-100 text-slate-900;
 }
 
 @layer components {
   .btn {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition
       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1
       disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary {
-    @apply btn bg-brand-600 text-white shadow-sm hover:bg-brand-700 active:scale-[0.98];
+    @apply btn bg-brand-600 text-white hover:bg-brand-700 active:scale-[0.98];
   }
   .btn-secondary {
-    @apply btn border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 active:scale-[0.98];
+    @apply btn border border-slate-200 bg-white text-slate-900 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 active:scale-[0.98];
   }
   .btn-ghost {
-    @apply btn px-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900;
+    @apply btn px-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900;
   }
   .btn-danger {
     @apply btn border border-red-200 bg-white text-red-600 hover:bg-red-50;
@@ -58,28 +58,29 @@ h3 {
   .card {
     @apply min-w-0 rounded-xl border border-slate-200/80 bg-white p-4 shadow-card sm:p-5;
   }
+  /* Card headings: 22px, at least 1.5x the 14px body text. */
   .card h3 {
-    @apply text-[15px] font-semibold;
+    @apply font-display text-xl font-semibold;
   }
   .icon-chip {
     @apply flex shrink-0 items-center justify-center rounded-lg bg-brand-600 text-white;
   }
   .label {
-    @apply mb-1 block text-[13px] font-medium text-slate-600;
+    @apply mb-1 block text-sm font-semibold text-slate-500;
   }
   .input {
     @apply w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 transition
-      placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100;
+      placeholder:text-slate-500 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100;
   }
   .textarea {
     @apply input leading-relaxed;
   }
   .eyebrow {
-    @apply text-[11px] font-medium uppercase tracking-[0.07em] text-slate-500;
+    @apply text-xs font-semibold uppercase tracking-[0.07em] text-slate-500;
   }
   /* A big, tight number: stats, scores, counts. */
   .figure {
-    @apply font-display font-bold tabular-nums tracking-[-0.03em] text-slate-950;
+    @apply font-display font-bold tabular-nums tracking-[-0.03em] text-slate-900;
   }
   /* Fitts's law: phones get 44px tap targets. */
   .tap {

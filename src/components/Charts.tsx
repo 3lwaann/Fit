@@ -63,11 +63,11 @@ export function ChartCard({
       <div className="mb-3 flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="flex items-center gap-2 font-semibold text-slate-900">{title}</h3>
-          {subtitle && <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>}
+          {subtitle && <p className="mt-1 text-xs text-slate-500">{subtitle}</p>}
         </div>
         {action}
       </div>
-      {empty ? <p className="py-8 text-center text-sm text-slate-400">No data for this period</p> : children}
+      {empty ? <p className="py-8 text-center text-sm text-slate-500">No data for this period</p> : children}
     </section>
   );
 }
@@ -90,18 +90,18 @@ export function StatTile({
   delay?: number;
 }) {
   return (
-    <div className="card animate-fade-up p-3.5 sm:p-4" style={{ animationDelay: `${delay}ms` }}>
+    <div className="card animate-fade-up p-4 sm:p-4" style={{ animationDelay: `${delay}ms` }}>
       <div className="flex items-center justify-between gap-2">
         <span className="eyebrow truncate">{label}</span>
-        <Icon className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+        <Icon className="h-3.5 w-3.5 shrink-0 text-slate-500" />
       </div>
-      <div className="mt-2.5 flex items-end justify-between gap-2">
-        <div className="figure animate-reveal text-[28px] leading-none sm:text-[32px]" style={{ animationDelay: `${delay + 80}ms` }}>
+      <div className="mt-3 flex items-end justify-between gap-2">
+        <div className="figure animate-reveal text-3xl leading-none sm:text-3xl" style={{ animationDelay: `${delay + 80}ms` }}>
           {value}
         </div>
         {spark && spark.length > 1 && <Sparkline data={spark} color="#1b2a4a" />}
       </div>
-      {note && <div className="mt-1.5 truncate text-xs text-slate-500">{note}</div>}
+      {note && <div className="mt-2 truncate text-xs text-slate-500">{note}</div>}
     </div>
   );
 }
@@ -127,7 +127,7 @@ export function HBars({ data, rows = 6, show = "both" }: { data: Count[]; rows?:
   const max = Math.max(1, ...list.map((d) => d.value));
   const total = data.reduce((s, d) => s + d.value, 0);
   return (
-    <ul className="space-y-2.5">
+    <ul className="space-y-3">
       {list.map((d, i) => (
         <li
           key={d.label}
@@ -137,11 +137,11 @@ export function HBars({ data, rows = 6, show = "both" }: { data: Count[]; rows?:
           className="group rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
         >
           <div className="mb-1 flex justify-between gap-3 text-sm">
-            <span className="truncate text-slate-700">{d.label}</span>
+            <span className="truncate text-slate-900">{d.label}</span>
             <span className="shrink-0 tabular-nums text-slate-500">
               {show !== "pct" && <span className="font-semibold text-slate-900">{d.value}</span>}
               {show !== "num" && (
-                <span className={show === "pct" ? "font-semibold text-slate-900" : "ml-1.5 text-xs"}>{share(d.value, total)}%</span>
+                <span className={show === "pct" ? "font-semibold text-slate-900" : "ml-2 text-xs"}>{share(d.value, total)}%</span>
               )}
             </span>
           </div>
@@ -167,7 +167,7 @@ export function Columns({ data, height = 150, highlightLast = false }: { data: C
     <div className="relative">
       {hover !== null && (
         <div
-          className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs text-white shadow-lift"
+          className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 whitespace-nowrap rounded-lg bg-slate-900 px-3 py-2 text-xs text-white shadow-lift"
           style={{ left: `${((hover + 0.5) / data.length) * 100}%` }}
         >
           {data[hover].label}: <b className="tabular-nums">{data[hover].value}</b>
@@ -179,7 +179,7 @@ export function Columns({ data, height = 150, highlightLast = false }: { data: C
             <div key={i} className={`border-t ${i === 3 ? "border-slate-200" : "border-dashed border-slate-100"}`} />
           ))}
         </div>
-        <div className="relative flex h-full items-end gap-1.5 pt-6">
+        <div className="relative flex h-full items-end gap-2 pt-6">
           {data.map((d, i) => {
             const soft = highlightLast && i < data.length - 1;
             const showLabel = hover === null ? i === peak || (highlightLast && i === data.length - 1) : hover === i;
@@ -194,7 +194,7 @@ export function Columns({ data, height = 150, highlightLast = false }: { data: C
                 tabIndex={0}
                 aria-label={`${d.label}: ${d.value}`}
               >
-                <span className={`mb-1 font-mono text-[10.5px] font-medium tabular-nums text-slate-600 ${showLabel && d.value ? "" : "invisible"}`}>{d.value}</span>
+                <span className={`mb-1 font-mono text-xs font-semibold tabular-nums text-slate-500 ${showLabel && d.value ? "" : "invisible"}`}>{d.value}</span>
                 <span
                   className="block w-full max-w-[22px] origin-bottom animate-grow-y rounded-t-[3px] transition-opacity"
                   style={{
@@ -209,9 +209,9 @@ export function Columns({ data, height = 150, highlightLast = false }: { data: C
           })}
         </div>
       </div>
-      <div className="flex gap-1.5 pt-1.5">
+      <div className="flex gap-2 pt-2">
         {data.map((d, i) => (
-          <span key={d.label + i} className="flex-1 whitespace-nowrap text-center font-mono text-[10px] text-slate-400">
+          <span key={d.label + i} className="flex-1 whitespace-nowrap text-center font-mono text-xs text-slate-500">
             {(data.length - 1 - i) % every ? "" : d.label}
           </span>
         ))}
@@ -230,7 +230,7 @@ export function RateBar({ value, max = 100 }: { value: number; max?: number }) {
           style={{ width: `${Math.min(100, (value / Math.max(max, 1)) * 100)}%`, background: BAR_X }}
         />
       </div>
-      <span className="w-11 text-right text-sm tabular-nums text-slate-700">{value}%</span>
+      <span className="w-11 text-right text-sm tabular-nums text-slate-900">{value}%</span>
     </div>
   );
 }
