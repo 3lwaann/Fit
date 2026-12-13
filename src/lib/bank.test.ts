@@ -134,6 +134,7 @@ Budget App | Personal | 2022
   const kinds = classify(cv.split("\n"));
   assert("PDF layout reads name and headings", kinds[0].kind === "name" && kinds.some((l) => l.kind === "heading" && l.text === "EXPERIENCE"));
   assert("empty profile gives just the name", profileToResume(normalizeBank({}), "Sara") === "Sara");
+  assert("underscore name cleaned", profileToResume(normalizeBank({}), "ali_nadeer") === "Ali Nadeer", profileToResume(normalizeBank({}), "ali_nadeer"));
 }
 
 // "Other" items get their own headings; school goes under Education

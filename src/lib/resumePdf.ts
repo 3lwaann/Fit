@@ -27,6 +27,16 @@ export function plain(text: string): string {
 export type LineKind = "name" | "contact" | "heading" | "role" | "bullet" | "text" | "blank";
 
 /** Decide how each line of a resume should look. Exported for tests. */
+/** The name at the top of a resume, cleaned and in capitals: "ali_nadeer" → "ALI NADEER". */
+export function resumeName(raw: string): string {
+  return raw
+    .replace(/[_]+/g, " ")
+    .replace(/(\p{L})\.(?=\p{L}{2})/gu, "$1 ") // "ali.nadeer" → "ali nadeer", but keeps "J. Smith"
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLocaleUpperCase();
+}
+
 export function classify(lines: string[]): { kind: LineKind; text: string }[] {
   const out: { kind: LineKind; text: string }[] = [];
   let seenName = false;
@@ -39,7 +49,7 @@ export function classify(lines: string[]): { kind: LineKind; text: string }[] {
     }
     if (!seenName) {
       seenName = true;
-      out.push({ kind: "name", text: line });
+      out.push({ kind: "name", text: resumeName(line) });
       continue;
     }
     const letters = line.replace(/[^A-Za-z]/g, "");

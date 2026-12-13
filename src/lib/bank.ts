@@ -277,7 +277,10 @@ const bulletLines = (t: string) =>
 export function profileToResume(b: MasterProfile, name: string): string {
   const out: string[] = [];
   const id = b.identity;
-  if (name.trim()) out.push(name.trim());
+  // "ali_nadeer" → "Ali Nadeer" so every resume and the AI start from a clean name.
+  const clean = name.replace(/_+/g, " ").replace(/\s+/g, " ").trim();
+  const proper = clean === clean.toLowerCase() ? clean.replace(/(^|[\s'-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()) : clean;
+  if (proper) out.push(proper);
   if (id.headline.trim()) out.push(id.headline.trim());
   const contact = [id.nationality, id.location, id.phone, id.email, id.linkedin, id.github, id.portfolio].map((x) => x.trim()).filter(Boolean);
   if (contact.length) out.push(contact.join(" | "));

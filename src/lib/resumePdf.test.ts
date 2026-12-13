@@ -1,5 +1,5 @@
 // Tests for the resume PDF layout. Run with:  npm run test:pdf
-import { cvFileName, nameFromResume, classify, plain, resumeToPdf } from "./resumePdf";
+import { cvFileName, nameFromResume, classify, plain, resumeName, resumeToPdf } from "./resumePdf";
 
 let passed = 0;
 let failed = 0;
@@ -29,6 +29,10 @@ SQL, Python, Excel`;
 
 const kinds = classify(resume.split("\n")).filter((x) => x.kind !== "blank").map((x) => x.kind);
 assert("name first", kinds[0] === "name");
+assert("name in capitals, underscores become spaces", resumeName("ali_nadeer") === "ALI NADEER", resumeName("ali_nadeer"));
+assert("name with dot joiner", resumeName("ali.nadeer") === "ALI NADEER", resumeName("ali.nadeer"));
+assert("initial kept", resumeName("J. Smith") === "J. SMITH", resumeName("J. Smith"));
+assert("classify cleans the name line", classify(["ali_nadeer", "Analyst"])[0].text === "ALI NADEER");
 assert("contact line", kinds[1] === "contact");
 assert("uppercase heading", kinds[2] === "heading");
 assert("plain-word heading", kinds[4] === "heading", kinds.join(","));
