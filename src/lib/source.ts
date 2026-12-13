@@ -57,6 +57,10 @@ export function sourceFromUrl(url: string): string {
 /** Treat older labels like "Company website" or "careers page" as the same source. */
 export function canonicalSource(s: string): string {
   const t = (s ?? "").trim();
-  if (/^(company( careers?)?( web)?(site| page)?|careers? (site|page|website)|company site|official (site|website))$/i.test(t)) return COMPANY_SITE;
+  // "Career", "Careers", "Careers website", "Company career page", "Website"... are all one source.
+  const words = t.toLowerCase().replace(/[^a-z]+/g, " ").trim().split(" ").filter(Boolean);
+  const OK = new Set(["company", "companys", "career", "careers", "website", "websites", "web", "site", "page", "portal", "official", "corporate", "the", "s"]);
+  const KEY = /^(company|companys|career|careers|website|official|corporate)$/;
+  if (words.length && words.every((w) => OK.has(w)) && words.some((w) => KEY.test(w))) return COMPANY_SITE;
   return t;
 }
