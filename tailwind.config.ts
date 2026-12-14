@@ -101,7 +101,7 @@ const config: Config = {
         draw: { from: { strokeDasharray: "1", strokeDashoffset: "1" }, to: { strokeDasharray: "1", strokeDashoffset: "0" } },
         float: { "0%, 100%": { transform: "translateY(0)" }, "50%": { transform: "translateY(-4px)" } },
         pulse1: { "0%": { transform: "scale(1)", boxShadow: "0 0 0 0 rgba(255,107,26,0.35)" }, "40%": { transform: "scale(1.06)" }, "100%": { transform: "scale(1)", boxShadow: "0 0 0 10px rgba(255,107,26,0)" } },
-        reveal: { from: { clipPath: "inset(0 0 100% 0)", transform: "translateY(0.3em)" }, to: { clipPath: "inset(0 0 0 0)", transform: "none" } },
+        reveal: { from: { clipPath: "inset(-20% -5% 100% -5%)", transform: "translateY(0.3em)" }, to: { clipPath: "inset(-20% -5% -30% -5%)", transform: "none" } },
         "reveal-x": { from: { clipPath: "inset(0 100% 0 0)" }, to: { clipPath: "inset(0 0 0 0)" } },
         "sheet-up": { from: { transform: "translateY(100%)" }, to: { transform: "none" } },
         "pop-in": { from: { opacity: "0", transform: "scale(0.96) translateY(8px)" }, to: { opacity: "1", transform: "none" } },

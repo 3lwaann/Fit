@@ -34,9 +34,9 @@ export function PageHeader({
 }) {
   return (
     // One left edge for label, title and content. A hairline closes the header.
-    <header className="mb-6 flex animate-fade-up flex-wrap items-end justify-between gap-x-6 gap-y-4 border-b border-slate-200 pb-6 md:mb-8 md:pb-8">
+    <header className="mb-5 flex animate-fade-up flex-wrap items-end justify-between gap-x-6 gap-y-4 border-b border-slate-200 pb-5 md:mb-5 md:pb-5">
       <div className="min-w-0">
-        {eyebrow && <div className="kicker mb-3">{eyebrow}</div>}
+        {eyebrow && <div className="kicker mb-2">{eyebrow}</div>}
         <h1 className="animate-reveal font-display text-3xl font-semibold tracking-[-0.035em] text-slate-900 md:text-4xl">{title}</h1>
         {subtitle && <p className="mt-2 hidden max-w-[60ch] text-sm leading-relaxed text-slate-500 sm:block">{subtitle}</p>}
       </div>
