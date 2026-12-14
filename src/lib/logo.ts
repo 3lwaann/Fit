@@ -26,6 +26,51 @@ export function companySlug(company: string): string {
     .replace(/[^a-z0-9]/g, "");
 }
 
+/** Edit distance between two short strings. */
+function editDistance(a: string, b: string): number {
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+/** Do two company names point to the same company? Forgives a typo ("Standard Charted"),
+ *  spacing ("Hunger Station") and a trailing word ("Savills Bahrain"). Short names must match exactly. */
+export function similarName(a: string, b: string): boolean {
+  const x = companySlug(cleanName(a));
+  const y = companySlug(cleanName(b));
+  if (x.length < 2 || y.length < 2) return false;
+  if (x === y) return true;
+  const [s, l] = x.length <= y.length ? [x, y] : [y, x];
+  if (s.length >= 6 && l.startsWith(s)) return true;
+  if (s.length >= 12) {
+    // Long names may carry a typo and an extra word ("Standard Charted" / "Standard Chartered Bank").
+    for (let n = s.length - 1; n <= s.length + 2; n++) if (editDistance(s, l.slice(0, n)) <= 2) return true;
+  }
+  return editDistance(x, y) <= Math.min(2, Math.floor(l.length / 6));
+}
+
+/** The name without notes: "Savills (Bahrain)" → "Savills", "Acme - Dubai" → "Acme", "Acme, Inc" → "Acme". */
+export function cleanName(company: string): string {
+  return company
+    .replace(/[([{][^)\]}]*[)\]}]/g, " ")
+    .replace(/\s*[,|]\s.*$|\s[-–]\s.*$/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Spellings worth searching: as typed, then with camelCase split ("HungerStation" → "Hunger Station"). */
+export function nameVariants(company: string): string[] {
+  const base = cleanName(company);
+  const split = base.replace(/([a-z])([A-Z])/g, "$1 $2");
+  return Array.from(new Set([base, split].filter((n) => companySlug(n).length >= 2)));
+}
+
 /** Best guess at the company's website: the job link, a name that is a domain, or name.com. */
 export function guessDomain(company: string, link?: string): string | null {
   const site = siteFromLink(link);
@@ -37,11 +82,11 @@ export function guessDomain(company: string, link?: string): string | null {
 }
 
 /** The key a logo is saved under. Same company name → same logo for everyone.
- *  "v2:" started when the country check was added, so older wrong guesses are looked up again. */
+ *  "v3:" started when typo-tolerant search was added, so companies that had no logo are looked up again. */
 export function logoKey(company: string, link?: string): string | null {
-  const slug = companySlug(company);
+  const slug = companySlug(cleanName(company));
   const base = slug.length >= 2 ? slug : siteFromLink(link);
-  return base ? `v2:${base}` : null;
+  return base ? `v3:${base}` : null;
 }
 
 export interface Country {
@@ -77,7 +122,7 @@ export function domainCandidates(company: string, link?: string, location?: stri
   if (site) out.push(site);
   const asDomain = company.trim().toLowerCase().match(/^[a-z0-9-]+\.[a-z.]{2,}$/);
   if (asDomain) out.push(asDomain[0]);
-  const slug = companySlug(company);
+  const slug = companySlug(cleanName(company));
   if (slug.length >= 2) {
     for (const t of countryFrom(location)?.tlds ?? []) out.push(`${slug}.${t}`);
     out.push(`${slug}.com`);
