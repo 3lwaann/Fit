@@ -85,19 +85,24 @@ export default function DashboardPage() {
   }
 
   const weekDelta = s.thisWeek - s.lastWeek;
+  // The streak sits on the date line, so the header stays short.
   const mood =
     s.streakWeeks > 1
-      ? `You're on ${/^8|^1[18]$/.test(String(s.streakWeeks)) ? "an" : "a"} ${s.streakWeeks}-week streak. Keep it going.`
+      ? `${s.streakWeeks}-week streak`
       : weekDelta > 0
-        ? "You're ahead of last week. Nice work."
-        : "Here's how your job search is going.";
+        ? "Ahead of last week"
+        : null;
 
   return (
     <div className="space-y-4 lg:space-y-6">
       <PageHeader
-        eyebrow={new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}
+        eyebrow={
+          <>
+            {new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}
+            {mood && <span className="text-accent-700">· {mood}</span>}
+          </>
+        }
         title={<Hello />}
-        subtitle={mood}
         actions={
           <>
             <Segmented value={range} options={RANGES} onChange={setRange} />
@@ -136,7 +141,7 @@ export default function DashboardPage() {
               delay={60}
               label="Response rate"
               value={<CountUp value={s.responseRate} decimals={1} suffix="%" />}
-              note={s.perResponse ? s.perResponse <= 1 ? "Almost every app gets a reply" : `1 reply per ${s.perResponse} apps` : "No replies yet"}
+              note={s.perResponse ? s.perResponse <= 1 ? "Most apps get a reply" : `1 reply per ${s.perResponse} apps` : "No replies yet"}
             />
             <StatTile
               icon={Users}
@@ -144,7 +149,7 @@ export default function DashboardPage() {
               delay={120}
               label="Interview rate"
               value={<CountUp value={s.interviewRate} decimals={1} suffix="%" />}
-              note={s.perInterview ? s.perInterview <= 1 ? "Almost every app gets an interview" : `1 interview per ${s.perInterview} apps` : "No interviews yet"}
+              note={s.perInterview ? s.perInterview <= 1 ? "Most apps get an interview" : `1 interview per ${s.perInterview} apps` : "No interviews yet"}
             />
             <StatTile
               icon={Award}
@@ -152,7 +157,7 @@ export default function DashboardPage() {
               delay={180}
               label="Offers"
               value={<CountUp value={s.offers} />}
-              note={s.perOffer ? s.perOffer <= 1 ? "An offer for almost every app" : `1 offer per ${s.perOffer} apps` : `${s.awaiting} still waiting`}
+              note={s.perOffer ? s.perOffer <= 1 ? "Most apps get an offer" : `1 offer per ${s.perOffer} apps` : `${s.awaiting} still waiting`}
             />
           </div>
 
@@ -203,7 +208,7 @@ function OddsCard({ s }: { s: Insights }) {
       <div className="relative">
         <h3>Your odds</h3>
         {s.perInterview ? (
-          <div className="mt-6 flex flex-wrap items-baseline gap-x-2">
+          <div className="mt-3 flex flex-wrap items-baseline gap-x-2">
             <span className="figure animate-reveal text-4xl">
               1 in {s.perInterview}
             </span>
@@ -456,15 +461,14 @@ function Empty({ text = "No data for this period" }: { text?: string }) {
 function TailorCard() {
   const steps = ["Paste the job link", "See how well you fit", "Download a tailored CV"];
   return (
-    <section className="card flex flex-col justify-between gap-6 border-brand-600 bg-brand-600 text-white">
+    <section className="card flex flex-col justify-between gap-4 border-brand-600 bg-brand-600 text-white">
       <div>
         <div className="kicker !text-slate-300">Analyze & Tailor</div>
-        <h3 className="mt-3 !text-white">Found a job?</h3>
-        <p className="mt-2 max-w-[40ch] text-sm leading-relaxed text-slate-300">See your fit and get a tailored CV in a minute.</p>
-        {/* Numbered steps on hairlines fill the card with what will happen. */}
-        <ol className="mt-6 divide-y divide-white/10 border-y border-white/10">
+        <h3 className="mt-2 !text-white">Found a job?</h3>
+                {/* Numbered steps on hairlines fill the card with what will happen. */}
+        <ol className="mt-4 divide-y divide-white/10 border-y border-white/10">
           {steps.map((t, i) => (
-            <li key={t} className="flex items-center gap-4 py-3 text-sm">
+            <li key={t} className="flex items-center gap-4 py-1.5 text-sm">
               <span className="font-mono text-xs text-slate-300">0{i + 1}</span>
               <span>{t}</span>
             </li>
@@ -494,7 +498,7 @@ function LatestReplies({ jobs }: { jobs: Job[] }) {
     .slice(0, 4);
   return (
     <section className="card lg:col-span-2">
-      <div className="mb-4 flex items-baseline justify-between gap-4">
+      <div className="mb-3 flex items-baseline justify-between gap-4">
         <h3>Latest replies</h3>
         <Link href="/tracker" className="text-sm font-semibold text-brand-600 hover:underline">
           All jobs
@@ -507,7 +511,7 @@ function LatestReplies({ jobs }: { jobs: Job[] }) {
           {list.map((j) => {
             const label = j.response !== "No response" ? j.response : j.stage;
             return (
-              <li key={j.id} className="flex items-center gap-3 py-3">
+              <li key={j.id} className="flex items-center gap-3 py-1.5">
                 <CompanyLogo name={j.company} link={j.link} location={j.location} />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-semibold text-slate-900">{j.company || "Unknown company"}</div>
