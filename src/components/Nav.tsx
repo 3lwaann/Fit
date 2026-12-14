@@ -69,7 +69,7 @@ export function Nav({ email }: { email: string }) {
   return (
     <>
       <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-alu-200/85 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-7xl items-center gap-3 px-4 md:gap-5 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-14 max-w-[1600px] items-center gap-3 px-4 md:gap-5 sm:px-6 lg:px-10 2xl:px-12">
           <Link href="/dashboard" aria-label="JobTrak home">
             <Logo />
           </Link>
