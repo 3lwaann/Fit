@@ -87,7 +87,7 @@ export default function DashboardPage() {
   const weekDelta = s.thisWeek - s.lastWeek;
   const mood =
     s.streakWeeks > 1
-      ? `You're on a ${s.streakWeeks}-week streak. Keep it going.`
+      ? `You're on ${/^8|^1[18]$/.test(String(s.streakWeeks)) ? "an" : "a"} ${s.streakWeeks}-week streak. Keep it going.`
       : weekDelta > 0
         ? "You're ahead of last week. Nice work."
         : "Here's how your job search is going.";

@@ -56,7 +56,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       <AddJobProvider>
       <div className="min-h-screen">
         <Nav email={session.user.email ?? ""} />
-        <main className="mx-auto max-w-7xl px-4 pb-28 pt-6 sm:px-6 md:pb-20 md:pt-10 lg:px-8">{children}</main>
+        <main className="mx-auto max-w-[1600px] px-4 pb-28 pt-6 sm:px-6 md:pb-20 md:pt-10 lg:px-10 2xl:px-12">{children}</main>
       </div>
       </AddJobProvider>
     </ToastProvider>
