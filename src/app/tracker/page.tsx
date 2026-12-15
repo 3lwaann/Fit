@@ -165,7 +165,7 @@ export default function TrackerPage() {
   const [company, setCompany] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [view, setView] = usePersistent<"board" | "table">("jobtrak:tracker-view", "board");
+  const [view, setView] = usePersistent<"board" | "table">("jobtrak:tracker-view", "table");
   const todayIso = useMemo(() => today(), []);
   const addNew = useAddJob();
   const [importing, setImporting] = useState(false);
@@ -443,7 +443,7 @@ export default function TrackerPage() {
                 <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-slate-200 px-2 font-mono text-xs text-slate-500 md:block">/</kbd>
               </div>
               <div className="flex shrink-0 rounded-lg border border-slate-200 bg-white p-0.5" role="group" aria-label="View">
-                {([["board", "Board", LayoutGrid], ["table", "Table", Rows3]] as const).map(([v, label, Icon]) => (
+                {([["table", "Table", Rows3], ["board", "Board", LayoutGrid]] as const).map(([v, label, Icon]) => (
                   <button
                     key={v}
                     type="button"
