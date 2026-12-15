@@ -95,6 +95,7 @@ const config: Config = {
       },
       keyframes: {
         "fade-up": { from: { opacity: "0", transform: "translateY(6px)" }, to: { opacity: "1", transform: "none" } },
+        "fade-in": { from: { opacity: "0" }, to: { opacity: "1" } },
         "slide-in": { from: { transform: "translateX(100%)" }, to: { transform: "none" } },
         "grow-y": { from: { transform: "scaleY(0)" }, to: { transform: "scaleY(1)" } },
         "grow-x": { from: { transform: "scaleX(0)" }, to: { transform: "scaleX(1)" } },
@@ -113,7 +114,8 @@ const config: Config = {
       transitionDuration: { DEFAULT: "180ms" },
       animation: {
         "fade-up": "fade-up 0.25s cubic-bezier(0.22, 1, 0.36, 1) both",
-        "slide-in": "slide-in 0.25s ease-out both",
+        "fade-in": "fade-in 0.2s ease-out both",
+        "slide-in": "slide-in 0.28s cubic-bezier(0.32, 0.72, 0, 1) both",
         "grow-y": "grow-y 0.6s cubic-bezier(0.22, 1, 0.36, 1) both",
         "grow-x": "grow-x 0.7s cubic-bezier(0.22, 1, 0.36, 1) both",
         draw: "draw 1.2s ease-out both",
