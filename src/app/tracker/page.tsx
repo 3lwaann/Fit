@@ -4,15 +4,14 @@ import { canonicalSource } from "@/lib/source";
 import { usePersistent } from "@/lib/usePersistent";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Papa from "papaparse";
-import { ArrowDown, ArrowUp, ArrowUpDown, CalendarClock, Download, ExternalLink, FileSpreadsheet, LayoutGrid, ListChecks, MapPin, Pencil, Plus, Rows3, Search, SlidersHorizontal, Trash2, Upload, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, CalendarClock, Download, ExternalLink, FileSpreadsheet, ListChecks, MapPin, Pencil, Plus, Search, SlidersHorizontal, Trash2, Upload, X } from "lucide-react";
 import { deleteJob, getBank, getResume, importJobs, listAnalyses, listJobs, updateJob, type AnalysisSummary } from "@/lib/db";
 import { buildFitProfile, estimateFit, fitReason, type FitLabel, type FitProfile } from "@/lib/fitScore";
 import Link from "next/link";
 import { RESPONSES, ROLE_TYPES, STAGES, companySummary, roleCategory, jobsToCsv, rowsToJobs, type Job, type JobInput } from "@/lib/tracker";
 import { gotOffer, reachedAssessment, reachedInterview } from "@/lib/insights";
 import { EmptyState, Modal, PageHeader, Spinner, useToast } from "@/components/ui";
-import { BOARD, boardStage, followUp, moveTo, type BoardStage } from "@/lib/board";
-import { Board } from "@/components/tracker/Board";
+import { followUp } from "@/lib/board";
 import { JobDrawer } from "@/components/tracker/JobDrawer";
 import { InsightsBar } from "@/components/tracker/InsightsBar";
 import { TrackerSkeleton } from "@/components/tracker/Skeleton";
@@ -165,7 +164,6 @@ export default function TrackerPage() {
   const [company, setCompany] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [view, setView] = usePersistent<"board" | "table">("jobtrak:tracker-view", "table");
   const todayIso = useMemo(() => today(), []);
   const addNew = useAddJob();
   const [importing, setImporting] = useState(false);
@@ -275,13 +273,10 @@ export default function TrackerPage() {
   const closeDrawer = useCallback(() => setOpenId(null), []);
   const modalOpen = Boolean(editing) || company !== null || importing;
 
-  // The order j and k walk through: the board reads column by column, the table top to bottom.
-  const navIds = useMemo(
-    () => (view === "board" ? BOARD.flatMap((s) => shown.filter((j) => boardStage(j) === s)) : shown).map((j) => j.id),
-    [view, shown],
-  );
+  // The order j and k walk through: top to bottom.
+  const navIds = useMemo(() => shown.map((j) => j.id), [shown]);
 
-  // Keyboard: / search, n new job, v switch view, j and k move, Enter opens. Esc closes the drawer.
+  // Keyboard: / search, n new job, j and k move, Enter opens. Esc closes the drawer.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
@@ -293,8 +288,6 @@ export default function TrackerPage() {
       } else if (e.key === "n") {
         e.preventDefault();
         addNew();
-      } else if (e.key === "v") {
-        setView((v) => (v === "board" ? "table" : "board"));
       } else if (e.key === "j" || e.key === "k") {
         e.preventDefault();
         setActiveId((cur) => {
@@ -308,7 +301,7 @@ export default function TrackerPage() {
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [openId, modalOpen, navIds, activeId, addNew, setView]);
+  }, [openId, modalOpen, navIds, activeId, addNew]);
   useEffect(() => {
     if (!activeId) return;
     document.querySelector(`[data-job="${activeId}"], [data-row="${activeId}"]`)?.scrollIntoView({ block: "nearest" });
@@ -318,11 +311,6 @@ export default function TrackerPage() {
     setActiveId(j.id);
     setOpenId(j.id);
   }, []);
-  const moveJob = useCallback(
-    (j: Job, to: BoardStage) => quickUpdate(j, moveTo(j, to, todayIso)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [todayIso],
-  );
 
   async function save() {
     if (!editing) return;
@@ -371,7 +359,7 @@ export default function TrackerPage() {
     URL.revokeObjectURL(a.href);
   }
 
-  if (!jobs) return <TrackerSkeleton view={view} />;
+  if (!jobs) return <TrackerSkeleton />;
 
   return (
     <div>
@@ -442,23 +430,6 @@ export default function TrackerPage() {
                 />
                 <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-slate-200 px-2 font-mono text-xs text-slate-500 md:block">/</kbd>
               </div>
-              <div className="flex shrink-0 rounded-lg border border-slate-200 bg-white p-0.5" role="group" aria-label="View">
-                {([["table", "Table", Rows3], ["board", "Board", LayoutGrid]] as const).map(([v, label, Icon]) => (
-                  <button
-                    key={v}
-                    type="button"
-                    onClick={() => setView(v)}
-                    aria-pressed={view === v}
-                    aria-keyshortcuts="v"
-                    title={`${label} view (v)`}
-                    className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
-                      view === v ? "bg-brand-600 text-white" : "text-slate-500 hover:text-slate-900"
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5" aria-hidden /> <span className="hidden sm:inline">{label}</span>
-                  </button>
-                ))}
-              </div>
               <button
                 className={`btn-secondary relative ${showFilters || activeFilters ? "border-brand-200 bg-brand-50 text-brand-600" : ""}`}
                 onClick={() => setShowFilters((v) => !v)}
@@ -515,14 +486,6 @@ export default function TrackerPage() {
 
           {shown.length === 0 ? (
             <div className="card py-10 text-center text-sm text-slate-500">No jobs match. Try clearing the search or filters.</div>
-          ) : view === "board" ? (
-            <>
-              <Board jobs={shown} fits={fits} today={todayIso} activeId={activeId} onOpen={openCard} onMove={moveJob} onAdd={() => addNew()} />
-              <p className="mt-3 text-center font-mono text-xs text-slate-500">
-                {shown.length} of {jobs.length} · drag a card to change its stage · <kbd className="rounded border border-slate-300 px-1">n</kbd> new · <kbd className="rounded border border-slate-300 px-1">j</kbd>
-                <kbd className="ml-0.5 rounded border border-slate-300 px-1">k</kbd> move · <kbd className="rounded border border-slate-300 px-1">v</kbd> view
-              </p>
-            </>
           ) : (
             <>
               {/* Desktop table */}
