@@ -32,12 +32,18 @@ function loadLocal() {
   }
 }
 
+// Many logos can resolve at once. Write the cache once per burst, not once per logo.
+let saveTimer: ReturnType<typeof setTimeout> | null = null;
 function saveLocal() {
-  try {
-    localStorage.setItem(LS, JSON.stringify(Object.fromEntries(mem)));
-  } catch {
-    /* storage full: memory still works */
-  }
+  if (typeof window === "undefined" || saveTimer) return;
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    try {
+      localStorage.setItem(LS, JSON.stringify(Object.fromEntries(mem)));
+    } catch {
+      /* storage full: memory still works */
+    }
+  }, 400);
 }
 
 const fresh = (e: Entry | undefined) => !!e && (e.logo !== null || Date.now() - e.t < RETRY_DAYS * 864e5);

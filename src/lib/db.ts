@@ -105,24 +105,48 @@ export async function saveBank(bank: MasterProfile): Promise<void> {
 
 // ─── Jobs ───────────────────────────────────────────────────────────────────
 
+// The follow_up column came later. null = not known yet, false = this database doesn't have it.
+let followUpColumn: boolean | null = null;
+
+/** False once we know the database has no follow_up column (run supabase/schema.sql to add it). */
+export const followUpsAvailable = () => followUpColumn !== false;
+export const FOLLOW_UP_HINT = "Follow-up dates need a one-time database update. Run supabase/schema.sql in Supabase, then try again.";
+
+const noFollowUp = <T extends object>(job: T): Omit<T, "follow_up"> => {
+  const { follow_up: _f, ...rest } = job as T & { follow_up?: unknown };
+  return rest;
+};
+
+/** Save a job. If the database has no follow_up column yet, save everything else and remember that. */
+async function writeJob(run: (fields: object) => PromiseLike<{ data: Job | null; error: { message: string } | null }>, job: object): Promise<Job> {
+  const res = await run(followUpColumn === false ? noFollowUp(job) : job);
+  if (res.error && /follow_up/.test(res.error.message) && "follow_up" in job) {
+    followUpColumn = false;
+    return check(await run(noFollowUp(job)));
+  }
+  return check(res);
+}
+
 export async function listJobs(): Promise<Job[]> {
-  return check(
+  const rows = check<Job[]>(
     await supabase
       .from("jobs")
       .select("*")
       .order("date_applied", { ascending: false, nullsFirst: false })
       .order("created_at", { ascending: false }),
   );
+  if (rows.length) followUpColumn = "follow_up" in rows[0];
+  return rows;
 }
 
 export async function addJob(job: JobInput): Promise<Job> {
-  return check(await supabase.from("jobs").insert(job).select("*").single());
+  return writeJob((f) => supabase.from("jobs").insert(f).select("*").single(), job);
 }
 
 export async function updateJob(id: string, job: JobInput): Promise<Job> {
   // Send only the editable fields, never id / user_id / created_at.
   const { id: _i, created_at: _c, user_id: _u, ...fields } = job as Job & { user_id?: string };
-  return check(await supabase.from("jobs").update(fields).eq("id", id).select("*").single());
+  return writeJob((f) => supabase.from("jobs").update(f).eq("id", id).select("*").single(), fields);
 }
 
 export async function deleteJob(id: string) {

@@ -38,6 +38,9 @@ create table if not exists public.jobs (
   created_at   timestamptz not null default now()
 );
 
+-- Added later: the next follow-up date for a job. Safe to run again.
+alter table public.jobs add column if not exists follow_up date;
+
 create index if not exists analyses_user_idx on public.analyses (user_id, created_at desc);
 create index if not exists jobs_user_idx on public.jobs (user_id, date_applied desc);
 

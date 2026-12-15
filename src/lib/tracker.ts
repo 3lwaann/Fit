@@ -20,6 +20,8 @@ export interface JobInput {
   stage: string;
   contact: string;
   notes: string;
+  /** yyyy-mm-dd of the next follow-up. Optional: older databases don't have the column yet. */
+  follow_up?: string | null;
 }
 
 export interface Job extends JobInput {

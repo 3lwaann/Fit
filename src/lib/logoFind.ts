@@ -1,5 +1,5 @@
 import * as cheerio from "cheerio";
-import { companySlug, countryFrom, domainCandidates, siteFromLink, type Country } from "./logo";
+import { countryFrom, domainCandidates, nameVariants, siteFromLink, similarName, type Country } from "./logo";
 
 // Find a company logo on the server and return it as a small data URL, so it can
 // be saved once and shown forever without looking it up again.
@@ -45,11 +45,8 @@ export async function imageAsDataUrl(url: string, minPngWidth = 0): Promise<stri
 
 const favicon = (domain: string) => imageAsDataUrl(`https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`, 48);
 
-const same = (a: string, b: string) => {
-  const x = companySlug(a);
-  const y = companySlug(b);
-  return x.length >= 2 && x === y;
-};
+// A name on LinkedIn counts as the same company even with a typo or spacing difference.
+const same = similarName;
 
 const mentions = (text: string, country: Country) => text.toLowerCase().includes(country.name.toLowerCase().split(" ")[0]);
 
@@ -79,10 +76,12 @@ async function linkedInCompanyPage(company: string, country: Country | null): Pr
 }
 
 /** Search LinkedIn's public job list for the company and take its logo from a match. */
-async function linkedInJobSearch(company: string, country: Country | null): Promise<string | null> {
+async function linkedInJobSearch(company: string, country: Country | null, exact = true): Promise<string | null> {
   const where = country ? `&location=${encodeURIComponent(country.name)}` : "";
+  // Quotes ask for the exact spelling; without them LinkedIn forgives typos.
+  const words = exact ? `"${company}"` : company;
   const res = await get(
-    `https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?keywords=${encodeURIComponent(`"${company}"`)}${where}&start=0`,
+    `https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?keywords=${encodeURIComponent(words)}${where}&start=0`,
   );
   if (!res) return null;
   const $ = cheerio.load(await res.text());
@@ -125,23 +124,31 @@ export async function findLogo(company: string, link?: string, hint?: string, lo
     if (icon) return icon;
   }
   const country = countryFrom(location);
+  const names = nameVariants(company);
   const guesses = domainCandidates(company, undefined, location).filter((d) => d !== fromLink);
-  if (company.trim() && country) {
-    const local =
-      (await linkedInJobSearch(company, country)) ??
-      (await linkedInCompanyPage(company, country));
+  const first = <T,>(list: (T | null)[]) => list.find((x) => x) ?? null;
+
+  if (names.length && country) {
+    // All searches run together so a slow site doesn't use up the time.
+    const found = await Promise.all(
+      names.flatMap((n) => [linkedInJobSearch(n, country, true), linkedInJobSearch(n, country, false), linkedInCompanyPage(n, country)]),
+    );
+    const local = first(found);
     if (local) return local;
-    for (const d of guesses) {
-      const icon = await siteIcon(d, country);
-      if (icon) return icon;
-    }
+    const icons = await Promise.all(guesses.map((d) => siteIcon(d, country)));
+    const icon = first(icons);
+    if (icon) return icon;
   }
-  if (company.trim()) {
-    // Outside the country only an exact LinkedIn company page is trusted.
-    const any = (await linkedInCompanyPage(company, null)) ?? (country ? null : await linkedInJobSearch(company, null));
-    if (any) return any;
+  if (names.length) {
+    // Outside the country: a company page with this exact name, then LinkedIn's search (it forgives typos),
+    // then name.com as a last guess. A missing logo is worse than a probable one, and "Wrong logo?" fixes mistakes.
+    const any = await Promise.all([
+      ...names.map((n) => linkedInCompanyPage(n, null)),
+      ...names.flatMap((n) => [linkedInJobSearch(n, null, true), linkedInJobSearch(n, null, false)]),
+    ]);
+    const hit = first(any);
+    if (hit) return hit;
   }
-  // Without a country, or nothing local found: name.com as a last guess.
   const last = guesses[guesses.length - 1];
-  return last && !country ? favicon(last) : null;
+  return last ? favicon(last) : null;
 }

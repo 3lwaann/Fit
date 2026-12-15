@@ -4,13 +4,19 @@ import { canonicalSource } from "@/lib/source";
 import { usePersistent } from "@/lib/usePersistent";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Papa from "papaparse";
-import { ArrowDown, ArrowUp, ArrowUpDown, Download, ExternalLink, FileSpreadsheet, ListChecks, MapPin, Pencil, Plus, Search, SlidersHorizontal, Trash2, Upload, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, CalendarClock, Download, ExternalLink, FileSpreadsheet, LayoutGrid, ListChecks, MapPin, Pencil, Plus, Rows3, Search, SlidersHorizontal, Trash2, Upload, X } from "lucide-react";
 import { deleteJob, getBank, getResume, importJobs, listAnalyses, listJobs, updateJob, type AnalysisSummary } from "@/lib/db";
 import { buildFitProfile, estimateFit, fitReason, type FitLabel, type FitProfile } from "@/lib/fitScore";
 import Link from "next/link";
 import { RESPONSES, ROLE_TYPES, STAGES, companySummary, roleCategory, jobsToCsv, rowsToJobs, type Job, type JobInput } from "@/lib/tracker";
 import { gotOffer, reachedAssessment, reachedInterview } from "@/lib/insights";
-import { EmptyState, LoadingBlock, Modal, PageHeader, Spinner, useToast } from "@/components/ui";
+import { EmptyState, Modal, PageHeader, Spinner, useToast } from "@/components/ui";
+import { BOARD, boardStage, followUp, moveTo, type BoardStage } from "@/lib/board";
+import { Board } from "@/components/tracker/Board";
+import { JobDrawer } from "@/components/tracker/JobDrawer";
+import { InsightsBar } from "@/components/tracker/InsightsBar";
+import { TrackerSkeleton } from "@/components/tracker/Skeleton";
+import { FIT_STYLE, FOLLOW_STYLE, checkKey, short, when, type Fit } from "@/components/tracker/shared";
 import { CompanyLogo } from "@/components/CompanyLogo";
 import { CompanyDetails } from "@/components/CompanyDetails";
 import { JOBS_CHANGED, JobForm, today, useAddJob } from "@/components/JobForm";
@@ -43,14 +49,6 @@ const SORTS: { value: string; label: string }[] = [
   { value: "source:1", label: "Source A to Z" },
   { value: "fit:-1", label: "Fit (best first)" },
 ];
-
-/** A job's fit: the score from a full check when there is one, else the quick estimate. */
-type Fit = { score: number; label: FitLabel; exact: boolean; reason: string };
-const FIT_STYLE: Record<FitLabel, string> = {
-  High: "bg-emerald-50 text-emerald-700",
-  Moderate: "bg-amber-50 text-amber-700",
-  Low: "bg-slate-100 text-slate-500",
-};
 
 /** The quick fit estimate, in the same chip style as a checked job's "Fit 72". */
 function EstimateChip({ fit }: { fit?: Fit }) {
@@ -123,16 +121,6 @@ const DOT_TEXT: Record<string, string> = {
   Other: "text-sky-700",
 };
 
-const DAY = 86_400_000;
-function when(d: string | null) {
-  if (!d) return { date: "No date", ago: "" };
-  const t = Date.parse(`${d}T00:00:00Z`);
-  const days = Math.floor((Date.now() - t) / DAY);
-  const date = new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-  const ago = days <= 0 ? "today" : days === 1 ? "yesterday" : days < 60 ? `${days} days ago` : `${Math.round(days / 30)} months ago`;
-  return { date, ago };
-}
-
 /** Read a CSV or Excel file into jobs. */
 async function readFile(file: File): Promise<JobInput[]> {
   if (/\.csv$/i.test(file.name)) {
@@ -152,9 +140,6 @@ async function readFile(file: File): Promise<JobInput[]> {
   }
   throw new Error("Please choose a .csv or .xlsx file.");
 }
-
-const checkKey = (company: string, title: string) =>
-  `${company}|${title}`.toLowerCase().replace(/[^a-z0-9|]+/g, "");
 
 /** "Tailored" label linking a job to its check, with how many Master Profile items were added. */
 function TailoredChip({ check }: { check?: AnalysisSummary }) {
@@ -178,7 +163,10 @@ export default function TrackerPage() {
   const [profile, setProfile] = useState<FitProfile | null>(null);
   const [editing, setEditing] = useState<{ id: string; job: JobInput } | null>(null);
   const [company, setCompany] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<Job | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [view, setView] = usePersistent<"board" | "table">("jobtrak:tracker-view", "board");
+  const todayIso = useMemo(() => today(), []);
   const addNew = useAddJob();
   const [importing, setImporting] = useState(false);
   const [query, setQuery] = useState("");
@@ -187,18 +175,7 @@ export default function TrackerPage() {
   const [sort, setSort] = usePersistent<Sort>("jobtrak:tracker-sort", { key: "date", dir: -1 });
   const [filters, setFilters] = usePersistent<Filters>("jobtrak:tracker-filters", NO_FILTERS);
   const [showFilters, setShowFilters] = useState(false);
-  // Jakob's law: "/" jumps to search, like most sites people already use.
   const searchRef = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement;
-      if (e.key !== "/" || e.metaKey || e.ctrlKey || el.closest("input, textarea, select, [contenteditable]")) return;
-      e.preventDefault();
-      searchRef.current?.focus();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, []);
   const activeFilters = Object.values(filters).filter(Boolean).length;
   // Coming from Home's "Roles you apply to": open with that role filtered.
   useEffect(() => {
@@ -294,6 +271,59 @@ export default function TrackerPage() {
       .sort((a, b) => compare(a, b, sort, fits));
   }, [jobs, query, filter, filters, sort, fits]);
 
+  const openJob = openId ? (jobs ?? []).find((j) => j.id === openId) ?? null : null;
+  const closeDrawer = useCallback(() => setOpenId(null), []);
+  const modalOpen = Boolean(editing) || company !== null || importing;
+
+  // The order j and k walk through: the board reads column by column, the table top to bottom.
+  const navIds = useMemo(
+    () => (view === "board" ? BOARD.flatMap((s) => shown.filter((j) => boardStage(j) === s)) : shown).map((j) => j.id),
+    [view, shown],
+  );
+
+  // Keyboard: / search, n new job, v switch view, j and k move, Enter opens. Esc closes the drawer.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (e.metaKey || e.ctrlKey || e.altKey || el.closest("input, textarea, select, [contenteditable]")) return;
+      if (openId || modalOpen) return;
+      if (e.key === "/") {
+        e.preventDefault();
+        searchRef.current?.focus();
+      } else if (e.key === "n") {
+        e.preventDefault();
+        addNew();
+      } else if (e.key === "v") {
+        setView((v) => (v === "board" ? "table" : "board"));
+      } else if (e.key === "j" || e.key === "k") {
+        e.preventDefault();
+        setActiveId((cur) => {
+          const i = cur ? navIds.indexOf(cur) : -1;
+          const next = e.key === "j" ? Math.min(navIds.length - 1, i + 1) : Math.max(0, i - 1);
+          return navIds[next] ?? null;
+        });
+      } else if (e.key === "Enter" && activeId && !el.closest("button, a")) {
+        setOpenId(activeId);
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [openId, modalOpen, navIds, activeId, addNew, setView]);
+  useEffect(() => {
+    if (!activeId) return;
+    document.querySelector(`[data-job="${activeId}"], [data-row="${activeId}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [activeId]);
+
+  const openCard = useCallback((j: Job) => {
+    setActiveId(j.id);
+    setOpenId(j.id);
+  }, []);
+  const moveJob = useCallback(
+    (j: Job, to: BoardStage) => quickUpdate(j, moveTo(j, to, todayIso)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [todayIso],
+  );
+
   async function save() {
     if (!editing) return;
     setBusy(true);
@@ -341,7 +371,7 @@ export default function TrackerPage() {
     URL.revokeObjectURL(a.href);
   }
 
-  if (!jobs) return <LoadingBlock />;
+  if (!jobs) return <TrackerSkeleton view={view} />;
 
   return (
     <div>
@@ -380,6 +410,7 @@ export default function TrackerPage() {
         />
       ) : (
         <>
+          <InsightsBar jobs={jobs} today={todayIso} />
           <div className="mb-3 flex flex-col gap-2 lg:mb-4 lg:flex-row lg:items-center lg:justify-between lg:gap-3">
             <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
               {FILTERS.filter((f) => f.value === "all" || counts[f.value] > 0).map((f) => (
@@ -410,6 +441,23 @@ export default function TrackerPage() {
                   onKeyDown={(e) => e.key === "Escape" && (setQuery(""), e.currentTarget.blur())}
                 />
                 <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-slate-200 px-2 font-mono text-xs text-slate-500 md:block">/</kbd>
+              </div>
+              <div className="flex shrink-0 rounded-lg border border-slate-200 bg-white p-0.5" role="group" aria-label="View">
+                {([["board", "Board", LayoutGrid], ["table", "Table", Rows3]] as const).map(([v, label, Icon]) => (
+                  <button
+                    key={v}
+                    type="button"
+                    onClick={() => setView(v)}
+                    aria-pressed={view === v}
+                    aria-keyshortcuts="v"
+                    title={`${label} view (v)`}
+                    className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
+                      view === v ? "bg-brand-600 text-white" : "text-slate-500 hover:text-slate-900"
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" aria-hidden /> <span className="hidden sm:inline">{label}</span>
+                  </button>
+                ))}
               </div>
               <button
                 className={`btn-secondary relative ${showFilters || activeFilters ? "border-brand-200 bg-brand-50 text-brand-600" : ""}`}
@@ -466,7 +514,15 @@ export default function TrackerPage() {
           )}
 
           {shown.length === 0 ? (
-            <div className="card py-10 text-center text-sm text-slate-500">No jobs match.</div>
+            <div className="card py-10 text-center text-sm text-slate-500">No jobs match. Try clearing the search or filters.</div>
+          ) : view === "board" ? (
+            <>
+              <Board jobs={shown} fits={fits} today={todayIso} activeId={activeId} onOpen={openCard} onMove={moveJob} onAdd={() => addNew()} />
+              <p className="mt-3 text-center font-mono text-xs text-slate-500">
+                {shown.length} of {jobs.length} · drag a card to change its stage · <kbd className="rounded border border-slate-300 px-1">n</kbd> new · <kbd className="rounded border border-slate-300 px-1">j</kbd>
+                <kbd className="ml-0.5 rounded border border-slate-300 px-1">k</kbd> move · <kbd className="rounded border border-slate-300 px-1">v</kbd> view
+              </p>
+            </>
           ) : (
             <>
               {/* Desktop table */}
@@ -494,7 +550,12 @@ export default function TrackerPage() {
                     {shown.map((j) => {
                       const w = when(j.date_applied);
                       return (
-                        <tr key={j.id} className="group border-t border-slate-100 hover:bg-slate-50/60">
+                        <tr
+                          key={j.id}
+                          data-row={j.id}
+                          onClick={(e) => !(e.target as HTMLElement).closest("button, a, select, input") && openCard(j)}
+                          className={`group cursor-pointer border-t border-slate-100 hover:bg-slate-50/60 ${activeId === j.id ? "bg-brand-50/50 shadow-[inset_2px_0_0_theme(colors.brand.600)]" : ""}`}
+                        >
                           <td className="px-4 py-3">
                             <div className="flex items-center gap-3">
                               <CompanyLogo name={j.company} link={j.link} location={j.location} />
@@ -527,8 +588,16 @@ export default function TrackerPage() {
                             </div>
                           </td>
                           <td className="whitespace-nowrap px-4 py-3">
-                            <div className="text-slate-900">{w.date}</div>
-                            <div className="text-xs text-slate-500">{w.ago}</div>
+                            <div className="font-mono text-slate-900">{w.date}</div>
+                            <div className="font-mono text-xs text-slate-500">{w.ago}</div>
+                            {j.status === "Applied" && (() => {
+                              const fu = followUp(j.follow_up ?? null, todayIso);
+                              return fu.state === "none" ? null : (
+                                <div className={`mt-1 inline-flex items-center gap-1 rounded px-1.5 font-mono text-xs ${FOLLOW_STYLE[fu.state]}`}>
+                                  <CalendarClock className="h-3 w-3" aria-hidden /> {fu.state === "overdue" ? `${Math.abs(fu.days)}d late` : fu.state === "today" ? "today" : short(j.follow_up ?? null)}
+                                </div>
+                              );
+                            })()}
                           </td>
                           <td className="hidden truncate px-4 py-3 text-slate-500 lg:table-cell" title={j.source}>{j.source || "—"}</td>
                           <td className="px-4 py-3">
@@ -554,7 +623,7 @@ export default function TrackerPage() {
                   const label = j.status !== "Applied" ? "Not applied" : j.response !== "No response" ? j.response : j.stage !== "None" ? j.stage : "Waiting";
                   return (
                     <li key={j.id}>
-                      <button className="flex w-full items-center gap-3 px-3 py-3 text-left active:bg-slate-50" onClick={() => setSheet(j)}>
+                      <button className="flex w-full items-center gap-3 px-3 py-3 text-left active:bg-slate-50" onClick={() => openCard(j)}>
                         <CompanyLogo name={j.company} link={j.link} location={j.location} />
                         <span className="min-w-0 flex-1">
                           <span className="flex items-center gap-2">
@@ -584,21 +653,23 @@ export default function TrackerPage() {
         </>
       )}
 
-      <Modal open={sheet !== null && !editing && company === null} title={sheet?.company || "Job"} onClose={() => setSheet(null)}>
-        {sheet && (
-          <JobSheet
-            job={jobs.find((x) => x.id === sheet.id) ?? sheet}
-            onUpdate={(patch) => quickUpdate(jobs.find((x) => x.id === sheet.id) ?? sheet, patch)}
-            onEdit={() => setEditing({ id: sheet.id, job: jobs.find((x) => x.id === sheet.id) ?? sheet })}
-            onCompany={() => setCompany(sheet.company)}
-            onDelete={() => {
-              const j = jobs.find((x) => x.id === sheet.id) ?? sheet;
-              setSheet(null);
-              remove(j);
-            }}
-          />
-        )}
-      </Modal>
+      {openJob && !editing && company === null && (
+        <JobDrawer
+          key={openJob.id}
+          job={openJob}
+          check={checks.get(checkKey(openJob.company, openJob.job_title))}
+          fit={fits.get(openJob.id)}
+          today={todayIso}
+          onClose={closeDrawer}
+          onUpdate={(patch) => quickUpdate(openJob, patch)}
+          onEdit={() => setEditing({ id: openJob.id, job: openJob })}
+          onCompany={() => setCompany(openJob.company)}
+          onDelete={() => {
+            setOpenId(null);
+            remove(openJob);
+          }}
+        />
+      )}
 
       <Modal open={company !== null && !editing} title="Company" onClose={() => setCompany(null)} wide>
         {company !== null && (
@@ -807,84 +878,6 @@ function ImportPanel({ existing, onDone }: { existing: Job[]; onDone: (msg: stri
       <button className="btn-primary w-full" onClick={run} disabled={!file || busy}>
         {busy && <Spinner />} Import {file ? `${file.jobs.length} jobs` : ""}
       </button>
-    </div>
-  );
-}
-
-/** Phone: a job's details with one-tap updates. */
-function JobSheet({
-  job: j,
-  onUpdate,
-  onEdit,
-  onCompany,
-  onDelete,
-}: {
-  job: Job;
-  onUpdate: (patch: Partial<JobInput>) => void;
-  onEdit: () => void;
-  onCompany: () => void;
-  onDelete: () => void;
-}) {
-  const w = when(j.date_applied);
-  const [tapped, setTapped] = useState("");
-  const chips = <T extends string>(list: readonly T[], value: string, key: "response" | "stage", style: Record<string, string>) => (
-    <div className="flex flex-wrap gap-2">
-      {list.map((v) => (
-        <button
-          key={v}
-          onClick={() => {
-            setTapped(`${key}:${v}`);
-            onUpdate({ [key]: v });
-          }}
-          onAnimationEnd={() => setTapped("")}
-          className={`${tapped === `${key}:${v}` ? "animate-pulse1" : ""} min-h-[40px] rounded-full px-4 text-xs font-semibold transition active:scale-95 ${
-            value === v ? `${style[v] ?? "bg-slate-100 text-slate-900"} ring-2 ring-brand-500` : "bg-slate-50 text-slate-500 ring-1 ring-slate-200"
-          }`}
-        >
-          {v === "None" ? "No stage" : v}
-        </button>
-      ))}
-    </div>
-  );
-  return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-3">
-        <CompanyLogo name={j.company} link={j.link} location={j.location} />
-        <div className="min-w-0 flex-1">
-          <div className="truncate font-semibold text-slate-900">{j.job_title || "Untitled role"}</div>
-          <div className="truncate text-xs text-slate-500">
-            {[j.status === "Applied" ? `Applied ${w.date}` : "Not applied yet", j.location, j.source].filter(Boolean).join(" · ")}
-          </div>
-        </div>
-        {j.link && (
-          <a href={j.link} target="_blank" rel="noopener noreferrer" className="btn-ghost" aria-label="Open posting">
-            <ExternalLink className="h-3.5 w-3.5" />
-          </a>
-        )}
-      </div>
-      <div>
-        <div className="eyebrow mb-2">Response</div>
-        {chips(RESPONSES, j.response, "response", RESPONSE_STYLE)}
-      </div>
-      <div>
-        <div className="eyebrow mb-2">Stage</div>
-        {chips(STAGES, j.stage, "stage", STAGE_STYLE)}
-      </div>
-      {j.status !== "Applied" && (
-        <button className="btn-secondary tap w-full" onClick={() => onUpdate({ status: "Applied", date_applied: j.date_applied ?? today() })}>
-          Mark as applied today
-        </button>
-      )}
-      {j.notes.trim() && <p className="whitespace-pre-line rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">{j.notes}</p>}
-      <div className="grid grid-cols-3 gap-2">
-        <button className="btn-secondary tap px-2" onClick={onCompany}>Company</button>
-        <button className="btn-secondary tap px-2" onClick={onEdit}>
-          <Pencil className="h-3.5 w-3.5" /> Edit
-        </button>
-        <button className="btn-danger tap px-2" onClick={onDelete}>
-          <Trash2 className="h-3.5 w-3.5" /> Delete
-        </button>
-      </div>
     </div>
   );
 }
