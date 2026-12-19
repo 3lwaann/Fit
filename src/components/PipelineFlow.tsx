@@ -27,14 +27,14 @@ import type { Insights } from "@/lib/insights";
 
 // Your job search as a flow: Applied → Reply → Next step → Interview → Offer,
 // with side branches for "no reply yet" and "rejected".
-// Line thickness follows the numbers. Navy carries the main path, green marks the win,
+// Line thickness follows the numbers. Raspberry carries the main path, green marks the win,
 // and grey/rose are kept for the branches that leave the path.
 
 const TONES = {
-  navy: { line: "#2e3250", bar: "bg-brand-600", text: "text-brand-600" },
+  navy: { line: "#9d174d", bar: "bg-brand-600", text: "text-brand-600" },
   win: { line: "#059669", bar: "bg-emerald-500", text: "text-emerald-600" },
-  waiting: { line: "#94a3b8", bar: "bg-slate-300", text: "text-slate-500" },
-  rejected: { line: "#e11d48", bar: "bg-rose-400", text: "text-rose-600" },
+  waiting: { line: "#d9c3cf", bar: "bg-slate-300", text: "text-slate-500" },
+  rejected: { line: "#dc2626", bar: "bg-red-400", text: "text-red-600" },
 };
 type Tone = keyof typeof TONES;
 
@@ -192,9 +192,9 @@ function build(s: Insights, vertical: boolean) {
         fontSize: 12,
         fontWeight: 600,
         fontFamily: "var(--font-mono)",
-        fill: isWeak ? "#c0460a" : "#2e3250",
+        fill: isWeak ? "#9d174d" : "#2b1220",
       },
-      labelBgStyle: { fill: isWeak ? "#fffbeb" : "#ffffff", stroke: isWeak ? "#fcd34d" : "#e2e8f0", strokeWidth: 1 },
+      labelBgStyle: { fill: isWeak ? "#fff1f6" : "#ffffff", stroke: isWeak ? "#f7a3c8" : "#f1dde6", strokeWidth: 1 },
       labelBgPadding: [7, 4] as [number, number],
       labelBgBorderRadius: 6,
       ariaLabel: `${s.funnel[i + 1].ofPrevious}% moved from ${main[i][1]} to ${label}`,
@@ -363,7 +363,7 @@ export function PipelineFlow({ s }: { s: Insights }) {
             maxZoom={1.15}
             proOptions={{ hideAttribution: true }}
           >
-            <Background variant={BackgroundVariant.Dots} gap={18} size={1} color="#d6d3d1" />
+            <Background variant={BackgroundVariant.Dots} gap={18} size={1} color="#fbcfe8" />
             <Fit box={box} />
           </ReactFlow>
         </ReactFlowProvider>
@@ -383,7 +383,7 @@ export function PipelineFlow({ s }: { s: Insights }) {
       </div>
       {weak && (
         <div className="note-warn mt-6">
-          <div className="eyebrow mb-1 !text-accent-700">Biggest drop</div>
+          <div className="eyebrow mb-1 !text-brand-600">Biggest drop</div>
           <p className="first-letter:uppercase">
             {SHORT[weak.from.label] ?? weak.from.label} to{" "}
             {SHORT[weak.label] ?? weak.label} ({weak.ofPrevious}%). {TIPS[weak.label]}
