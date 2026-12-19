@@ -406,7 +406,7 @@ export default function TrackerPage() {
                   key={f.value}
                   onClick={() => setFilter(f.value)}
                   className={`flex shrink-0 items-center gap-2 rounded-full px-3 py-1 text-sm font-semibold transition sm:px-4 sm:py-2 sm:text-sm ${
-                    filter === f.value ? "bg-brand-600 text-white" : "bg-white/70 text-slate-500 hover:bg-white"
+                    filter === f.value ? "bg-brand-600 text-white" : "bg-slate-100 text-slate-500 hover:bg-slate-200"
                   }`}
                 >
                   {f.label}

@@ -14,7 +14,7 @@ export function InsightsBar({ jobs, today }: { jobs: Job[]; today: string }) {
     { label: "Follow-ups due", value: String(f.dueFollowUps), note: f.dueFollowUps ? "today or late" : "all clear", alert: f.dueFollowUps > 0 },
   ];
   return (
-    <dl className="mb-4 grid grid-cols-2 divide-slate-200/70 overflow-hidden rounded-xl border border-white/70 bg-alu-50 sm:grid-cols-4 sm:divide-x" aria-label="Pipeline summary">
+    <dl className="mb-4 grid grid-cols-2 divide-slate-200/70 overflow-hidden rounded-xl border border-slate-200/70 bg-alu-50 sm:grid-cols-4 sm:divide-x" aria-label="Pipeline summary">
       {items.map((i, n) => (
         <div key={i.label} className={`px-4 py-3 ${n > 1 ? "border-t border-slate-200/70 sm:border-t-0" : ""} ${n % 2 ? "border-l border-slate-200/70 sm:border-l-0" : ""}`}>
           <dt className="eyebrow">{i.label}</dt>

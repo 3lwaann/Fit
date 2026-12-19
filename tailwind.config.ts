@@ -38,15 +38,15 @@ const config: Config = {
         mono: ["var(--font-mono)", "ui-monospace", "SFMono-Regular", "monospace"],
       },
       // 60/30/10 palette, "Blush Pink Luxury".
-      // 60: Blush, the soft pink of pages and surfaces.
+      // 60: White pages and cards, with pink hairlines and a faint blush for quiet surfaces.
       // 30: Raspberry (#9D174D), for navigation, links and the main buttons. Deep plum for text.
       // 10: Deep teal (#0F766E), the one call to action on a screen. It is the pink's opposite,
       //     so the main action is never lost against the page.
       colors: {
         alu: {
-          50: "#fffbfd",
-          100: "#fff6f9",
-          200: "#fff1f6",
+          50: "#ffffff",
+          100: "#fff8fb",
+          200: "#ffffff",
           300: "#fbd9e8",
           400: "#f5bfd6",
         },

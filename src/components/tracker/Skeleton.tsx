@@ -8,7 +8,7 @@ export function TrackerSkeleton() {
           <div key={i} className="h-16 animate-pulse bg-alu-50" />
         ))}
       </div>
-      <div className="overflow-hidden rounded-xl border border-white/70 bg-alu-50">
+      <div className="overflow-hidden rounded-xl border border-slate-200/70 bg-alu-50">
           {Array.from({ length: 7 }).map((_, i) => (
             <div key={i} className="flex items-center gap-3 border-t border-slate-100 px-5 py-4 first:border-t-0">
               <div className="h-9 w-9 animate-pulse rounded-lg bg-slate-100" />

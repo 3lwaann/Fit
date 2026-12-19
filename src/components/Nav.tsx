@@ -42,7 +42,7 @@ export function Nav({ email }: { email: string }) {
       key={l.href}
       href={l.href}
       className={`flex items-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition ${
-        isActive(l.href) ? "bg-brand-600 text-white" : "text-slate-500 hover:bg-white/70 hover:text-slate-900"
+        isActive(l.href) ? "bg-brand-600 text-white" : "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
       }`}
     >
       <l.icon className="h-3.5 w-3.5" />
