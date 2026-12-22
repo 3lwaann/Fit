@@ -93,7 +93,7 @@ const HEADER_WORDS: { re: RegExp; bucket: Bucket }[] = [
 const ROLE_WORDS =
   /\b(manager|coordinator|intern|trainee|analyst|assistant|officer|lead|engineer|designer|developer|specialist|associate|consultant|director|executive|head|representative|administrator|scientist|researcher|accountant|advisor|ambassador|member|president|founder|volunteer at)\b/i;
 
-function isSectionHeader(line: string): Bucket | null {
+export function isSectionHeader(line: string): Bucket | null {
   const t = line.trim().replace(/:$/, "");
   if (!t || t.length > 48) return null;
   if (t.split(/\s+/).length > 5) return null;

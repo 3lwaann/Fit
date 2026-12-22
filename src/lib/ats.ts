@@ -3,6 +3,10 @@
 // job. Runs in code (no AI call), so it is free and gives the same result every time.
 //   score = 70% keyword match + 30% format checks
 
+import { postLines } from "./jobPost";
+import { findSkills } from "./library/skills";
+import { NOUNY, verbFromBase } from "./library/verbs";
+
 export interface AtsCheck {
   label: string;
   ok: boolean;
@@ -30,22 +34,37 @@ function words(text: string): string[] {
   );
 }
 
-const isKeyword = (w: string) => w.length > 1 && !STOPWORDS.has(w) && !/^\d+$/.test(w);
+const FLUFF = new Set(
+  "keep hiring seeking leading leader passion passionate innovation innovative dynamic advantage bonus asset minimum duties duty key tasks day-to-day representative bachelor bachelors degree graduate fluent native plus equivalent proven motivated self-motivated fast-paced environment opportunities growth please send email cv resume apply salary benefits insurance allowance".split(" "),
+);
+const isKeyword = (w: string) => w.length > 1 && !STOPWORDS.has(w) && !FLUFF.has(w) && !/^\d+$/.test(w);
+/** "Gather", "build", "answer": what you do with a skill, not a word a filter searches for. */
+const isPlainVerb = (w: string) => Boolean(verbFromBase(w)) && !NOUNY.has(w);
 
-/** The JD's most frequent meaningful words and two-word phrases. */
-export function extractKeywords(jd: string, limit = 20): string[] {
+/** The words a filter would look for: the post's tools and skills first, then its most used words and phrases. */
+export function extractKeywords(post: string, limit = 20): string[] {
+  // Benefits and "about us" say nothing about the candidate.
+  const jd = postLines(post).filter((l) => l.part !== "skip").map((l) => l.text).join("\n") || post;
   const ws = words(jd);
   const counts = new Map<string, number>();
   const add = (k: string, n: number) => counts.set(k, (counts.get(k) ?? 0) + n);
   ws.forEach((w, i) => {
     if (!isKeyword(w)) return;
-    add(w, 1);
+    if (!isPlainVerb(w)) add(w, 1);
     const next = ws[i + 1];
     if (next && isKeyword(next)) add(`${w} ${next}`, 1.5);
   });
+  const skills = new Set<string>();
+  for (const f of findSkills(jd)) {
+    if (f.skill.kind === "soft") continue;
+    const k = words(f.text).join(" ").replace(/ skills?$/, "");
+    if (!k) continue;
+    skills.add(k);
+    add(k, 2);
+  }
   const ranked = Array.from(counts.entries())
     // A phrase counts only if it appears at least twice.
-    .filter(([k, n]) => !k.includes(" ") || n >= 3)
+    .filter(([k, n]) => !k.includes(" ") || n >= 3 || skills.has(k))
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const out: string[] = [];
   for (const [k] of ranked) {
@@ -60,7 +79,8 @@ export function extractKeywords(jd: string, limit = 20): string[] {
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 function containsTerm(text: string, term: string): boolean {
-  return new RegExp(`(^|[^a-z0-9])${escape(term)}s?($|[^a-z0-9])`, "i").test(text);
+  // "Month-end" and "month end" are the same words.
+  return new RegExp(`(^|[^a-z0-9])${escape(term).replace(/-| /g, "[- ]")}s?($|[^a-z0-9])`, "i").test(text);
 }
 
 export function atsScore(resume: string, jd: string): AtsResult {
@@ -81,7 +101,7 @@ export function atsScore(resume: string, jd: string): AtsResult {
       tip: 'Use a clear heading like "Experience".',
     },
     { label: "Education section", ok: has(/^\s*education/im), tip: 'Use a clear heading like "Education".' },
-    { label: "Skills section", ok: has(/^\s*(technical |key |core )?skills/im), tip: 'Add a "Skills" section with your tools.' },
+    { label: "Skills section", ok: has(/^\s*([a-z]+ ){0,2}skills\b/im), tip: 'Add a "Skills" section with your tools.' },
     {
       label: "Length (300 to 1,000 words)",
       ok: wordCount >= 300 && wordCount <= 1000,

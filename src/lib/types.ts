@@ -113,6 +113,8 @@ export interface AnalysisReport {
   subjectiveTraits: string[];
   /** Keyword + format check, computed in code. */
   ats?: AtsResult;
+  /** The choices made for the tailored resume (see tailor.ts). */
+  tailor?: import("./tailor").TailorState;
 }
 
 /** One saved analysis (a row in the "analyses" table). */

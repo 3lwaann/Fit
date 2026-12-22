@@ -66,7 +66,7 @@ const SOURCE_NOTE =
   "In this app, the Master Profile Bank is the candidate's resume plus their Master Profile when one is given below. Treat both as the only source of facts.";
 
 /** Which single sub-part of the mandate a given app call produces. */
-export type MandatePart = "analysis" | "cv" | "summary" | "cover";
+export type MandatePart = "analysis" | "cv" | "lines" | "summary" | "cover";
 
 const PART_NOTE: Record<MandatePart, string> = {
   analysis:
@@ -74,6 +74,8 @@ const PART_NOTE: Record<MandatePart, string> = {
   cv:
     "This request asks only for sub-part 3 (the Tailored CV Draft), returned in the exact format below. The app builds the audit itself, so do not add the other sections to the CV text.\n" +
     "The truth rules limit WHAT you may say, not HOW you say it. Tailoring is still required: a new summary for this job, bullets reworded in the job's language (same facts) and reordered so the most relevant come first, skills regrouped with the job's skills first, and unrelated items cut. Returning the resume mostly unchanged is a failed answer.",
+  lines:
+    "This request asks only for better wording of single lines from sub-part 3 (the Tailored CV Draft), returned in the JSON format below. The app has already chosen the lines, orders them and builds the audit itself.",
   summary:
     "This request asks only for the Summary section of sub-part 3 (the Tailored CV Draft), returned in the exact format below.",
   cover:

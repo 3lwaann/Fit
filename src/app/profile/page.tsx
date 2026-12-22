@@ -9,7 +9,7 @@ import { cvFileName, downloadBlob, nameFromResume, resumeToPdf } from "@/lib/res
 import { useProfileName } from "@/lib/profile";
 import { NameForm } from "@/components/ProfileName";
 import { ALL_SECTIONS, ProfileSections, type Section } from "@/components/ProfileEditor";
-import { PagePreview } from "@/components/ReportView";
+import { PagePreview } from "@/components/PagePreview";
 import { LoadingBlock, Modal, PageHeader, Spinner, useToast } from "@/components/ui";
 
 export default function ProfilePage() {

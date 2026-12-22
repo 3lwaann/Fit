@@ -52,7 +52,8 @@ npm run dev                  # http://localhost:3000
 ## How the scores work
 
 - **Fit score**: the AI lists the job's requirements and checks each one against your resume, quoting the line that proves it. The score itself is computed in code from a fixed rubric (must-haves count 3×). Quotes that aren't really in your resume are thrown out.
-- **ATS score**: computed in code, no AI. 70% is how many of the job's most common key terms appear in your resume; 30% is format checks (email, phone, Experience / Education / Skills headings, length).
+- **ATS score**: computed in code, no AI. 70% is how many of the job's tools, skills and most used terms appear in your resume; 30% is format checks (email, phone, Experience / Education / Skills headings, length). After tailoring it shows the new score and the one before.
+- **Tailoring**: most of it is built in, so the first version appears right away and still works when the AI is busy. A library of about 800 skills, 33 kinds of jobs and a small language model of our own (`public/meaning-v1.bin`, see `scripts/meaning`) pick the skills, lines and order that answer this job and fit the page. AI then improves the wording of the chosen lines only, and each AI line is compared with its original: a new number, tool or claim means it is thrown away. Every choice can be changed in the Customize tab.
 - The rewrite and cover letter only use facts from your resume. A rewrite that invents titles, employers or dates is flagged and not saved.
 
 ## Tests
