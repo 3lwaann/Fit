@@ -54,7 +54,7 @@ function EstimateChip({ fit }: { fit?: Fit }) {
   if (!fit || fit.exact) return null;
   return (
     <span className={`shrink-0 rounded px-2 text-xs font-semibold ${FIT_STYLE[fit.label]}`} title={fit.reason}>
-      Fit {fit.score} est.
+      Fit {fit.score}
     </span>
   );
 }
@@ -406,11 +406,11 @@ export default function TrackerPage() {
                   key={f.value}
                   onClick={() => setFilter(f.value)}
                   className={`flex shrink-0 items-center gap-2 rounded-full px-3 py-1 text-sm font-semibold transition sm:px-4 sm:py-2 sm:text-sm ${
-                    filter === f.value ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-500 hover:bg-slate-200"
+                    filter === f.value ? "bg-brand-600 text-white" : "bg-slate-100 text-slate-500 hover:bg-slate-200"
                   }`}
                 >
                   {f.label}
-                  <span className={`tabular-nums text-xs ${filter === f.value ? "text-slate-300" : "text-slate-500"}`}>{counts[f.value]}</span>
+                  <span className={`tabular-nums text-xs ${filter === f.value ? "text-brand-200" : "text-slate-500"}`}>{counts[f.value]}</span>
                 </button>
               ))}
             </div>

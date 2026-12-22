@@ -99,7 +99,7 @@ export default function DashboardPage() {
         eyebrow={
           <>
             {new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}
-            {mood && <span className="text-accent-700">· {mood}</span>}
+            {mood && <span className="text-brand-600">· {mood}</span>}
           </>
         }
         title={<Hello />}
@@ -176,11 +176,11 @@ export default function DashboardPage() {
           </button>
 
           <div className={`space-y-4 lg:space-y-6 ${more ? "" : "hidden md:block"}`}>
-          <div className="grid gap-4 lg:grid-cols-3 lg:gap-6">
+          <div className="grid gap-4 xl:grid-cols-3 lg:gap-6">
             <ChartCard
               title="Your pipeline"
               subtitle="Where your applications go."
-              className="lg:col-span-2"
+              className="xl:col-span-2"
             >
               <PipelineFlow s={s} />
             </ChartCard>
@@ -356,7 +356,7 @@ function RolesCard({ s }: { s: Insights }) {
           {s.topTitles.length ? <HBars data={s.topTitles} show={show} /> : <Empty />}
           {best && (
             <div className="note mt-6">
-              <div className="eyebrow mb-1 !text-accent-700">Tip</div>
+              <div className="eyebrow mb-1 !text-brand-600">Tip</div>
               <p>
                 <b className="font-semibold text-slate-900">{best.label}</b> gets the most replies: {best.responseRate}% vs your {s.responseRate}% average. Worth applying to more of these.
               </p>
@@ -415,7 +415,7 @@ function Breakdown({ s }: { s: Insights }) {
             <>
               {bestNote && (
                 <div className="note mb-6">
-                  <div className="eyebrow mb-1 !text-accent-700">Tip</div>
+                  <div className="eyebrow mb-1 !text-brand-600">Tip</div>
                   <p>
                     <b className="font-semibold">{bestNote.label}</b> gets you the most interviews ({bestNote.interviewRate}%). Spend more time there.
                   </p>
@@ -463,13 +463,13 @@ function TailorCard() {
   return (
     <section className="card flex flex-col justify-between gap-4 border-brand-600 bg-brand-600 text-white">
       <div>
-        <div className="kicker !text-slate-300">Analyze & Tailor</div>
+        <div className="kicker !text-brand-200 before:!bg-brand-300">Analyze & Tailor</div>
         <h3 className="mt-2 !text-white">Found a job?</h3>
                 {/* Numbered steps on hairlines fill the card with what will happen. */}
         <ol className="mt-4 divide-y divide-white/10 border-y border-white/10">
           {steps.map((t, i) => (
             <li key={t} className="flex items-center gap-4 py-1.5 text-sm">
-              <span className="font-mono text-xs text-slate-300">0{i + 1}</span>
+              <span className="font-mono text-xs text-brand-200">0{i + 1}</span>
               <span>{t}</span>
             </li>
           ))}

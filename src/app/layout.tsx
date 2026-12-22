@@ -6,7 +6,7 @@ import "@fontsource-variable/jetbrains-mono";
 import "./globals.css";
 import { AuthGate } from "@/components/AuthGate";
 
-export const viewport: Viewport = { themeColor: "#e9e6e0", width: "device-width", initialScale: 1, viewportFit: "cover" };
+export const viewport: Viewport = { themeColor: "#ffffff", width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 export const metadata: Metadata = {
   title: "JobTrak",

@@ -5,9 +5,9 @@ import type { Count } from "@/lib/tracker";
 
 // Each chart shows one series, so one flat color. Text always uses text colors.
 // 60-30-10: charts use the ink colour; teal is kept for actions and highlights.
-const BAR = "#1e293b";
-const BAR_X = "#334155";
-const BAR_SOFT = "#d6d3d1";
+const BAR = "#9d174d";
+const BAR_X = "#831843";
+const BAR_SOFT = "#fbcfe8";
 
 /** Counts up to the target, for a bit of life. Respects reduced motion. */
 export function useCountUp(target: number, ms = 700) {
@@ -100,7 +100,7 @@ export function StatTile({
         <div className="figure animate-reveal text-3xl leading-none" style={{ animationDelay: `${delay + 80}ms` }}>
           {value}
         </div>
-        {spark && spark.length > 1 && <Sparkline data={spark} color="#2e3250" />}
+        {spark && spark.length > 1 && <Sparkline data={spark} color="#9d174d" />}
       </div>
       {note && <div className="mt-2 truncate text-xs text-slate-500">{note}</div>}
     </div>
