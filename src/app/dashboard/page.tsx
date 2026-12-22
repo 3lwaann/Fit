@@ -176,11 +176,11 @@ export default function DashboardPage() {
           </button>
 
           <div className={`space-y-4 lg:space-y-6 ${more ? "" : "hidden md:block"}`}>
-          <div className="grid gap-4 lg:grid-cols-3 lg:gap-6">
+          <div className="grid gap-4 xl:grid-cols-3 lg:gap-6">
             <ChartCard
               title="Your pipeline"
               subtitle="Where your applications go."
-              className="lg:col-span-2"
+              className="xl:col-span-2"
             >
               <PipelineFlow s={s} />
             </ChartCard>
