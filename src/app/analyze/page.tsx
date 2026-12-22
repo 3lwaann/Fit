@@ -19,12 +19,15 @@ import {
   Wand2,
   X,
 } from "lucide-react";
-import { ReportView } from "@/components/ReportView";
 import { CompanyLogo } from "@/components/CompanyLogo";
-import { PageHeader, Spinner, useToast } from "@/components/ui";
+import { LoadingBlock, PageHeader, Spinner, useToast } from "@/components/ui";
 import { deleteAnalysis, getResume, listAnalyses, post, saveAnalysis, type AnalysisSummary } from "@/lib/db";
 import { rememberLogo } from "@/lib/logoCache";
+import dynamic from "next/dynamic";
 import type { AnalysisReport, SavedAnalysis, UsageInfo } from "@/lib/types";
+
+// The report brings the PDF maker and the tailoring library with it, so it loads only when there is one to show.
+const ReportView = dynamic(() => import("@/components/ReportView").then((m) => m.ReportView), { loading: () => <LoadingBlock /> });
 
 const scoreTone = (n: number) =>
   n >= 75 ? "bg-emerald-50 text-emerald-700" : n >= 50 ? "bg-amber-50 text-amber-700" : "bg-rose-50 text-rose-700";

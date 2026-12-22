@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
   Copy,
@@ -11,20 +11,23 @@ import {
   Lightbulb,
   Sparkles,
   Plus,
-
+  SlidersHorizontal,
   Wand2,
   X,
 } from "lucide-react";
 import { Spinner, SwapIcon, useToast } from "./ui";
 import { useAddJob } from "./JobForm";
 import { CompanyLogo } from "./CompanyLogo";
-import { classify, cvFileName, downloadBlob, letterToPdf, nameFromResume, plain, resumeToPdf, type LineKind } from "@/lib/resumePdf";
+import { Customize } from "./Customize";
+import { PagePreview } from "./PagePreview";
+import { cvFileName, downloadBlob, letterToPdf, nameFromResume, resumeToPdf } from "@/lib/resumePdf";
+import { useTailor } from "@/lib/useTailor";
 import { useProfileName } from "@/lib/profile";
 import { ScoreGauge } from "./ScoreGauge";
-import { getResume, post, saveBankUsed, updateAnalysis } from "@/lib/db";
+import { getBank, getResume, post, saveBankUsed, updateAnalysis } from "@/lib/db";
 import { type BankUsed } from "@/lib/bank";
 import Link from "next/link";
-import type { AtsResult } from "@/lib/ats";
+import { atsScore, type AtsResult } from "@/lib/ats";
 import type { SavedAnalysis, Match, Verdict, UsageInfo, VerdictLevel } from "@/lib/types";
 
 const VERDICT_STYLE: Record<Verdict, { bg: string; text: string; label: string }> = {
@@ -96,7 +99,7 @@ function Tabs<T extends string>({
   );
 }
 
-type FixTab = "wins" | "gaps" | "keywords" | "all";
+type FixTab = "build" | "wins" | "gaps" | "keywords" | "all";
 type DocTab = "resume" | "letter";
 type DocView = "pdf" | "edit" | "compare";
 
@@ -110,17 +113,63 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
   const [bankUsed, setBankUsed] = useState<BankUsed | null>(analysis.bank_used ?? null);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [fixTab, setFixTab] = useState<FixTab>("wins");
+  const [fixTab, setFixTab] = useState<FixTab>(report.tailor ? "build" : "wins");
+  const [summaries, setSummaries] = useState<{ label: string; text: string }[]>([]);
+  const [focus, setFocus] = useState<{ id: string; n: number } | null>(null);
   const [docTab, setDocTab] = useState<DocTab>("resume");
   const [view, setView] = useState<DocView>("pdf");
   const docs = useRef<HTMLDivElement>(null);
+  const left = useRef<HTMLDivElement>(null);
   const addJob = useAddJob();
 
   useEffect(() => {
     getResume()
       .then((r) => setResume(r.resume_text))
       .catch(() => {});
+    // Other summaries saved in the profile can be picked too.
+    getBank()
+      .then((b) => setSummaries(b.summaries.slice(1).filter((x) => x.text.trim()).map((x) => ({ label: x.label, text: x.text }))))
+      .catch(() => {});
   }, []);
+
+  const tailor = useTailor(analysis, resume, summaries, setRewrite);
+  const building = Boolean(tailor.plan);
+  const showDocs = useCallback(() => docs.current?.scrollIntoView({ behavior: "smooth", block: "start" }), []);
+  // The keyword check again, this time on the tailored version.
+  const ats = useMemo(() => (rewrite && report.ats ? atsScore(rewrite, jdText) : report.ats), [rewrite, report.ats, jdText]);
+  const atsBefore = useMemo(() => (rewrite && resume ? atsScore(resume, jdText).score : null), [rewrite, resume, jdText]);
+
+  // On a phone the choices and the CV are far apart: one button jumps between them.
+  const [cvInView, setCvInView] = useState(false);
+  useEffect(() => {
+    if (!docs.current || !building) return;
+    const seen = new IntersectionObserver(([e]) => setCvInView(e.isIntersecting), { rootMargin: "-30% 0px -30% 0px" });
+    seen.observe(docs.current);
+    return () => seen.disconnect();
+  }, [building]);
+
+  /** A line on the page was clicked: open the same line in Customize. */
+  function openLine(i: number) {
+    const line = (rewrite ?? "").split("\n")[i]?.trim();
+    const plan = tailor.plan;
+    if (!line || !plan) return;
+    let id: string | undefined;
+    const lines = (rewrite ?? "").split("\n").map((l) => l.trim());
+    if (plan.summary && line === plan.summary.text.trim()) id = "summary";
+    const skillsAt = lines.indexOf("HIGHLIGHTED SKILLS");
+    if (skillsAt >= 0 && i >= skillsAt && !lines.slice(skillsAt, i + 1).includes("")) id = "skills";
+    for (const s of plan.sections) {
+      if (s.heading === line) id ??= s.id;
+      for (const e of s.entries) {
+        if (e.header === line) id ??= e.id;
+        for (const b of e.bullets) if (b.on && `- ${b.text.trim()}` === line) id ??= b.id;
+      }
+      for (const l of s.lines) if (l.text === line) id ??= s.id;
+    }
+    if (!id) return;
+    setFixTab("build");
+    setFocus((f) => ({ id: id!, n: (f?.n ?? 0) + 1 }));
+  }
 
   const realGaps = report.gaps.filter((g) => g.kind === "real");
   const actionable = report.suggestions.filter((s) => !s.requiresNewExperience);
@@ -132,8 +181,18 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
     setDocTab(kind === "rewrite" ? "resume" : "letter");
     setView("pdf");
     // On phones the documents panel sits below: bring it into view.
-    if (window.innerWidth < 1024) docs.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (window.innerWidth < 1024) showDocs();
     try {
+      // Built in the browser at once. The AI then only improves the wording.
+      if (kind === "rewrite" && tailor.ready) {
+        await tailor.start();
+        setRewriteViolations([]);
+        setBankUsed(null);
+        setFixTab("build");
+        // The panel above just grew: bring the finished CV back into view.
+        if (window.innerWidth < 1024) setTimeout(showDocs, 80);
+        return;
+      }
       const d = await post(`/api/${kind}`, { resumeText: resume, jobTitle, company, jdText, report });
       if (kind === "rewrite") {
         setRewrite(d.text);
@@ -191,7 +250,7 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
           </div>
           <div className="mt-6 grid grid-cols-2 gap-y-6 border-t border-slate-100 pt-6 sm:grid-cols-4 sm:divide-x sm:divide-slate-100 [&>*]:px-0 sm:[&>*:not(:first-child)]:pl-6 sm:[&>*]:pr-6">
             <ScoreGauge compact value={score.fit} title="Your fit" />
-            {report.ats && <ScoreGauge compact value={report.ats.score} title="ATS score" />}
+            {ats && <ScoreGauge compact value={ats.score} title="ATS score" subtitle={atsBefore !== null ? `${atsBefore} before tailoring` : undefined} />}
             {ceiling && <ScoreGauge compact value={ceiling.fit} title="Possible fit" subtitle="after tailoring" />}
             <ScoreGauge compact value={score.mustHaveCoverage} title="Must-haves" subtitle={`${score.mustHaveCovered} of ${score.mustHaveTotal}`} />
           </div>
@@ -200,10 +259,23 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
 
       {/* ── Actions ─────────────────────────────────────────────────────── */}
       <div className="flex flex-wrap items-center gap-2">
-        <button className="btn-accent" disabled={busy !== null} onClick={() => action("rewrite")}>
-          {busy === "rewrite" ? <Spinner /> : <Wand2 className="h-3.5 w-3.5" />}
-          {busy === "rewrite" ? "Tailoring…" : rewrite ? "Tailor again" : "Tailor my resume"}
-        </button>
+        {building ? (
+          <button
+            className="btn-accent"
+            onClick={() => {
+              setFixTab("build");
+              setDocTab("resume");
+              left.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }}
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" /> Customize my resume
+          </button>
+        ) : (
+          <button className="btn-accent" disabled={busy !== null} onClick={() => action("rewrite")}>
+            {busy === "rewrite" ? <Spinner /> : <Wand2 className="h-3.5 w-3.5" />}
+            {busy === "rewrite" ? "Tailoring…" : rewrite ? "Tailor again" : "Tailor my resume"}
+          </button>
+        )}
         <button className="btn-secondary" disabled={busy !== null} onClick={() => action("cover-letter")}>
           {busy === "cover-letter" ? <Spinner /> : <FileSignature className="h-3.5 w-3.5" />}
           {busy === "cover-letter" ? "Writing…" : coverLetter ? "New cover letter" : "Write cover letter"}
@@ -217,27 +289,34 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
           </span>
         )}
       </div>
+      {tailor.stale && (
+        <div className="note">
+          Your profile changed after this resume was tailored. <button className="font-semibold text-brand-600 underline" onClick={() => action("rewrite")}>Tailor it again</button> to use the new version.
+        </div>
+      )}
       {err && <div className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{err}</div>}
 
       {/* ── Two columns: what to fix | your documents ──────────────────── */}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-start lg:gap-6">
-        <section className="card p-0">
+        <section ref={left} className="card scroll-mt-20 p-0">
           <div className="px-5 sm:px-6">
             <Tabs
               value={fixTab}
               onChange={setFixTab}
               tabs={[
+                ...(building ? [{ value: "build" as FixTab, label: "Customize" }] : []),
                 { value: "wins", label: "Quick wins", count: actionable.length },
                 { value: "gaps", label: "Gaps", count: realGaps.length, tone: realGaps.length ? "bg-red-50 text-red-600" : undefined },
-                ...(report.ats ? [{ value: "keywords" as FixTab, label: "Keywords", count: `${report.ats.keywordScore}%` }] : []),
+                ...(ats ? [{ value: "keywords" as FixTab, label: "Keywords", count: `${ats.keywordScore}%` }] : []),
                 { value: "all", label: "All", count: report.matches.length },
               ]}
             />
           </div>
           <div className="max-h-none p-5 sm:p-6 lg:max-h-[calc(100vh-9rem)] lg:overflow-y-auto">
+            {fixTab === "build" && (building ? <Customize t={tailor} focus={focus} onSee={showDocs} /> : <QuickWins items={actionable} />)}
             {fixTab === "wins" && <QuickWins items={actionable} />}
             {fixTab === "gaps" && <Gaps gaps={realGaps} subjective={subjective} />}
-            {fixTab === "keywords" && report.ats && <AtsSection ats={report.ats} />}
+            {fixTab === "keywords" && ats && <AtsSection ats={ats} />}
             {fixTab === "all" && <MatchesList matches={report.matches} />}
           </div>
         </section>
@@ -300,7 +379,7 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
                   <div className="inline-flex rounded-xl bg-slate-100 p-1" role="tablist" aria-label="View">
                     {(
                       [
-                        ["pdf", "PDF preview"],
+                        ["pdf", "Preview"],
                         ["edit", "Edit text"],
                         ...(docTab === "resume" && resume ? [["compare", "Compare"]] : []),
                       ] as [DocView, string][]
@@ -321,19 +400,31 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
                   <DocButtons text={docText} letter={docTab === "letter"} resume={resume} />
                 </div>
 
-                {view === "pdf" && <PdfPreview text={docText} letter={docTab === "letter"} />}
+                {view === "pdf" && (
+                  <PagePreview
+                    text={docText}
+                    letter={docTab === "letter"}
+                    showChanges={docTab === "resume" && building}
+                    onLine={docTab === "resume" && building && !tailor.state?.edited ? openLine : undefined}
+                  />
+                )}
                 {view === "edit" && (
                   <>
                     <textarea
                       className={`textarea h-[calc(100vh-17rem)] min-h-[420px] leading-relaxed ${docTab === "resume" ? "font-mono text-sm" : "text-sm"}`}
                       value={docText}
-                      onChange={(e) => (docTab === "resume" ? setRewrite(e.target.value) : setCoverLetter(e.target.value))}
-                      onBlur={() =>
-                        updateAnalysis(id, docTab === "resume" ? { rewrite } : { cover_letter: coverLetter }).catch(() => {})
-                      }
+                      onChange={(e) => {
+                        if (docTab === "letter") return setCoverLetter(e.target.value);
+                        setRewrite(e.target.value);
+                        if (building) tailor.typed(e.target.value);
+                      }}
+                      onBlur={() => {
+                        if (docTab === "letter") updateAnalysis(id, { cover_letter: coverLetter }).catch(() => {});
+                        else if (!building) updateAnalysis(id, { rewrite }).catch(() => {});
+                      }}
                       aria-label={docTab === "resume" ? "Tailored resume text" : "Cover letter text"}
                     />
-                    <p className="mt-2 text-xs text-slate-500">Changes save when you click away. Your saved resume isn&apos;t changed.</p>
+                    <p className="mt-2 text-xs text-slate-500">Changes save by themselves. Your profile isn&apos;t changed.</p>
                   </>
                 )}
                 {view === "compare" && rewrite && <SideBySide original={resume} proposed={rewrite} />}
@@ -342,6 +433,17 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
           </div>
         </section>
       </div>
+      {building && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-24 z-30 flex justify-center lg:hidden">
+          <button
+            className="btn-primary pointer-events-auto shadow-lift"
+            onClick={() => (cvInView ? left.current?.scrollIntoView({ behavior: "smooth", block: "start" }) : (setDocTab("resume"), showDocs()))}
+          >
+            {cvInView ? <SlidersHorizontal className="h-3.5 w-3.5" /> : <FileText className="h-3.5 w-3.5" />}
+            {cvInView ? "Customize" : "See the CV"}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -385,7 +487,7 @@ function DocEmpty({ kind, busy, onMake }: { kind: DocTab; busy: boolean; onMake:
       <h3 className="mt-3 font-semibold text-slate-900">{resume ? "Tailor your resume to this job" : "Write a cover letter"}</h3>
       <p className="mt-1 max-w-sm text-sm text-slate-500">
         {resume
-          ? "We rewrite your resume in this job's words and bring your best matches forward. It uses only what is in your profile and puts your best matches first. Nothing is made up."
+          ? "It picks and orders your best lines for this job in a second, then AI improves the wording. You can change every part. Nothing is made up."
           : "A short letter for this job, based only on your profile. You can edit it before you download."}
       </p>
       <button className="btn-primary mt-4" disabled={busy} onClick={onMake}>
@@ -427,66 +529,6 @@ function DocButtons({ text, letter, resume }: { text: string; letter: boolean; r
       >
         <Download className="h-3.5 w-3.5" /> Download PDF
       </button>
-    </div>
-  );
-}
-
-function PdfPreview({ text, letter }: { text: string; letter: boolean }) {
-  const [inline, setInline] = useState<boolean | null>(null);
-  useEffect(() => {
-    setInline((navigator as Navigator & { pdfViewerEnabled?: boolean }).pdfViewerEnabled !== false);
-  }, []);
-  const url = useMemo(() => {
-    const kind = letter ? "Cover letter" : "Resume";
-    return URL.createObjectURL(letter ? letterToPdf(text, kind) : resumeToPdf(text, kind));
-  }, [text, letter]);
-  useEffect(() => () => URL.revokeObjectURL(url), [url]);
-  if (inline === null) return <div className="h-[calc(100vh-15rem)] min-h-[480px] rounded-xl bg-slate-50" />;
-  if (inline) {
-    return (
-      <iframe
-        src={`${url}#toolbar=0&navpanes=0&view=FitH`}
-        title={letter ? "Cover letter PDF" : "Resume PDF"}
-        className="h-[calc(100vh-15rem)] min-h-[480px] w-full rounded-xl border border-slate-100 bg-slate-50"
-      />
-    );
-  }
-  // No built-in PDF viewer (most phones): show the same layout as a page.
-  return (
-    <div className="space-y-3">
-      <PagePreview text={text} letter={letter} />
-      <a href={url} target="_blank" rel="noopener noreferrer" className="btn-secondary w-full">
-        <ExternalLink className="h-3.5 w-3.5" /> Open the PDF
-      </a>
-    </div>
-  );
-}
-
-/** A paper-like preview that follows the PDF's layout rules. */
-export function PagePreview({ text, letter }: { text: string; letter: boolean }) {
-  const lines = letter ? text.split("\n").map((t) => ({ kind: (t.trim() ? "text" : "blank") as LineKind, text: t })) : classify(plain(text).split("\n"));
-  return (
-    <div className="max-h-[calc(100vh-15rem)] min-h-[420px] overflow-auto rounded-xl bg-slate-100 p-3 sm:p-5">
-      <div className="mx-auto max-w-[640px] bg-white px-6 py-8 font-[Helvetica,Arial,sans-serif] text-xs leading-snug text-slate-900 shadow-sm sm:px-10">
-        {lines.map((l, i) => {
-          switch (l.kind) {
-            case "name":
-              return <div key={i} className="text-center text-xl font-bold">{l.text}</div>;
-            case "contact":
-              return <div key={i} className="text-center text-xs text-slate-500">{l.text}</div>;
-            case "heading":
-              return <div key={i} className="mb-1 mt-4 border-b border-slate-300 pb-1 text-xs font-bold tracking-wide">{l.text}</div>;
-            case "role":
-              return <div key={i} className="mt-2 font-bold">{l.text}</div>;
-            case "bullet":
-              return <div key={i} className="relative pl-4 before:absolute before:left-1 before:content-['•']">{l.text}</div>;
-            case "blank":
-              return <div key={i} className="h-2" />;
-            default:
-              return <div key={i}>{l.text}</div>;
-          }
-        })}
-      </div>
     </div>
   );
 }

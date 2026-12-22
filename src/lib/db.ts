@@ -69,7 +69,7 @@ export async function saveAnalysis(a: {
   return check(await supabase.from("analyses").insert(a).select("*").single());
 }
 
-export async function updateAnalysis(id: string, patch: Partial<Pick<SavedAnalysis, "rewrite" | "cover_letter">>) {
+export async function updateAnalysis(id: string, patch: Partial<Pick<SavedAnalysis, "rewrite" | "cover_letter" | "report">>) {
   check(await supabase.from("analyses").update(patch).eq("id", id));
 }
 
