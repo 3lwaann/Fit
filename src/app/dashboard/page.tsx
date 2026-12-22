@@ -17,15 +17,21 @@ import {
   Target,
   Upload,
   Users,
+  X,
 } from "lucide-react";
-import { listJobs } from "@/lib/db";
+import { listAnalyses, listJobs, listOutreach } from "@/lib/db";
+import { addDays } from "@/lib/board";
+import { analyzeLink, nextSteps, type NextStep, type StepKind } from "@/lib/nextSteps";
+import type { Outreach } from "@/lib/outreach";
 import { computeInsights, RANGES, type Insights, type Range } from "@/lib/insights";
 import type { Job } from "@/lib/tracker";
 import { ChartCard, Columns, CountUp, HBars, RateBar, StatTile } from "@/components/Charts";
 import { PipelineFlow } from "@/components/PipelineFlow";
 import { EmptyState, LoadingBlock, PageHeader, Segmented } from "@/components/ui";
 import { CompanyLogo } from "@/components/CompanyLogo";
-import { JOBS_CHANGED, useAddJob } from "@/components/JobForm";
+import { FollowUpNote } from "@/components/FollowUpNote";
+import { JOBS_CHANGED, today, useAddJob } from "@/components/JobForm";
+import { checkKey } from "@/components/tracker/shared";
 
 function greeting() {
   const h = new Date().getHours();
@@ -163,7 +169,7 @@ export default function DashboardPage() {
 
           <div className="grid gap-4 lg:grid-cols-3 lg:gap-6">
             <TailorCard />
-            <LatestReplies jobs={jobs} />
+            <TodayCard jobs={jobs} />
           </div>
 
           <button
@@ -461,7 +467,7 @@ function Empty({ text = "No data for this period" }: { text?: string }) {
 function TailorCard() {
   const steps = ["Paste the job link", "See how well you fit", "Download a tailored CV"];
   return (
-    <section className="card flex flex-col justify-between gap-4 border-brand-600 bg-brand-600 text-white">
+    <section className="card order-2 flex flex-col justify-between gap-4 border-brand-600 bg-brand-600 text-white">
       <div>
         <div className="kicker !text-brand-200 before:!bg-brand-300">Analyze & Tailor</div>
         <h3 className="mt-2 !text-white">Found a job?</h3>
@@ -490,41 +496,134 @@ const REPLY_TONE: Record<string, string> = {
   Other: "bg-sky-50 text-sky-700",
 };
 
+type Side = "next" | "replies";
+
+/** The card next to "Found a job?": what to do today, or the latest answers. */
+function TodayCard({ jobs }: { jobs: Job[] }) {
+  const day = useMemo(() => today(), []);
+  const [checks, setChecks] = useState<Map<string, string>>(new Map());
+  const [people, setPeople] = useState<Outreach[]>([]);
+  const [hidden, setHidden] = usePersistent<Record<string, string>>("jobtrak:not-now", {});
+  const [picked, setPicked] = useState<Side | null>(null);
+  const [all, setAll] = useState(false);
+  const [writing, setWriting] = useState<Job | null>(null);
+  useEffect(() => {
+    listAnalyses()
+      .then((l) => setChecks(new Map([...l].reverse().map((a) => [checkKey(a.company, a.job_title), a.id]))))
+      .catch(() => {});
+    // No outreach table yet is fine: those steps just don't show.
+    listOutreach().then(setPeople).catch(() => {});
+  }, []);
+  const steps = useMemo(() => nextSteps(jobs, people, day, hidden), [jobs, people, day, hidden]);
+  const side = picked ?? (steps.length ? "next" : "replies");
+  const shown = all ? steps.slice(0, 12) : steps.slice(0, 4);
+
+  return (
+    <section className="card order-1 min-w-0 lg:order-3 lg:col-span-2">
+      <div className="mb-3 flex items-center justify-between gap-4">
+        <Segmented
+          value={side}
+          options={[
+            { value: "next", label: steps.length ? `Do next (${steps.length})` : "Do next" },
+            { value: "replies", label: "Latest replies" },
+          ]}
+          onChange={setPicked}
+        />
+        {side === "replies" ? (
+          <Link href="/tracker" className="shrink-0 text-sm font-semibold text-brand-600 hover:underline">
+            All jobs
+          </Link>
+        ) : (
+          steps.length > 4 && (
+            <button className="shrink-0 text-sm font-semibold text-brand-600 hover:underline" aria-expanded={all} onClick={() => setAll(!all)}>
+              {all ? "Show less" : "Show more"}
+            </button>
+          )
+        )}
+      </div>
+      {side === "replies" ? (
+        <LatestReplies jobs={jobs} />
+      ) : shown.length === 0 ? (
+        <p className="py-6 text-center text-sm text-slate-500">Nothing to chase today. Jobs show up here a week after you apply.</p>
+      ) : (
+        <ul className="divide-y divide-slate-100 border-t border-slate-100">
+          {shown.map((s) => (
+            <StepRow key={s.id} s={s} check={s.job && checks.get(checkKey(s.job.company, s.job.job_title))} onWrite={setWriting} onHide={() => setHidden((h) => ({ ...h, [s.id]: addDays(day, 7) }))} />
+          ))}
+        </ul>
+      )}
+      {writing && <FollowUpNote job={writing} onClose={() => setWriting(null)} />}
+    </section>
+  );
+}
+
+const WHY_TONE: Record<StepKind, string> = {
+  due: "text-red-700",
+  interview: "text-brand-600",
+  outreach: "text-sky-700",
+  quiet: "text-amber-700",
+  apply: "text-slate-500",
+};
+
+function StepRow({ s, check, onWrite, onHide }: { s: NextStep; check?: string; onWrite: (j: Job) => void; onHide: () => void }) {
+  const go = "btn-secondary shrink-0 px-3 py-1.5 text-xs";
+  return (
+    <li className="flex items-center gap-3 py-1.5">
+      <CompanyLogo name={s.job ? s.job.company : s.person?.company || s.title} link={s.job?.link} location={s.job?.location} />
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-sm font-semibold text-slate-900">{s.title}</div>
+        <div className="truncate text-xs text-slate-500">
+          <span className={`font-semibold ${WHY_TONE[s.kind]}`}>{s.why}</span> · {s.sub}
+        </div>
+      </div>
+      {s.kind === "outreach" ? (
+        <Link className={go} href="/outreach">
+          Open
+        </Link>
+      ) : s.kind === "interview" ? (
+        <Link className={go} href={check ? `/analyze/${check}#prep` : analyzeLink(s.job!)}>
+          Prepare
+        </Link>
+      ) : s.kind === "apply" ? (
+        <Link className={go} href={check ? `/analyze/${check}` : analyzeLink(s.job!)}>
+          Tailor CV
+        </Link>
+      ) : (
+        <button className={go} onClick={() => onWrite(s.job!)}>
+          Write
+        </button>
+      )}
+      <button className="btn-ghost -ml-2 -mr-2 shrink-0 px-2" onClick={onHide} aria-label={`Hide ${s.title} for a week`} title="Hide for a week">
+        <X className="h-3.5 w-3.5" />
+      </button>
+    </li>
+  );
+}
+
 /** Jobs that got an answer, newest first. */
 function LatestReplies({ jobs }: { jobs: Job[] }) {
   const list = jobs
     .filter((j) => j.response !== "No response" || j.stage !== "None")
     .sort((a, b) => (b.date_applied ?? b.created_at).localeCompare(a.date_applied ?? a.created_at))
     .slice(0, 4);
+  if (!list.length) return <p className="py-6 text-center text-sm text-slate-500">No replies yet. They show up here when you update a job.</p>;
   return (
-    <section className="card lg:col-span-2">
-      <div className="mb-3 flex items-baseline justify-between gap-4">
-        <h3>Latest replies</h3>
-        <Link href="/tracker" className="text-sm font-semibold text-brand-600 hover:underline">
-          All jobs
-        </Link>
-      </div>
-      {list.length === 0 ? (
-        <p className="py-6 text-center text-sm text-slate-500">No replies yet. They show up here when you update a job.</p>
-      ) : (
-        <ul className="divide-y divide-slate-100 border-t border-slate-100">
-          {list.map((j) => {
-            const label = j.response !== "No response" ? j.response : j.stage;
-            return (
-              <li key={j.id} className="flex items-center gap-3 py-1.5">
-                <CompanyLogo name={j.company} link={j.link} location={j.location} />
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-semibold text-slate-900">{j.company || "Unknown company"}</div>
-                  <div className="truncate text-xs text-slate-500">{j.job_title}</div>
-                </div>
-                <span className={`shrink-0 rounded-full px-2 py-1 text-xs font-semibold ${REPLY_TONE[label] ?? "bg-amber-50 text-amber-700"}`}>
-                  {label === "Called for interview" ? "Interview" : label}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </section>
+    <ul className="divide-y divide-slate-100 border-t border-slate-100">
+      {list.map((j) => {
+        const label = j.response !== "No response" ? j.response : j.stage;
+        return (
+          <li key={j.id} className="flex items-center gap-3 py-1.5">
+            <CompanyLogo name={j.company} link={j.link} location={j.location} />
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-sm font-semibold text-slate-900">{j.company || "Unknown company"}</div>
+              <div className="truncate text-xs text-slate-500">{j.job_title}</div>
+            </div>
+            <span className={`shrink-0 rounded-full px-2 py-1 text-xs font-semibold ${REPLY_TONE[label] ?? "bg-amber-50 text-amber-700"}`}>
+              {label === "Called for interview" ? "Interview" : label}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

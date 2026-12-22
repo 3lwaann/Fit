@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Building2, CalendarClock, ExternalLink, FileText, MapPin, Pencil, Trash2, X } from "lucide-react";
+import { Building2, CalendarClock, ExternalLink, FileText, MapPin, Mail, MessagesSquare, Pencil, Trash2, X } from "lucide-react";
 import { BOARD, addDays, boardStage, followUp, moveTo, timeline, type BoardStage } from "@/lib/board";
 import { FOLLOW_UP_HINT, followUpsAvailable, type AnalysisSummary } from "@/lib/db";
 import type { Job, JobInput } from "@/lib/tracker";
 import { CompanyLogo } from "@/components/CompanyLogo";
+import { FollowUpNote } from "@/components/FollowUpNote";
+import { analyzeLink } from "@/lib/nextSteps";
 import { FIT_STYLE, FOLLOW_STYLE, short, when, type Fit } from "./shared";
 
 const KIND_DOT: Record<string, string> = {
@@ -43,6 +45,7 @@ export function JobDrawer({
 }) {
   const panel = useRef<HTMLElement>(null);
   const [notes, setNotes] = useState(j.notes);
+  const [writing, setWriting] = useState(false);
   const lastSaved = useRef(j.notes);
   const stage = boardStage(j);
   const w = when(j.date_applied);
@@ -57,6 +60,7 @@ export function JobDrawer({
     return () => back?.focus?.();
   }, []);
   useEffect(() => {
+    if (writing) return; // the message window handles its own keys
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
@@ -78,7 +82,7 @@ export function JobDrawer({
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, writing]);
 
   // Notes save by themselves: a moment after you stop typing, and when you leave the box.
   const saveNotes = (v: string) => {
@@ -222,6 +226,11 @@ export function JobDrawer({
               )}
             </div>
             {!canFollow && <p className="note-warn mt-2 text-xs">{FOLLOW_UP_HINT}</p>}
+            {(stage === "Applied" || stage === "Interviewing") && (
+              <button type="button" className="btn-secondary mt-3 w-full" onClick={() => setWriting(true)}>
+                <Mail className="h-3.5 w-3.5" /> Write a follow-up
+              </button>
+            )}
           </section>
 
           <section aria-labelledby="dr-time">
@@ -264,10 +273,15 @@ export function JobDrawer({
             ) : (
               <p className="rounded-lg border border-dashed border-slate-300 px-3 py-3 text-sm text-slate-500">
                 Nothing tailored yet.{" "}
-                <Link href="/analyze" className="font-semibold text-brand-600 hover:underline">
+                <Link href={analyzeLink(j)} className="font-semibold text-brand-600 hover:underline">
                   Check this job
                 </Link>
               </p>
+            )}
+            {check && stage === "Interviewing" && (
+              <Link href={`/analyze/${check.id}#prep`} className="btn-secondary mt-2 w-full">
+                <MessagesSquare className="h-3.5 w-3.5" /> Interview prep
+              </Link>
             )}
           </section>
         </div>
@@ -281,6 +295,19 @@ export function JobDrawer({
           </button>
         </footer>
       </aside>
+      {writing && (
+        <FollowUpNote
+          job={{ ...j, notes }}
+          onClose={() => setWriting(false)}
+          onSent={(patch) => {
+            if (patch.notes !== undefined) {
+              lastSaved.current = patch.notes;
+              setNotes(patch.notes);
+            }
+            onUpdate(patch);
+          }}
+        />
+      )}
     </div>
   );
 }
