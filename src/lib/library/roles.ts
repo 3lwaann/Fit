@@ -300,3 +300,17 @@ export const FAMILIES: Family[] = [
 ];
 
 export const familyById = (id: string): Family => FAMILIES.find((f) => f.id === id) ?? FAMILIES[FAMILIES.length - 1];
+
+/** Titles that hold words from two kinds of jobs. These win over the general patterns above. */
+const FIRST: [RegExp, string][] = [
+  [/\b(it|technical|tech|desktop|application|software|systems?) support\b|\bhelp ?desk (?:technician|engineer|specialist|analyst|officer)\b|\bcyber ?security\b/i, "it"],
+  [/\b(credit|market|operational|enterprise|liquidity|model) risk\b/i, "risk"],
+  [/\binvestment bank/i, "investment"],
+  [/\bstrateg(?:y|ic) (?:analyst|associate|consultant|officer|manager|intern|planning)\b/i, "strategy"],
+  [/\blogistics?\b/i, "supply"],
+];
+
+export function familyByTitle(title: string): Family | undefined {
+  const first = FIRST.find(([re]) => re.test(title));
+  return first ? familyById(first[1]) : FAMILIES.find((f) => f.title.test(title));
+}
