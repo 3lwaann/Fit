@@ -13,7 +13,7 @@ import { isSectionHeader } from "./rewriteGuard";
 import { extractKeywords } from "./ats";
 import { postLines, type PostPart as Part } from "./jobPost";
 import type { Meaning } from "./library/meaning";
-import { FAMILIES, familyById, type Family } from "./library/roles";
+import { FAMILIES, familyById, familyByTitle, type Family } from "./library/roles";
 import { findSkills, matchSkill, provenBy, sameName, skillByName, wordsOf, type Skill } from "./library/skills";
 import { anyVerb, NUMBER_QUESTIONS, verbFromBase, verbFromPast, workKind } from "./library/verbs";
 import { cleanBullet, isWeakOpening, plainWords } from "./library/wording";
@@ -47,7 +47,14 @@ export interface Cv {
   sections: CvSection[];
 }
 
-const BULLET = /^\s*[-*•◦▪‣○·]\s*/;
+const BULLET = /^\s*(?:[-*•◦▪‣○·➢►]\s*|[–—]\s+)/;
+const ROLE = /\b(manager|coordinator|intern|trainee|analyst|assistant|officer|lead|engineer|designer|developer|specialist|associate|consultant|director|executive|head|representative|administrator|scientist|researcher|accountant|advis[eo]r|nurse|teacher|tutor|technician|supervisor|auditor|architect|editor|writer|graduate|student|banker|lawyer|pharmacist|clerk|receptionist|cashier|driver|chef)\b/i;
+/** "Manama, Bahrain" */
+const PLACE = /^[\p{Lu}][\p{L} .'’-]{1,30},\s*[\p{Lu}][\p{L} .'’-]{1,30}$/u;
+const WHEN = String.raw`(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?,?\s+|\d{1,2}[/.])?(?:19|20)\d{2}`;
+const RANGE = `${WHEN}(?:\\s*(?:-|–|—|to|until)\\s*(?:${WHEN}|present|current|now|ongoing|to date))?`;
+const DATE_FIRST = new RegExp(`^\\(?(${RANGE})\\)?\\s*[|:,–—-]*\\s*(?=\\S)`, "i");
+const DATE_LAST = new RegExp(`\\s*[|,–—(-]*\\s*(${RANGE})\\)?$`, "i");
 const DATE = /\b(19|20)\d{2}\b|\b(present|current|ongoing)\b/i;
 const CONTACT = /@|\d{3}|https?:|www\.|linkedin|github|\.com\b/i;
 const STILL = /\b(present|current|now|ongoing|to date)\b/i;
@@ -62,6 +69,19 @@ function kindOf(heading: string, bucket: string): SectionKind {
   if (/language/.test(h)) return "languages";
   if (/interest|hobb/.test(h)) return "interests";
   return "other";
+}
+
+/** Every role line in one form: "Role | Company | dates", however the CV writes it. */
+function tidyHeader(header: string): string {
+  let h = header.trim();
+  const first = h.match(DATE_FIRST);
+  if (first && h.length > first[0].length + 3) h = `${h.slice(first[0].length)} | ${first[1]}`;
+  const last = h.match(DATE_LAST);
+  if (!last || last.index === undefined || last.index < 3) return h;
+  let who = h.slice(0, last.index).trim();
+  // "HR Officer – Al Noor Group": a dash with spaces around it stands between the role and the company.
+  if (!who.includes("|")) who = who.replace(/\s+[–—-]\s+/g, " | ");
+  return `${who} | ${last[1]}`;
 }
 
 /** Reads a plain-text CV. Works on the profile's own format and on most pasted ones. */
@@ -88,8 +108,17 @@ export function parseCv(text: string): Cv {
     }
     if (!sec) {
       if (!cv.name) cv.name = line;
-      else if (!cv.titles.length && !cv.contact.length && !CONTACT.test(line) && line.length < 140) cv.titles = line.split(/\s*[|•]\s*/).filter(Boolean);
-      else cv.contact.push(line);
+      else {
+        const parts = line.split(/\s*[|•]\s*/).filter(Boolean);
+        const free = !cv.titles.length && !cv.contact.length;
+        if (free && !CONTACT.test(line) && line.length < 140 && !(PLACE.test(line) && !ROLE.test(line))) cv.titles = parts;
+        else if (free && ROLE.test(parts[0]) && !CONTACT.test(parts[0]) && parts.length > 1) {
+          // "Project Engineer | john@example.com": the title and the contact share a line.
+          const at = parts.findIndex((x) => CONTACT.test(x) || !ROLE.test(x));
+          cv.titles = parts.slice(0, at);
+          cv.contact.push(parts.slice(at).join(" | "));
+        } else cv.contact.push(line);
+      }
       continue;
     }
     const inEntries: boolean = ["experience", "projects", "activities", "other"].includes(sec.kind);
@@ -117,7 +146,7 @@ export function parseCv(text: string): Cv {
       continue;
     }
     // A full sentence under a role is a bullet without its dot.
-    if (entry && !line.includes("|") && line.length > 90 && !DATE.test(line.slice(-30))) {
+    if (entry && !line.includes("|") && !DATE.test(line.slice(-30)) && (line.length > 90 || isSentence(line, entry))) {
       add(line);
       gap = false;
       continue;
@@ -130,8 +159,29 @@ export function parseCv(text: string): Cv {
     }
     gap = false;
   }
-  for (const s of cv.sections) for (const e of s.entries) e.current = STILL.test(e.header) ? true : DATE.test(e.header) ? false : null;
+  for (const s of cv.sections)
+    for (const e of s.entries) {
+      e.header = tidyHeader(e.header);
+      e.current = STILL.test(e.header) ? true : DATE.test(e.header) ? false : null;
+    }
   return cv;
+}
+
+/** Work written without a bullet: "Cared for up to 8 patients per shift." under a role with dates. */
+function isSentence(line: string, entry: CvEntry): boolean {
+  const words = line.split(/\s+/);
+  if (words.length < 4 || !DATE.test(entry.header)) return false;
+  return /[a-z)%\d]\.$/.test(line) || Boolean(anyVerb(words[0]));
+}
+
+/** The CV in the profile's own format, for the AI and the checks that expect it. */
+export function cvAsText(cv: Cv): string {
+  const out = [cv.name, cv.titles.join(" | "), ...cv.contact].filter(Boolean);
+  for (const s of cv.sections) {
+    out.push("", s.heading, ...s.lines.map((l) => l.text));
+    for (const e of s.entries) out.push(...(e.header ? [e.header] : []), ...e.bullets.map((b) => `- ${b.text}`));
+  }
+  return out.join("\n");
 }
 
 /** True when the CV was read well enough to tailor in code. */
@@ -266,7 +316,7 @@ export function readJob(title: string, company: string, jd: string, report?: Ana
 }
 
 function findFamily(title: string, skills: JobSkill[]): Family {
-  const byTitle = FAMILIES.find((f) => f.title.test(title));
+  const byTitle = familyByTitle(title);
   if (byTitle) return byTitle;
   let best = familyById("general");
   let top = 4; // a couple of stray words don't make a family
@@ -1065,7 +1115,7 @@ export function polishBody(p: Plan, input: PlanInput, skip: Set<string> = new Se
     .slice(0, max)
     .map(({ b, where }) => ({ id: b.id, text: b.own, where, answers: b.answers }));
   return {
-    resumeText: input.cvText,
+    resumeText: cvAsText(parseCv(input.cvText)),
     jobTitle: input.jobTitle,
     company: input.company,
     asks: (p.asks.length ? [...p.asks].sort((a, b) => b.weight - a.weight).map((a) => a.text) : (input.report?.matches ?? []).map((m) => m.requirement)).slice(0, 14),
