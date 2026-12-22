@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { CheckCircle2, AlertCircle, X } from "lucide-react";
 
 // ─── Logo ───────────────────────────────────────────────────────────────────
@@ -150,7 +151,8 @@ export function Modal({
 
   if (!open) return null;
   const dragging = start.current !== null;
-  return (
+  // On the body itself, so no card or bar on the page can end up on top of it.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal aria-label={title}>
       <div
         className="absolute inset-0 animate-[fade-up_0.2s_ease-out_both] bg-slate-950/40 backdrop-blur-sm"
@@ -184,7 +186,8 @@ export function Modal({
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

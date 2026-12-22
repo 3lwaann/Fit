@@ -9,9 +9,9 @@ import { deleteJob, getBank, getResume, importJobs, listAnalyses, listJobs, upda
 import { buildFitProfile, estimateFit, fitReason, type FitLabel, type FitProfile } from "@/lib/fitScore";
 import Link from "next/link";
 import { RESPONSES, ROLE_TYPES, STAGES, companySummary, roleCategory, jobsToCsv, rowsToJobs, type Job, type JobInput } from "@/lib/tracker";
-import { gotOffer, reachedAssessment, reachedInterview } from "@/lib/insights";
+import { gotOffer } from "@/lib/insights";
 import { EmptyState, Modal, PageHeader, Spinner, useToast } from "@/components/ui";
-import { followUp } from "@/lib/board";
+import { boardStage, followUp } from "@/lib/board";
 import { JobDrawer } from "@/components/tracker/JobDrawer";
 import { InsightsBar } from "@/components/tracker/InsightsBar";
 import { TrackerSkeleton } from "@/components/tracker/Skeleton";
@@ -91,7 +91,7 @@ type Filter = "all" | "waiting" | "progress" | "offer" | "rejected" | "saved";
 const FILTERS: { value: Filter; label: string; test: (j: Job) => boolean }[] = [
   { value: "all", label: "All", test: () => true },
   { value: "waiting", label: "Waiting", test: (j) => j.status === "Applied" && j.response === "No response" && j.stage === "None" },
-  { value: "progress", label: "Interviewing", test: (j) => reachedInterview(j) || reachedAssessment(j) },
+  { value: "progress", label: "Interviewing", test: (j) => boardStage(j) === "Interviewing" },
   { value: "offer", label: "Offers", test: gotOffer },
   { value: "rejected", label: "Rejected", test: (j) => j.response === "Rejected" },
   { value: "saved", label: "Not applied yet", test: (j) => j.status !== "Applied" },

@@ -69,6 +69,15 @@ export default function AnalyzePage() {
       .then((r) => setResume({ text: r.resume_text, file: r.file_name }))
       .catch((e) => setErr(e.message));
     listAnalyses().then(setHistory).catch(() => {});
+    // Coming from a job in the tracker: its link, or its name when there is no link to read.
+    const p = new URLSearchParams(window.location.search);
+    if (![...p.keys()].length) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    setCompany(p.get("company") ?? "");
+    setJobTitle(p.get("title") ?? "");
+    if (toUrl(p.get("link") ?? "")) fetchUrl(p.get("link")!);
+    else setMode("text");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Move the progress steps along while the check runs.
@@ -88,8 +97,8 @@ export default function AnalyzePage() {
     try {
       const d = await post<Fetched>("/api/fetch-jd", { url: link.trim() });
       setJdText(d.text);
-      setJobTitle(d.title || "");
-      setCompany(d.company || "");
+      setJobTitle((t) => d.title || t);
+      setCompany((c) => d.company || c);
       setMeta({ location: d.location, source: d.source });
       if (d.link) setUrl(d.link);
       rememberLogo(d.company, d.link || link, d.logoData);

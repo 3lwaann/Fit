@@ -20,6 +20,7 @@ import { useAddJob } from "./JobForm";
 import { CompanyLogo } from "./CompanyLogo";
 import { Customize } from "./Customize";
 import { PagePreview } from "./PagePreview";
+import { InterviewPrep } from "./InterviewPrep";
 import { cvFileName, downloadBlob, letterToPdf, nameFromResume, resumeToPdf } from "@/lib/resumePdf";
 import { useTailor } from "@/lib/useTailor";
 import { useProfileName } from "@/lib/profile";
@@ -100,7 +101,7 @@ function Tabs<T extends string>({
 }
 
 type FixTab = "build" | "wins" | "gaps" | "keywords" | "all";
-type DocTab = "resume" | "letter";
+type DocTab = "resume" | "letter" | "prep";
 type DocView = "pdf" | "edit" | "compare";
 
 export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage?: UsageInfo }) {
@@ -130,6 +131,13 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
     getBank()
       .then((b) => setSummaries(b.summaries.slice(1).filter((x) => x.text.trim()).map((x) => ({ label: x.label, text: x.text }))))
       .catch(() => {});
+  }, []);
+
+  // Links from Home and the tracker can open the interview prep directly.
+  useEffect(() => {
+    if (window.location.hash !== "#prep") return;
+    setDocTab("prep");
+    if (window.innerWidth < 1024) setTimeout(() => docs.current?.scrollIntoView({ block: "start" }), 300);
   }, []);
 
   const tailor = useTailor(analysis, resume, summaries, setRewrite);
@@ -297,8 +305,9 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
       {err && <div className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{err}</div>}
 
       {/* ── Two columns: what to fix | your documents ──────────────────── */}
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-start lg:gap-6">
-        <section ref={left} className="card scroll-mt-20 p-0">
+      <div className={`grid gap-4 lg:items-start lg:gap-6 ${docTab === "prep" ? "" : "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]"}`}>
+        {/* Interview prep is a page of its own, so it takes the whole width. */}
+        <section ref={left} className={`card scroll-mt-20 p-0 ${docTab === "prep" ? "hidden" : ""}`}>
           <div className="px-5 sm:px-6">
             <Tabs
               value={fixTab}
@@ -321,7 +330,7 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
           </div>
         </section>
 
-        <section ref={docs} className="card scroll-mt-20 p-0 lg:sticky lg:top-20">
+        <section ref={docs} className={`card min-w-0 scroll-mt-20 p-0 ${docTab === "prep" ? "" : "lg:sticky lg:top-20"}`}>
           <div className="flex flex-wrap items-end justify-between gap-2 px-5 sm:px-6">
             <div className="min-w-0 flex-1">
               <Tabs
@@ -331,21 +340,24 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
                   if (t === "letter" && view === "compare") setView("pdf");
                 }}
                 tabs={[
-                  { value: "resume", label: "Tailored resume" },
+                  { value: "resume", label: "Resume" },
                   { value: "letter", label: "Cover letter" },
+                  { value: "prep", label: "Interview prep" },
                 ]}
               />
             </div>
           </div>
           <div className="p-5 sm:p-6">
-            {docBusy ? (
+            {docTab === "prep" ? (
+              <InterviewPrep analysis={analysis} resume={resume} value={tailor.prep} onChange={tailor.savePrep} />
+            ) : docBusy ? (
               <div className="flex h-[60vh] flex-col items-center justify-center gap-3 rounded-xl bg-slate-50 text-center">
                 <Spinner className="h-6 w-6 text-brand-600" />
                 <p className="text-sm font-semibold text-slate-900">{docTab === "resume" ? "Tailoring your resume…" : "Writing your cover letter…"}</p>
                 <p className="text-xs text-slate-500">About 20 seconds. Only real things from your resume are used.</p>
               </div>
             ) : !docText ? (
-              <DocEmpty kind={docTab} busy={busy !== null} onMake={() => action(docTab === "resume" ? "rewrite" : "cover-letter")} />
+              <DocEmpty kind={docTab as "resume" | "letter"} busy={busy !== null} onMake={() => action(docTab === "resume" ? "rewrite" : "cover-letter")} />
             ) : (
               <>
                 {docTab === "resume" && bankUsed && <BankUsedStrip used={bankUsed} />}
@@ -433,7 +445,7 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
           </div>
         </section>
       </div>
-      {building && (
+      {building && docTab !== "prep" && (
         <div className="pointer-events-none fixed inset-x-0 bottom-24 z-30 flex justify-center lg:hidden">
           <button
             className="btn-primary pointer-events-auto shadow-lift"
@@ -477,7 +489,7 @@ function BankUsedStrip({ used }: { used: BankUsed }) {
   );
 }
 
-function DocEmpty({ kind, busy, onMake }: { kind: DocTab; busy: boolean; onMake: () => void }) {
+function DocEmpty({ kind, busy, onMake }: { kind: "resume" | "letter"; busy: boolean; onMake: () => void }) {
   const resume = kind === "resume";
   return (
     <div className="flex min-h-[46vh] flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-200 px-6 py-10 text-center">
