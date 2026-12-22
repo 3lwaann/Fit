@@ -3,6 +3,7 @@
 import { supabase } from "./supabase";
 import type { AnalysisReport, SavedAnalysis } from "./types";
 import { jobKey, type Job, type JobInput } from "./tracker";
+import type { Outreach, OutreachInput } from "./outreach";
 import { emptyBank, normalizeBank, type BankUsed, type MasterProfile } from "./bank";
 
 /** Throw on a database error, else return the data. */
@@ -166,6 +167,63 @@ export async function importJobs(jobs: JobInput[], existing: Job[]): Promise<{ a
     check(await supabase.from("jobs").insert(fresh.slice(i, i + 500)));
   }
   return { added: fresh.length, skipped: jobs.length - fresh.length };
+}
+
+// ─── LinkedIn outreach ──────────────────────────────────────────────────────
+// Needs the "outreach" table from supabase/schema.sql. Until it exists, the page shows how to add it.
+
+export class OutreachSetupError extends Error {
+  constructor() {
+    super("The outreach table is not set up yet.");
+  }
+}
+
+/** The one-time SQL that creates the outreach table. Same as in supabase/schema.sql. */
+export const OUTREACH_SQL = `create table if not exists public.outreach (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null default auth.uid() references auth.users on delete cascade,
+  person      text not null default '',
+  headline    text not null default '',
+  company     text not null default '',
+  profile_url text not null default '',
+  goal        text not null default 'Referral',
+  status      text not null default 'Sent',
+  date_sent   date,
+  follow_up   date,
+  message     text not null default '',
+  notes       text not null default '',
+  created_at  timestamptz not null default now()
+);
+alter table public.outreach enable row level security;
+drop policy if exists "own outreach" on public.outreach;
+create policy "own outreach" on public.outreach for all using (auth.uid() = user_id) with check (auth.uid() = user_id);`;
+
+function outreachCheck<T>(res: { data: T | null; error: { message: string } | null }): T {
+  if (res.error && /outreach/i.test(res.error.message) && /(schema cache|does not exist|not find)/i.test(res.error.message)) throw new OutreachSetupError();
+  return check(res);
+}
+
+export async function listOutreach(): Promise<Outreach[]> {
+  return outreachCheck<Outreach[]>(
+    await supabase
+      .from("outreach")
+      .select("*")
+      .order("date_sent", { ascending: false, nullsFirst: true })
+      .order("created_at", { ascending: false }),
+  );
+}
+
+export async function addOutreach(o: OutreachInput): Promise<Outreach> {
+  return outreachCheck(await supabase.from("outreach").insert(o).select("*").single());
+}
+
+export async function updateOutreach(id: string, o: OutreachInput): Promise<Outreach> {
+  const { id: _i, created_at: _c, user_id: _u, ...fields } = o as Outreach & { user_id?: string };
+  return outreachCheck(await supabase.from("outreach").update(fields).eq("id", id).select("*").single());
+}
+
+export async function deleteOutreach(id: string) {
+  outreachCheck(await supabase.from("outreach").delete().eq("id", id));
 }
 
 // ─── Original resume file (PDF) ─────────────────────────────────────────────

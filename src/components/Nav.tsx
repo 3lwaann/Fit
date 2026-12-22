@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FileText, Home, ListChecks, LogOut, Plus, ScanSearch, Settings, ShieldCheck } from "lucide-react";
+import { FileText, Home, ListChecks, LogOut, MessageSquare, Plus, ScanSearch, Settings, ShieldCheck } from "lucide-react";
 import { useAddJob } from "./JobForm";
 import { isAdmin } from "@/lib/db";
 import { supabase } from "@/lib/supabase";
@@ -14,6 +14,7 @@ const LINKS: { href: string; label: string; short?: string; icon: typeof ScanSea
   { href: "/dashboard", label: "Home", icon: Home },
   { href: "/tracker", label: "Tracker", icon: ListChecks },
   { href: "/analyze", label: "Analyze & Tailor", short: "Tailor", icon: ScanSearch },
+  { href: "/outreach", label: "Outreach", icon: MessageSquare },
   { href: "/profile", label: "Profile", icon: FileText },
 ];
 
@@ -92,6 +93,13 @@ export function Nav({ email }: { email: string }) {
                   <div className="truncate text-sm font-semibold text-slate-900">{name || "Add your name"}</div>
                   <div className="truncate text-xs text-slate-500">{email}</div>
                 </div>
+                <Link
+                  href="/profile"
+                  onClick={() => setOpen(false)}
+                  className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50 md:hidden"
+                >
+                  <FileText className="h-3.5 w-3.5" /> Profile
+                </Link>
                 <Link
                   href="/settings"
                   onClick={() => setOpen(false)}

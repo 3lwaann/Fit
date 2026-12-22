@@ -56,6 +56,27 @@ create policy "own profile"  on public.profiles for all using (auth.uid() = user
 create policy "own analyses" on public.analyses for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 create policy "own jobs"     on public.jobs     for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
+-- LinkedIn outreach: the people you message. Safe to run again.
+create table if not exists public.outreach (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null default auth.uid() references auth.users on delete cascade,
+  person      text not null default '',
+  headline    text not null default '',
+  company     text not null default '',
+  profile_url text not null default '',
+  goal        text not null default 'Referral',
+  status      text not null default 'Sent',
+  date_sent   date,
+  follow_up   date,
+  message     text not null default '',
+  notes       text not null default '',
+  created_at  timestamptz not null default now()
+);
+create index if not exists outreach_user_idx on public.outreach (user_id, date_sent desc);
+alter table public.outreach enable row level security;
+drop policy if exists "own outreach" on public.outreach;
+create policy "own outreach" on public.outreach for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
 -- ─── Admin ──────────────────────────────────────────────────────────────────
 -- Admins can see the list of users on the /admin page. Nobody can read or change
 -- this table through the app; you add admins yourself in the SQL Editor:
