@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Building2, CalendarClock, ExternalLink, FileText, MapPin, Mail, Pencil, Trash2, X } from "lucide-react";
+import { DatePicker } from "@/components/DatePicker";
 import { Select } from "@/components/Select";
 import { BOARD, addDays, boardStage, followUp, moveTo, timeline, type BoardStage } from "@/lib/board";
 import { FOLLOW_UP_HINT, followUpsAvailable, type AnalysisSummary } from "@/lib/db";
@@ -198,14 +199,7 @@ export function JobDrawer({
               )}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <input
-                id="dr-fu-date"
-                type="date"
-                className="input w-auto font-mono"
-                value={j.follow_up ?? ""}
-                disabled={!canFollow}
-                onChange={(e) => onUpdate({ follow_up: e.target.value || null })}
-              />
+              <DatePicker id="dr-fu-date" className="w-auto min-w-[10rem]" value={j.follow_up ?? null} disabled={!canFollow} onChange={(follow_up) => onUpdate({ follow_up })} />
               {[3, 7].map((n) => (
                 <button key={n} type="button" className="btn-secondary px-3 py-2 font-mono text-xs" disabled={!canFollow} onClick={() => onUpdate({ follow_up: addDays(base, n) })}>
                   +{n}d

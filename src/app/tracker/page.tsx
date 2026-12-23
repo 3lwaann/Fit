@@ -5,6 +5,7 @@ import { usePersistent } from "@/lib/usePersistent";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Papa from "papaparse";
 import { ArrowDown, ArrowUp, ArrowUpDown, CalendarClock, Download, ExternalLink, FileSpreadsheet, ListChecks, MapPin, Pencil, Plus, Search, SlidersHorizontal, Trash2, Upload, X } from "lucide-react";
+import { DatePicker } from "@/components/DatePicker";
 import { Select } from "@/components/Select";
 import { deleteJob, getBank, getResume, importJobs, listAnalyses, listJobs, updateJob, type AnalysisSummary } from "@/lib/db";
 import { buildFitProfile, estimateFit, fitReason, type FitLabel, type FitProfile } from "@/lib/fitScore";
@@ -440,11 +441,11 @@ export default function TrackerPage() {
                 <FilterSelect label="Stage" value={filters.stage} options={STAGES} onChange={(stage) => setFilters({ ...filters, stage })} />
                 <div>
                   <label className="label text-xs" htmlFor="f-from">Applied from</label>
-                  <input id="f-from" type="date" className="input py-2" value={filters.from} onChange={(e) => setFilters({ ...filters, from: e.target.value })} />
+                  <DatePicker id="f-from" value={filters.from} onChange={(v) => setFilters({ ...filters, from: v ?? "" })} />
                 </div>
                 <div>
                   <label className="label text-xs" htmlFor="f-to">Applied to</label>
-                  <input id="f-to" type="date" className="input py-2" value={filters.to} onChange={(e) => setFilters({ ...filters, to: e.target.value })} />
+                  <DatePicker id="f-to" value={filters.to} onChange={(v) => setFilters({ ...filters, to: v ?? "" })} />
                 </div>
               </div>
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2">

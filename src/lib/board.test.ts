@@ -1,5 +1,6 @@
 // Tests for the board columns, moves, follow-ups and funnel. Run with:  npx tsx src/lib/board.test.ts
 import { BOARD, addDays, boardStage, followUp, funnel, moveTo, timeline } from "./board";
+import { addMonths, monthDays } from "./calendar";
 import { EMPTY_JOB, type JobInput } from "./tracker";
 
 let failed = 0;
@@ -78,6 +79,13 @@ eq("timeline order", t.map((e) => [e.label, e.date]), [
   ["Now: interviewing", null],
 ]);
 eq("saved job has no applied event", timeline({ ...job({ status: "Not applied yet", date_applied: null }), created_at: "2026-11-30T10:00:00Z" }).map((e) => e.label), ["Added to tracker", "Now: saved"]);
+
+// The date picker's month grid.
+const jan = monthDays("2027-01");
+eq("month starts on the Sunday before", [jan.length, jan[0], jan[41]], [42, "2026-12-27", "2027-02-06"]);
+eq("a month that starts on Sunday", monthDays("2026-11")[0], "2026-11-01");
+eq("short months keep the last day", [addMonths("2027-01-31", 1), addMonths("2028-01-31", 1), addMonths("2027-03-31", -1)], ["2027-02-28", "2028-02-29", "2027-02-28"]);
+eq("across years", [addMonths("2026-12-23", 1), addMonths("2027-01-10", -1), addMonths("2026-12-23", 12)], ["2027-01-23", "2026-12-10", "2027-12-23"]);
 
 console.log(`${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

@@ -4,6 +4,7 @@ import { toUrl } from "@/lib/url";
 import { COMPANY_SITE, sourceFromUrl } from "@/lib/source";
 import { createContext, useCallback, useContext, useState } from "react";
 import { CheckCircle2, ChevronDown, Link2, PencilLine, Wand2 } from "lucide-react";
+import { DatePicker } from "@/components/DatePicker";
 import { Select } from "@/components/Select";
 import { RESPONSE_STYLE, STAGE_STYLE } from "./tracker/shared";
 import { addJob, post } from "@/lib/db";
@@ -12,7 +13,8 @@ import { CompanyLogo } from "./CompanyLogo";
 import { rememberLogo } from "@/lib/logoCache";
 import { Modal, Spinner, useToast } from "./ui";
 
-export const today = () => new Date().toISOString().slice(0, 10);
+/** Today where the person is, as yyyy-mm-dd. */
+export const today = () => new Date().toLocaleDateString("sv-SE");
 const LAST_SOURCE = "jobtrak:last-source";
 const lastSource = () => {
   try {
@@ -218,7 +220,10 @@ export function JobForm({
         </div>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
-        {field("date_applied", "Date applied", { type: "date" })}
+        <div>
+          <label className="label" htmlFor="f-date_applied">Date applied</label>
+          <DatePicker id="f-date_applied" value={value.date_applied} onChange={(date_applied) => onChange({ ...value, date_applied })} />
+        </div>
         {field("location", "Location", { placeholder: "Dubai, Remote…", list: "locations" })}
         <div>
           {field("source", "Found on", { placeholder: "LinkedIn", list: "sources" })}

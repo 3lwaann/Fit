@@ -20,6 +20,7 @@ import {
 } from "@/lib/outreach";
 import { EmptyState, Modal, PageHeader, Spinner, useToast } from "@/components/ui";
 import { SetupTable } from "@/components/SetupTable";
+import { DatePicker } from "@/components/DatePicker";
 import { Select } from "@/components/Select";
 import { StatStrip } from "@/components/tracker/InsightsBar";
 import { TrackerSkeleton } from "@/components/tracker/Skeleton";
@@ -114,13 +115,13 @@ function OutreachForm({
         </div>
         <div>
           <label className="label" htmlFor="o-sent">Date sent</label>
-          <input id="o-sent" type="date" className="input font-mono" value={value.date_sent ?? ""} onChange={(e) => set("date_sent", e.target.value || null)} />
+          <DatePicker id="o-sent" value={value.date_sent} onChange={(v) => set("date_sent", v)} />
         </div>
       </div>
       <div>
         <label className="label" htmlFor="o-fu">Follow up on</label>
         <div className="flex flex-wrap items-center gap-2">
-          <input id="o-fu" type="date" className="input w-auto font-mono" value={value.follow_up ?? ""} onChange={(e) => set("follow_up", e.target.value || null)} />
+          <DatePicker id="o-fu" className="w-auto min-w-[10rem]" value={value.follow_up} onChange={(v) => set("follow_up", v)} />
           {[3, 7].map((n) => (
             <button key={n} type="button" className="btn-secondary px-3 py-2 font-mono text-xs" onClick={() => set("follow_up", addDays(base, n))}>
               +{n}d
