@@ -19,9 +19,10 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { listAnalyses, listJobs, listOutreach } from "@/lib/db";
+import { listAnalyses, listJobs, listMasters, listOutreach } from "@/lib/db";
 import { addDays } from "@/lib/board";
 import { analyzeLink, nextSteps, type NextStep, type StepKind } from "@/lib/nextSteps";
+import type { Master } from "@/lib/masters";
 import type { Outreach } from "@/lib/outreach";
 import { computeInsights, RANGES, type Insights, type Range } from "@/lib/insights";
 import type { Job } from "@/lib/tracker";
@@ -496,26 +497,27 @@ const REPLY_TONE: Record<string, string> = {
   Other: "bg-sky-50 text-sky-700",
 };
 
-type Side = "next" | "replies";
+type Side = "replies" | "next";
 
-/** The card next to "Found a job?": what to do today, or the latest answers. */
+/** The latest answers, or what to do today. */
 function TodayCard({ jobs }: { jobs: Job[] }) {
   const day = useMemo(() => today(), []);
   const [checks, setChecks] = useState<Map<string, string>>(new Map());
   const [people, setPeople] = useState<Outreach[]>([]);
   const [hidden, setHidden] = usePersistent<Record<string, string>>("jobtrak:not-now", {});
-  const [picked, setPicked] = useState<Side | null>(null);
+  const [masters, setMasters] = useState<Master[]>([]);
+  const [side, setSide] = useState<Side>("replies");
   const [all, setAll] = useState(false);
   const [writing, setWriting] = useState<Job | null>(null);
   useEffect(() => {
     listAnalyses()
       .then((l) => setChecks(new Map([...l].reverse().map((a) => [checkKey(a.company, a.job_title), a.id]))))
       .catch(() => {});
-    // No outreach table yet is fine: those steps just don't show.
+    // No outreach or masters table yet is fine: those steps just don't show.
     listOutreach().then(setPeople).catch(() => {});
+    listMasters().then(setMasters).catch(() => {});
   }, []);
-  const steps = useMemo(() => nextSteps(jobs, people, day, hidden), [jobs, people, day, hidden]);
-  const side = picked ?? (steps.length ? "next" : "replies");
+  const steps = useMemo(() => nextSteps(jobs, people, day, hidden, masters), [jobs, people, day, hidden, masters]);
   const shown = all ? steps.slice(0, 12) : steps.slice(0, 4);
 
   return (
@@ -524,10 +526,10 @@ function TodayCard({ jobs }: { jobs: Job[] }) {
         <Segmented
           value={side}
           options={[
-            { value: "next", label: steps.length ? `Do next (${steps.length})` : "Do next" },
             { value: "replies", label: "Latest replies" },
+            { value: "next", label: steps.length ? `Do next (${steps.length})` : "Do next" },
           ]}
-          onChange={setPicked}
+          onChange={setSide}
         />
         {side === "replies" ? (
           <Link href="/tracker" className="shrink-0 text-sm font-semibold text-brand-600 hover:underline">
@@ -561,6 +563,7 @@ const WHY_TONE: Record<StepKind, string> = {
   due: "text-red-700",
   interview: "text-brand-600",
   outreach: "text-sky-700",
+  masters: "text-brand-600",
   quiet: "text-amber-700",
   apply: "text-slate-500",
 };
@@ -569,7 +572,7 @@ function StepRow({ s, check, onWrite, onHide }: { s: NextStep; check?: string; o
   const go = "btn-secondary shrink-0 px-3 py-1.5 text-xs";
   return (
     <li className="flex items-center gap-3 py-1.5">
-      <CompanyLogo name={s.job ? s.job.company : s.person?.company || s.title} link={s.job?.link} location={s.job?.location} />
+      <CompanyLogo name={s.job ? s.job.company : s.person?.company || s.title} link={(s.job ?? s.master)?.link} location={s.job?.location ?? s.master?.country} />
       <div className="min-w-0 flex-1">
         <div className="truncate text-sm font-semibold text-slate-900">{s.title}</div>
         <div className="truncate text-xs text-slate-500">
@@ -580,9 +583,9 @@ function StepRow({ s, check, onWrite, onHide }: { s: NextStep; check?: string; o
         <Link className={go} href="/outreach">
           Open
         </Link>
-      ) : s.kind === "interview" ? (
-        <Link className={go} href={check ? `/analyze/${check}#prep` : analyzeLink(s.job!)}>
-          Prepare
+      ) : s.kind === "masters" ? (
+        <Link className={go} href={`/masters?open=${s.master!.id}`}>
+          Open
         </Link>
       ) : s.kind === "apply" ? (
         <Link className={go} href={check ? `/analyze/${check}` : analyzeLink(s.job!)}>

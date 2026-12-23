@@ -2,16 +2,18 @@
 // Following up works best one to two weeks after applying, at most twice, so that is what gets suggested.
 
 import { boardStage, followUp } from "./board";
+import { inDays, isToSend, keyDates, progress, type Master } from "./masters";
 import { dueState, type Outreach } from "./outreach";
 import { contactBits, type Job } from "./tracker";
 
-export type StepKind = "due" | "interview" | "outreach" | "quiet" | "apply";
+export type StepKind = "due" | "interview" | "outreach" | "masters" | "quiet" | "apply";
 export interface NextStep {
   /** Stays the same for the same reason, so "not now" can hide it. */
   id: string;
   kind: StepKind;
   job?: Job;
   person?: Outreach;
+  master?: Master;
   title: string;
   sub: string;
   why: string;
@@ -33,7 +35,7 @@ export const followedUp = (notes: string): string[] => Array.from(notes.matchAll
 export const logFollowUp = (notes: string, today: string): string =>
   followedUp(notes).includes(today) ? notes : `${notes.trimEnd()}${notes.trim() ? "\n" : ""}Followed up on ${today}`;
 
-export function nextSteps(jobs: Job[], outreach: Outreach[], today: string, hidden: Record<string, string> = {}): NextStep[] {
+export function nextSteps(jobs: Job[], outreach: Outreach[], today: string, hidden: Record<string, string> = {}, masters: Master[] = []): NextStep[] {
   const out: (NextStep & { rank: number })[] = [];
   const add = (rank: number, s: NextStep) => {
     if (!(hidden[s.id] >= today)) out.push({ ...s, rank });
@@ -79,12 +81,35 @@ export function nextSteps(jobs: Job[], outreach: Outreach[], today: string, hidd
       why: d === "overdue" ? `Follow-up ${days(late)} late` : d === "today" ? "Follow up today" : "No reply yet",
     });
   }
+  for (const m of masters) {
+    const d = keyDates(m, today).find((x) => x.kind !== "next" || worthIt(m, x.days));
+    if (!d || d.days > 30 || d.days < (d.kind === "next" ? -21 : -7)) continue;
+    const { done, total } = progress(m);
+    const left = isToSend(m) && total > done ? `${total - done} thing${total - done === 1 ? "" : "s"} left` : "";
+    add(d.days < 0 ? 0.4 : d.days <= 3 ? 0.2 + d.days / 100 : d.days <= 14 ? 1.2 + d.days / 100 : 3.2 + d.days / 100, {
+      id: `masters:${m.id}:${d.kind}:${d.date}`,
+      kind: "masters",
+      master: m,
+      title: m.university || "Unknown university",
+      sub: [m.program, left].filter(Boolean).join(", ") || "Masters",
+      why: masterWhy(m, d.kind, d.days),
+    });
+  }
   // A short list gets done. With hundreds of applications, only the best few of each kind show.
   const left: Partial<Record<StepKind, number>> = { quiet: 6, apply: 3 };
   return out
     .sort((a, b) => a.rank - b.rank)
     .filter((s) => left[s.kind] === undefined || left[s.kind]!-- > 0)
     .map(({ rank: _r, ...s }) => s);
+}
+
+/** An interview shows a week before, an offer to answer for a month, and an answer only once it is late. */
+const worthIt = (m: Master, days: number) => (m.status === "Offer" ? true : m.status === "Interview" ? days <= 7 && days >= 0 : days < 0);
+
+function masterWhy(m: Master, kind: "deadline" | "funding" | "next", n: number): string {
+  if (kind === "next") return m.status === "Offer" ? (n < 0 ? `Offer reply was due ${inDays(n)}` : `Reply to the offer ${inDays(n)}`) : m.status === "Interview" ? `Interview ${inDays(n)}` : `Answer was due ${inDays(n)}`;
+  const what = kind === "funding" ? "Scholarship deadline" : "Deadline";
+  return n < 0 ? `${what} was ${inDays(n)}` : `${what} ${inDays(n)}`;
 }
 
 /** Opens Analyze with this job filled in. */

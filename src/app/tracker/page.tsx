@@ -17,6 +17,7 @@ import { InsightsBar } from "@/components/tracker/InsightsBar";
 import { TrackerSkeleton } from "@/components/tracker/Skeleton";
 import { FIT_STYLE, FOLLOW_STYLE, checkKey, short, when, type Fit } from "@/components/tracker/shared";
 import { CompanyLogo } from "@/components/CompanyLogo";
+import { TrackSwitch } from "@/components/TrackSwitch";
 import { CompanyDetails } from "@/components/CompanyDetails";
 import { JOBS_CHANGED, JobForm, today, useAddJob } from "@/components/JobForm";
 
@@ -363,6 +364,7 @@ export default function TrackerPage() {
 
   return (
     <div>
+      <TrackSwitch on="jobs" />
       <PageHeader
         icon={ListChecks}
         eyebrow="Applications"

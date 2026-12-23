@@ -6,7 +6,6 @@ import { buildPlan, canTailor, fingerprint, newState, parseCv, polishBody, type 
 import { loadMeaning } from "./library/meaning";
 import { resumePages } from "./resumePdf";
 import type { PolishResult } from "./polish";
-import type { PrepNotes } from "./prep";
 import type { SavedAnalysis } from "./types";
 
 export type AiStatus = { step: "idle" | "busy" | "done" | "failed"; error?: string; dropped?: number };
@@ -23,7 +22,6 @@ export function useTailor(analysis: SavedAnalysis, resume: string, summaries: { 
   const meaning = useRef<PlanInput["meaning"]>(null);
 
   // ── Saving: a moment after the last change, and at once when leaving ──
-  const prep = useRef(report.prep);
   const timer = useRef<ReturnType<typeof setTimeout>>();
   const waiting = useRef(false);
   const flush = useCallback(() => {
@@ -31,9 +29,7 @@ export function useTailor(analysis: SavedAnalysis, resume: string, summaries: { 
     if (!waiting.current) return;
     waiting.current = false;
     const { state: s, text } = now.current;
-    // One place writes the report, so the CV choices and the interview notes never overwrite each other.
-    const next = { ...report, tailor: s ?? report.tailor, prep: prep.current };
-    updateAnalysis(id, s ? { rewrite: text, report: next } : { report: next }).catch(() => {});
+    updateAnalysis(id, { rewrite: text, report: { ...report, tailor: s ?? undefined } }).catch(() => {});
   }, [id, report]);
   const save = useCallback(() => {
     waiting.current = true;
@@ -131,16 +127,6 @@ export function useTailor(analysis: SavedAnalysis, resume: string, summaries: { 
     [save],
   );
 
-  const [notes, setNotes] = useState<PrepNotes>(report.prep ?? { notes: {}, ready: [] });
-  const savePrep = useCallback(
-    (n: PrepNotes) => {
-      prep.current = n;
-      setNotes(n);
-      save();
-    },
-    [save],
-  );
-
   const ready = useMemo(() => Boolean(resume.trim()) && canTailor(parseCv(resume)), [resume]);
   return {
     ready,
@@ -151,8 +137,6 @@ export function useTailor(analysis: SavedAnalysis, resume: string, summaries: { 
     start,
     change,
     typed,
-    prep: notes,
-    savePrep,
     polish: () => plan && polish(plan),
     /** Clears every choice but keeps the AI wording that was already made. */
     reset: () => state && commit({ ...newState(resume), ai: state.ai }),

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Building2, CalendarClock, ExternalLink, FileText, MapPin, Mail, MessagesSquare, Pencil, Trash2, X } from "lucide-react";
+import { Building2, CalendarClock, ExternalLink, FileText, MapPin, Mail, Pencil, Trash2, X } from "lucide-react";
 import { BOARD, addDays, boardStage, followUp, moveTo, timeline, type BoardStage } from "@/lib/board";
 import { FOLLOW_UP_HINT, followUpsAvailable, type AnalysisSummary } from "@/lib/db";
 import type { Job, JobInput } from "@/lib/tracker";
@@ -277,11 +277,6 @@ export function JobDrawer({
                   Check this job
                 </Link>
               </p>
-            )}
-            {check && stage === "Interviewing" && (
-              <Link href={`/analyze/${check.id}#prep`} className="btn-secondary mt-2 w-full">
-                <MessagesSquare className="h-3.5 w-3.5" /> Interview prep
-              </Link>
             )}
           </section>
         </div>

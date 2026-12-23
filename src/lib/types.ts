@@ -115,8 +115,6 @@ export interface AnalysisReport {
   ats?: AtsResult;
   /** The choices made for the tailored resume (see tailor.ts). */
   tailor?: import("./tailor").TailorState;
-  /** The person's own interview notes (see prep.ts). */
-  prep?: import("./prep").PrepNotes;
 }
 
 /** One saved analysis (a row in the "analyses" table). */

@@ -77,6 +77,21 @@ alter table public.outreach enable row level security;
 drop policy if exists "own outreach" on public.outreach;
 create policy "own outreach" on public.outreach for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
+-- Masters applications: programs, deadlines and what is still missing. Safe to run again.
+create table if not exists public.masters (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null default auth.uid() references auth.users on delete cascade,
+  university  text not null default '',
+  program     text not null default '',
+  status      text not null default 'Shortlisted',
+  deadline    date,
+  details     jsonb not null default '{}'::jsonb,
+  created_at  timestamptz not null default now()
+);
+alter table public.masters enable row level security;
+drop policy if exists "own masters" on public.masters;
+create policy "own masters" on public.masters for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
 -- ─── Admin ──────────────────────────────────────────────────────────────────
 -- Admins can see the list of users on the /admin page. Nobody can read or change
 -- this table through the app; you add admins yourself in the SQL Editor:
