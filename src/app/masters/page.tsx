@@ -30,6 +30,7 @@ import { CompanyLogo } from "@/components/CompanyLogo";
 import { today as todayFn } from "@/components/JobForm";
 import { ADD_MASTER } from "@/components/Nav";
 import { SetupTable } from "@/components/SetupTable";
+import { DatePicker } from "@/components/DatePicker";
 import { Select } from "@/components/Select";
 import { TrackSwitch } from "@/components/TrackSwitch";
 import { StatStrip } from "@/components/tracker/InsightsBar";
@@ -194,7 +195,7 @@ function ProgramView({ m, today, onPatch, onEdit, onDelete }: { m: Master; today
       {label && (
         <div className="flex flex-wrap items-center gap-3">
           <label className="text-sm font-semibold text-slate-900" htmlFor="m-next">{label}</label>
-          <input id="m-next" type="date" className="input w-auto" value={m.next_date ?? ""} onChange={(e) => onPatch({ next_date: e.target.value || null })} />
+          <DatePicker id="m-next" className="w-auto min-w-[10rem]" value={m.next_date} onChange={(next_date) => onPatch({ next_date })} />
         </div>
       )}
 
@@ -251,7 +252,7 @@ function ProgramForm({ value, editing, busy, today, onChange, onSave, onCancel }
   const date = (k: "deadline" | "funding_deadline" | "date_submitted", label: string) => (
     <div>
       <label className="label" htmlFor={`m-${k}`}>{label}</label>
-      <input id={`m-${k}`} type="date" className="input" value={value[k] ?? ""} onChange={(e) => set(k, e.target.value || null)} />
+      <DatePicker id={`m-${k}`} value={value[k]} onChange={(v) => set(k, v)} />
     </div>
   );
   return (
