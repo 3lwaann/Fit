@@ -5,6 +5,7 @@ import { usePersistent } from "@/lib/usePersistent";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Papa from "papaparse";
 import { ArrowDown, ArrowUp, ArrowUpDown, CalendarClock, Download, ExternalLink, FileSpreadsheet, ListChecks, MapPin, Pencil, Plus, Search, SlidersHorizontal, Trash2, Upload, X } from "lucide-react";
+import { Select } from "@/components/Select";
 import { deleteJob, getBank, getResume, importJobs, listAnalyses, listJobs, updateJob, type AnalysisSummary } from "@/lib/db";
 import { buildFitProfile, estimateFit, fitReason, type FitLabel, type FitProfile } from "@/lib/fitScore";
 import Link from "next/link";
@@ -15,27 +16,11 @@ import { boardStage, followUp } from "@/lib/board";
 import { JobDrawer } from "@/components/tracker/JobDrawer";
 import { InsightsBar } from "@/components/tracker/InsightsBar";
 import { TrackerSkeleton } from "@/components/tracker/Skeleton";
-import { FIT_STYLE, FOLLOW_STYLE, checkKey, short, when, type Fit } from "@/components/tracker/shared";
+import { FIT_STYLE, FOLLOW_STYLE, RESPONSE_STYLE, STAGE_STYLE, checkKey, short, when, type Fit } from "@/components/tracker/shared";
 import { CompanyLogo } from "@/components/CompanyLogo";
 import { TrackSwitch } from "@/components/TrackSwitch";
 import { CompanyDetails } from "@/components/CompanyDetails";
 import { JOBS_CHANGED, JobForm, today, useAddJob } from "@/components/JobForm";
-
-const RESPONSE_STYLE: Record<string, string> = {
-  "No response": "bg-slate-100 text-slate-900",
-  "Called for interview": "bg-brand-50 text-brand-600",
-  Offer: "bg-emerald-50 text-emerald-700",
-  Rejected: "bg-red-50 text-red-700",
-  "Not interested": "bg-amber-50 text-amber-700",
-  Other: "bg-sky-50 text-sky-700",
-};
-
-const STAGE_STYLE: Record<string, string> = {
-  None: "bg-white text-slate-500 ring-1 ring-slate-200",
-  Assessment: "bg-brand-50 text-brand-600",
-  Interview: "bg-amber-50 text-amber-700",
-  Other: "bg-sky-50 text-sky-700",
-};
 
 type SortKey = "company" | "date" | "source" | "response" | "stage" | "fit";
 type Sort = { key: SortKey; dir: 1 | -1 };
@@ -465,19 +450,16 @@ export default function TrackerPage() {
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 md:hidden">
                   <label className="text-xs font-semibold text-slate-500" htmlFor="f-sort">Sort</label>
-                  <select
+                  <Select
                     id="f-sort"
-                    className="input w-auto py-2 text-sm"
+                    className="!w-auto"
                     value={`${sort.key}:${sort.dir}`}
-                    onChange={(e) => {
-                      const [key, dir] = e.target.value.split(":");
+                    options={SORTS}
+                    onChange={(v) => {
+                      const [key, dir] = v.split(":");
                       setSort({ key: key as SortKey, dir: Number(dir) as 1 | -1 });
                     }}
-                  >
-                    {SORTS.map((o) => (
-                      <option key={o.value} value={o.value}>{o.label}</option>
-                    ))}
-                  </select>
+                  />
                 </div>
                 <button className="btn-ghost ml-auto text-sm" onClick={() => setFilters(NO_FILTERS)} disabled={!activeFilters}>
                   <X className="h-3.5 w-3.5" /> Clear filters
@@ -566,10 +548,10 @@ export default function TrackerPage() {
                           </td>
                           <td className="hidden truncate px-4 py-3 text-slate-500 lg:table-cell" title={j.source}>{j.source || "—"}</td>
                           <td className="px-4 py-3">
-                            <PillSelect value={j.response} options={RESPONSES} className={RESPONSE_STYLE[j.response]} onChange={(v) => quickUpdate(j, { response: v })} label="Response" />
+                            <PillSelect value={j.response} options={RESPONSES} styles={RESPONSE_STYLE} onChange={(v) => quickUpdate(j, { response: v })} label="Response" />
                           </td>
                           <td className="px-4 py-3">
-                            <PillSelect value={j.stage} options={STAGES} className={STAGE_STYLE[j.stage]} onChange={(v) => quickUpdate(j, { stage: v })} label="Stage" />
+                            <PillSelect value={j.stage} options={STAGES} styles={STAGE_STYLE} onChange={(v) => quickUpdate(j, { stage: v })} label="Stage" />
                           </td>
                           <td className="px-2 py-3">
                             <RowActions onEdit={() => setEditing({ id: j.id, job: j })} onDelete={() => remove(j)} />
@@ -713,12 +695,7 @@ function FilterSelect({
   return (
     <div>
       <label className="label text-xs" htmlFor={id}>{label}</label>
-      <select id={id} className={`input py-2 ${value ? "border-brand-300 bg-brand-50/40" : ""}`} value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="">Any</option>
-        {options.map((o) => (
-          <option key={o} value={o}>{o === "None" ? "No stage" : o}</option>
-        ))}
-      </select>
+      <Select id={id} className={value ? "border-brand-300 bg-brand-50/40" : ""} value={value} options={[{ value: "", label: "Any" }, ...options.map((o) => ({ value: o, label: o === "None" ? "No stage" : o }))]} onChange={onChange} />
     </div>
   );
 }
@@ -726,39 +703,31 @@ function FilterSelect({
 function PillSelect({
   value,
   options,
-  className,
+  styles,
   onChange,
   label,
 }: {
   value: string;
   options: readonly string[];
-  className?: string;
+  styles: Record<string, string>;
   onChange: (v: string) => void;
   label: string;
 }) {
   const [pulse, setPulse] = useState(false);
   return (
-    <select
-      aria-label={label}
-      value={value}
-      onChange={(e) => {
-        setPulse(true);
-        onChange(e.target.value);
-      }}
-      onAnimationEnd={() => setPulse(false)}
-      className={`${pulse ? "animate-pulse1" : ""} cursor-pointer appearance-none rounded-full border-0 py-1 pl-3 pr-6 text-xs font-semibold outline-none transition focus:ring-2 focus:ring-brand-500 ${className ?? ""}`}
-      style={{
-        backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='3'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E\")",
-        backgroundRepeat: "no-repeat",
-        backgroundPosition: "right 8px center",
-      }}
-    >
-      {options.map((o) => (
-        <option key={o} value={o}>
-          {o === "None" ? "No stage" : o}
-        </option>
-      ))}
-    </select>
+    <span className={`inline-flex max-w-full rounded-full ${pulse ? "animate-pulse1" : ""}`} onAnimationEnd={() => setPulse(false)}>
+      <Select
+        pill
+        aria-label={label}
+        value={value}
+        options={options.map((o) => ({ value: o, label: o === "None" ? "No stage" : o }))}
+        styles={styles}
+        onChange={(v) => {
+          setPulse(true);
+          onChange(v);
+        }}
+      />
+    </span>
   );
 }
 

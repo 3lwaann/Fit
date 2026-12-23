@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Building2, CalendarClock, ExternalLink, FileText, MapPin, Mail, Pencil, Trash2, X } from "lucide-react";
+import { Select } from "@/components/Select";
 import { BOARD, addDays, boardStage, followUp, moveTo, timeline, type BoardStage } from "@/lib/board";
 import { FOLLOW_UP_HINT, followUpsAvailable, type AnalysisSummary } from "@/lib/db";
 import type { Job, JobInput } from "@/lib/tracker";
 import { CompanyLogo } from "@/components/CompanyLogo";
 import { FollowUpNote } from "@/components/FollowUpNote";
 import { analyzeLink } from "@/lib/nextSteps";
-import { FIT_STYLE, FOLLOW_STYLE, short, when, type Fit } from "./shared";
+import { BOARD_STYLE, FIT_STYLE, FOLLOW_STYLE, short, when, type Fit } from "./shared";
 
 const KIND_DOT: Record<string, string> = {
   added: "bg-slate-300",
@@ -127,16 +128,7 @@ export function JobDrawer({
         <div className="flex-1 space-y-6 overflow-y-auto px-5 py-5">
           <section aria-labelledby="dr-stage">
             <label id="dr-stage" htmlFor="dr-stage-sel" className="eyebrow mb-2 block">Stage</label>
-            <select
-              id="dr-stage-sel"
-              className="input font-semibold"
-              value={stage}
-              onChange={(e) => onUpdate(moveTo(j, e.target.value as BoardStage, today))}
-            >
-              {BOARD.map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
+            <Select id="dr-stage-sel" className="font-semibold" value={stage} options={BOARD} styles={BOARD_STYLE} onChange={(v: BoardStage) => onUpdate(moveTo(j, v, today))} />
           </section>
 
           <section aria-label="Role details">

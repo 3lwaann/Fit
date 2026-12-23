@@ -34,3 +34,27 @@ export const FOLLOW_STYLE = {
   soon: "bg-amber-50 text-amber-700",
   later: "bg-slate-100 text-slate-500",
 } as const;
+
+export const RESPONSE_STYLE: Record<string, string> = {
+  "No response": "bg-slate-100 text-slate-900",
+  "Called for interview": "bg-brand-50 text-brand-600",
+  Offer: "bg-emerald-50 text-emerald-700",
+  Rejected: "bg-red-50 text-red-700",
+  "Not interested": "bg-amber-50 text-amber-700",
+  Other: "bg-sky-50 text-sky-700",
+};
+
+export const STAGE_STYLE: Record<string, string> = {
+  None: "bg-white text-slate-500 ring-1 ring-slate-200",
+  Assessment: "bg-brand-50 text-brand-600",
+  Interview: "bg-amber-50 text-amber-700",
+  Other: "bg-sky-50 text-sky-700",
+};
+
+export const BOARD_STYLE: Record<string, string> = {
+  Saved: "bg-slate-100 text-slate-500",
+  Applied: "bg-brand-50 text-brand-600",
+  Interviewing: "bg-amber-50 text-amber-700",
+  Offer: "bg-emerald-50 text-emerald-700",
+  Rejected: "bg-red-50 text-red-700",
+};
