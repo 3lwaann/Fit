@@ -350,8 +350,8 @@ export default function MastersPage() {
   }, [reload]);
 
   const openNew = useCallback(() => {
-    if (!setup && rows) setForm({ id: null, value: { ...EMPTY_MASTER, checklist: startingChecklist(latest.current) } });
-  }, [setup, rows]);
+    if (!setup && rows) setForm({ id: null, value: { ...EMPTY_MASTER, status: "Submitted", date_submitted: today, checklist: startingChecklist(latest.current) } });
+  }, [setup, rows, today]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
