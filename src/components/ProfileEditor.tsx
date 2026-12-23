@@ -5,6 +5,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { Award, BookOpen, Sparkles, Briefcase, ChevronDown, FolderKanban, Globe, Heart, Layers, Plus, Search, Trash2, Users, X } from "lucide-react";
+import { Select } from "@/components/Select";
 import {
   CRED_KINDS,
   ENTRY_KINDS,
@@ -185,9 +186,7 @@ export function ProfileSections({
             const upd = (patch: Partial<typeof c>) => set({ credentials: bank.credentials.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
             return (
               <div key={c.id} className="grid gap-2 rounded-xl border border-slate-100 bg-slate-50/50 p-3 sm:grid-cols-[130px_1fr_1fr_110px_auto]">
-                <select className="input py-2 text-sm" value={c.kind} onChange={(e) => upd({ kind: e.target.value as typeof c.kind })} aria-label="Type">
-                  {CRED_KINDS.map((k) => <option key={k}>{k}</option>)}
-                </select>
+                <Select aria-label="Type" value={c.kind} options={CRED_KINDS} onChange={(v) => upd({ kind: v })} />
                 <input className="input py-2 text-sm" value={c.name} placeholder={CRED_HINT[c.kind][0]} onChange={(e) => upd({ name: e.target.value })} aria-label="Name" />
                 <input className="input py-2 text-sm" value={c.issuer} placeholder={CRED_HINT[c.kind][1]} onChange={(e) => upd({ issuer: e.target.value })} aria-label="School or issuer" />
                 <input className="input py-2 text-sm" value={c.date} placeholder="2024" onChange={(e) => upd({ date: e.target.value })} aria-label="Date" />
@@ -375,9 +374,7 @@ function SkillsEditor({ bank, set }: { bank: MasterProfile; set: (p: Partial<Mas
           }}
           aria-label="Add skills"
         />
-        <select className="input sm:w-44" value={cat} onChange={(e) => setCat(e.target.value as SkillCategory)} aria-label="Category for new skills">
-          {SKILL_CATEGORIES.map((c) => <option key={c}>{c}</option>)}
-        </select>
+        <Select aria-label="Category for new skills" className="sm:w-44" value={cat} options={SKILL_CATEGORIES} onChange={setCat} />
         {cat === "Other" && (
           <input className="input sm:w-44" value={otherCat} onChange={(e) => setOtherCat(e.target.value)} placeholder="Category name" aria-label="Your category name" />
         )}
@@ -396,15 +393,11 @@ function SkillsEditor({ bank, set }: { bank: MasterProfile; set: (p: Partial<Mas
       {current && (
         <div className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 p-3 text-sm">
           <span className="font-semibold text-slate-900">{current.name}</span>
-          <select className="input w-auto py-1 text-sm" value={current.category} onChange={(e) => update(current.name, { category: e.target.value as SkillCategory })} aria-label="Category">
-            {SKILL_CATEGORIES.map((c) => <option key={c}>{c}</option>)}
-          </select>
+          <Select aria-label="Category" className="w-auto py-1" value={current.category} options={SKILL_CATEGORIES} onChange={(v) => update(current.name, { category: v })} />
           {current.category === "Other" && (
             <input className="input w-40 py-1 text-sm" value={current.other ?? ""} placeholder="Category name" onChange={(e) => update(current.name, { other: e.target.value })} aria-label="Your category name" />
           )}
-          <select className="input w-auto py-1 text-sm" value={current.level ?? ""} onChange={(e) => update(current.name, { level: e.target.value })} aria-label="Level">
-            {SKILL_LEVELS.map((l) => <option key={l} value={l}>{l || "Level (optional)"}</option>)}
-          </select>
+          <Select aria-label="Level" className="w-auto py-1" value={current.level ?? ""} options={SKILL_LEVELS.map((l) => ({ value: l as string, label: l || "Level (optional)" }))} onChange={(v) => update(current.name, { level: v })} />
           <input
             className="input w-28 py-1 text-sm"
             type="number"
@@ -501,13 +494,12 @@ function EntriesEditor({
             </button>
             {isOpen && (
               <div className="grid gap-2 border-t border-slate-100 p-3 sm:grid-cols-2">
-                <select className="input py-2 text-sm" value={e.kind} onChange={(ev) => upd(e.id, { kind: ev.target.value as BankEntry["kind"] })} aria-label="Type">
-                  {ENTRY_KINDS.map((k) => (
-                    <option key={k} value={k}>
-                      {k === "Other" ? "Other (name your own section)" : `${k} (goes under ${ENTRY_SECTION[k].toLowerCase()})`}
-                    </option>
-                  ))}
-                </select>
+                <Select
+                  aria-label="Type"
+                  value={e.kind}
+                  options={ENTRY_KINDS.map((k) => ({ value: k, label: k === "Other" ? "Other (name your own section)" : `${k} (goes under ${ENTRY_SECTION[k].toLowerCase()})` }))}
+                  onChange={(v) => upd(e.id, { kind: v })}
+                />
                 {e.kind === "Other" && (
                   <input
                     className="input py-2 text-sm sm:col-span-2"

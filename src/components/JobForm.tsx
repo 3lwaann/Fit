@@ -4,6 +4,8 @@ import { toUrl } from "@/lib/url";
 import { COMPANY_SITE, sourceFromUrl } from "@/lib/source";
 import { createContext, useCallback, useContext, useState } from "react";
 import { CheckCircle2, ChevronDown, Link2, PencilLine, Wand2 } from "lucide-react";
+import { Select } from "@/components/Select";
+import { RESPONSE_STYLE, STAGE_STYLE } from "./tracker/shared";
 import { addJob, post } from "@/lib/db";
 import { EMPTY_JOB, RESPONSES, STAGES, STATUSES, type JobInput } from "@/lib/tracker";
 import { CompanyLogo } from "./CompanyLogo";
@@ -119,11 +121,7 @@ export function JobForm({
   const select = (k: keyof JobInput, label: string, options: readonly string[]) => (
     <div>
       <label className="label" htmlFor={`f-${k}`}>{label}</label>
-      <select id={`f-${k}`} className="input" value={value[k] ?? ""} onChange={set(k)}>
-        {options.map((o) => (
-          <option key={o} value={o}>{o === "None" ? "No stage yet" : o}</option>
-        ))}
-      </select>
+      <Select id={`f-${k}`} value={String(value[k] ?? "")} options={options.map((o) => ({ value: o, label: o === "None" ? "No stage yet" : o }))} styles={k === "response" ? RESPONSE_STYLE : k === "stage" ? STAGE_STYLE : undefined} onChange={(v) => onChange({ ...value, [k]: v })} />
     </div>
   );
 

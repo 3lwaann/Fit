@@ -30,7 +30,7 @@ import { CompanyLogo } from "@/components/CompanyLogo";
 import { today as todayFn } from "@/components/JobForm";
 import { ADD_MASTER } from "@/components/Nav";
 import { SetupTable } from "@/components/SetupTable";
-import { StatusSelect } from "@/components/StatusSelect";
+import { Select } from "@/components/Select";
 import { TrackSwitch } from "@/components/TrackSwitch";
 import { StatStrip } from "@/components/tracker/InsightsBar";
 import { TrackerSkeleton } from "@/components/tracker/Skeleton";
@@ -188,7 +188,7 @@ function ProgramView({ m, today, onPatch, onEdit, onDelete }: { m: Master; today
             )}
           </div>
         </div>
-        <StatusSelect value={m.status} options={MASTER_STATUSES} styles={STATUS_STYLE} label="Status" onChange={(s) => onPatch(setMasterStatus(m, s, today))} />
+        <Select pill value={m.status} options={MASTER_STATUSES} styles={STATUS_STYLE} aria-label="Status" onChange={(s) => onPatch(setMasterStatus(m, s, today))} />
       </div>
 
       {label && (
@@ -285,11 +285,7 @@ function ProgramForm({ value, editing, busy, today, onChange, onSave, onCancel }
         {date("deadline", "Application deadline")}
         <div>
           <label className="label" htmlFor="m-status">Status</label>
-          <select id="m-status" className="input" value={value.status} onChange={(e) => onChange({ ...value, ...setMasterStatus(value, e.target.value as MasterStatus, today) })}>
-            {MASTER_STATUSES.map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </select>
+          <Select id="m-status" value={value.status} options={MASTER_STATUSES} styles={STATUS_STYLE} onChange={(v) => onChange({ ...value, ...setMasterStatus(value, v, today) })} />
         </div>
         {!isToSend(value) && date("date_submitted", "Submitted on")}
         {text("fees", "Fees", "£30,000 a year")}
@@ -548,7 +544,7 @@ export default function MastersPage() {
                         <td className="px-4 py-4"><Dates m={m} today={today} /></td>
                         <td className="px-4 py-4"><Ready m={m} /></td>
                         <td className="px-4 py-4">
-                          <StatusSelect value={m.status} options={MASTER_STATUSES} styles={STATUS_STYLE} label={`Status for ${m.university}`} onChange={(v) => patch(m.id, setMasterStatus(m, v, today))} />
+                          <Select pill value={m.status} options={MASTER_STATUSES} styles={STATUS_STYLE} aria-label={`Status for ${m.university}`} onChange={(v) => patch(m.id, setMasterStatus(m, v, today))} />
                         </td>
                         <td className="px-2 py-4">
                           <div className="flex justify-end gap-0.5 opacity-60 transition focus-within:opacity-100 group-hover:opacity-100">
@@ -577,7 +573,7 @@ export default function MastersPage() {
                           <span className="block truncate text-xs text-slate-500">{[m.program && m.university, m.country].filter(Boolean).join(" · ")}</span>
                         </span>
                       </button>
-                      <StatusSelect value={m.status} options={MASTER_STATUSES} styles={STATUS_STYLE} label={`Status for ${m.university}`} onChange={(v) => patch(m.id, setMasterStatus(m, v, today))} />
+                      <Select pill value={m.status} options={MASTER_STATUSES} styles={STATUS_STYLE} aria-label={`Status for ${m.university}`} onChange={(v) => patch(m.id, setMasterStatus(m, v, today))} />
                     </div>
                     <button className="mt-2 block w-full space-y-1.5 pl-12 text-left" onClick={() => setViewing(m.id)} tabIndex={-1} aria-hidden>
                       <Dates m={m} today={today} inline />

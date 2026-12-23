@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Check, ChevronDown, CircleDashed, Minus, Pencil, Plus, RotateCcw, Sparkles } from "lucide-react";
+import { Select } from "@/components/Select";
 import { Segmented, Spinner } from "./ui";
 import { FAMILIES } from "@/lib/library/roles";
 import type { Tailor } from "@/lib/useTailor";
@@ -48,14 +49,7 @@ export function Customize({ t, focus, onSee }: { t: Tailor; focus: { id: string;
         <label htmlFor="focus" className="text-sm font-semibold text-slate-900">
           Focus
         </label>
-        <select id="focus" className="input max-w-xs" value={state.family ?? ""} onChange={(e) => change({ family: e.target.value || null, order: null })}>
-          <option value="">Automatic ({plan.family.name})</option>
-          {FAMILIES.map((f) => (
-            <option key={f.id} value={f.id}>
-              {f.name}
-            </option>
-          ))}
-        </select>
+        <Select id="focus" className="max-w-xs" value={state.family ?? ""} options={[{ value: "", label: `Automatic (${plan.family.name})` }, ...FAMILIES.map((f) => ({ value: f.id, label: f.name }))]} onChange={(v) => change({ family: v || null, order: null })} />
         <span className="text-sm font-semibold text-slate-900">Length</span>
         <div>
           <Segmented

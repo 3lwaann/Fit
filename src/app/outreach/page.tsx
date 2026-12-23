@@ -20,7 +20,7 @@ import {
 } from "@/lib/outreach";
 import { EmptyState, Modal, PageHeader, Spinner, useToast } from "@/components/ui";
 import { SetupTable } from "@/components/SetupTable";
-import { StatusSelect } from "@/components/StatusSelect";
+import { Select } from "@/components/Select";
 import { StatStrip } from "@/components/tracker/InsightsBar";
 import { TrackerSkeleton } from "@/components/tracker/Skeleton";
 import { FOLLOW_STYLE, short, when } from "@/components/tracker/shared";
@@ -106,24 +106,11 @@ function OutreachForm({
         </div>
         <div>
           <label className="label" htmlFor="o-goal">Goal</label>
-          <select id="o-goal" className="input" value={value.goal} onChange={(e) => set("goal", e.target.value)}>
-            {OUTREACH_GOALS.map((g) => (
-              <option key={g}>{g}</option>
-            ))}
-          </select>
+          <Select id="o-goal" value={value.goal} options={OUTREACH_GOALS} onChange={(v) => set("goal", v)} />
         </div>
         <div>
           <label className="label" htmlFor="o-status">Status</label>
-          <select
-            id="o-status"
-            className="input"
-            value={value.status}
-            onChange={(e) => onChange({ ...value, ...setStatus(value, e.target.value as OutreachStatus, todayFn()) })}
-          >
-            {OUTREACH_STATUSES.map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </select>
+          <Select id="o-status" value={value.status} options={OUTREACH_STATUSES} styles={STATUS_STYLE} onChange={(v) => onChange({ ...value, ...setStatus(value, v, todayFn()) })} />
         </div>
         <div>
           <label className="label" htmlFor="o-sent">Date sent</label>
@@ -419,7 +406,7 @@ export default function OutreachPage() {
                             <div className="font-mono text-xs text-slate-500">{w.ago}</div>
                           </td>
                           <td className="px-4 py-4">
-                            <StatusSelect value={o.status} options={OUTREACH_STATUSES} styles={STATUS_STYLE} label={`Status for ${o.person}`} onChange={(s) => quick(o, setStatus(o, s, today))} />
+                            <Select pill value={o.status} options={OUTREACH_STATUSES} styles={STATUS_STYLE} aria-label={`Status for ${o.person}`} onChange={(s) => quick(o, setStatus(o, s, today))} />
                           </td>
                           <td className="px-4 py-4"><FollowChip o={o} today={today} /></td>
                           <td className="px-2 py-4">
@@ -452,7 +439,7 @@ export default function OutreachPage() {
                         <span className="mt-0.5 block"><FollowChip o={o} today={today} /></span>
                       </span>
                     </button>
-                    <StatusSelect value={o.status} options={OUTREACH_STATUSES} styles={STATUS_STYLE} label={`Status for ${o.person}`} onChange={(s) => quick(o, setStatus(o, s, today))} />
+                    <Select pill value={o.status} options={OUTREACH_STATUSES} styles={STATUS_STYLE} aria-label={`Status for ${o.person}`} onChange={(s) => quick(o, setStatus(o, s, today))} />
                   </li>
                 ))}
               </ul>
