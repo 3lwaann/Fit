@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FileText, Home, ListChecks, LogOut, MessageSquare, Plus, ScanSearch, Settings, ShieldCheck } from "lucide-react";
+import { FileText, GraduationCap, Home, ListChecks, LogOut, MessageSquare, Plus, ScanSearch, Settings, ShieldCheck } from "lucide-react";
 import { useAddJob } from "./JobForm";
 import { isAdmin } from "@/lib/db";
 import { supabase } from "@/lib/supabase";
@@ -15,8 +15,12 @@ const LINKS: { href: string; label: string; short?: string; icon: typeof ScanSea
   { href: "/tracker", label: "Tracker", icon: ListChecks },
   { href: "/analyze", label: "Analyze & Tailor", short: "Tailor", icon: ScanSearch },
   { href: "/outreach", label: "Outreach", icon: MessageSquare },
+  { href: "/masters", label: "Masters", icon: GraduationCap },
   { href: "/profile", label: "Profile", icon: FileText },
 ];
+
+/** Sent by the phone's + button on the masters page, which then opens its own form. */
+export const ADD_MASTER = "jobtrak:add-master";
 
 export function Nav({ email }: { email: string }) {
   const pathname = usePathname();
@@ -37,22 +41,31 @@ export function Nav({ email }: { email: string }) {
     return () => document.removeEventListener("mousedown", close);
   }, []);
 
+  const onMasters = pathname === "/masters";
   const isActive = (href: string) => pathname === href || pathname.startsWith(href + "/");
   const desktopLinks = LINKS.map((l) => (
     <Link
       key={l.href}
       href={l.href}
-      className={`flex items-center gap-2 whitespace-nowrap rounded-full px-3 py-2 lg:px-4 text-sm font-semibold transition ${
+      className={`flex items-center gap-2 whitespace-nowrap rounded-full px-2.5 py-2 lg:px-3 xl:px-4 text-sm font-semibold transition ${
         isActive(l.href) ? "bg-brand-600 text-white" : "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
       }`}
     >
       {/* Tablets: words only, so every link fits. */}
-      <l.icon className="hidden h-3.5 w-3.5 lg:block" />
-      {l.label}
+      <l.icon className="hidden h-3.5 w-3.5 xl:block" />
+      {l.short ? (
+        <>
+          <span className="xl:hidden">{l.short}</span>
+          <span className="hidden xl:inline">{l.label}</span>
+        </>
+      ) : (
+        l.label
+      )}
     </Link>
   ));
   const tab = (l: (typeof LINKS)[number]) => {
-    const active = isActive(l.href);
+    // On phones, masters live next to jobs under Tracker (see TrackSwitch).
+    const active = isActive(l.href) || (l.href === "/tracker" && onMasters);
     return (
       <Link
         key={l.href}
@@ -137,9 +150,9 @@ export function Nav({ email }: { email: string }) {
         {tab(LINKS[1])}
         <div className="flex flex-1 justify-center">
           <button
-            onClick={() => addJob()}
+            onClick={() => (onMasters ? window.dispatchEvent(new Event(ADD_MASTER)) : addJob())}
             className="-mt-5 flex h-12 w-12 items-center justify-center rounded-full bg-accent-500 text-white shadow-lift ring-4 ring-alu-100 transition-transform duration-300 ease-spring active:scale-[0.86] active:duration-100"
-            aria-label="Add job"
+            aria-label={onMasters ? "Add program" : "Add job"}
           >
             <Plus className="h-6 w-6" />
           </button>

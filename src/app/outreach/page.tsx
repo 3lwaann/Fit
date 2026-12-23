@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CalendarClock, Check, Copy, ExternalLink, MessageSquare, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { CalendarClock, ExternalLink, MessageSquare, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { OUTREACH_SQL, OutreachSetupError, addOutreach, deleteOutreach, listJobs, listOutreach, updateOutreach } from "@/lib/db";
 import { followUp, addDays } from "@/lib/board";
 import {
@@ -19,6 +19,8 @@ import {
   type OutreachStatus,
 } from "@/lib/outreach";
 import { EmptyState, Modal, PageHeader, Spinner, useToast } from "@/components/ui";
+import { SetupTable } from "@/components/SetupTable";
+import { StatusSelect } from "@/components/StatusSelect";
 import { StatStrip } from "@/components/tracker/InsightsBar";
 import { TrackerSkeleton } from "@/components/tracker/Skeleton";
 import { FOLLOW_STYLE, short, when } from "@/components/tracker/shared";
@@ -36,27 +38,6 @@ const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "");
 
 type Filter = "all" | "due" | OutreachStatus;
 
-function StatusSelect({ value, onChange, label }: { value: OutreachStatus; onChange: (v: OutreachStatus) => void; label: string }) {
-  return (
-    <select
-      aria-label={label}
-      value={value}
-      onChange={(e) => onChange(e.target.value as OutreachStatus)}
-      className={`cursor-pointer appearance-none rounded-full border-0 py-1 pl-3 pr-7 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${STATUS_STYLE[value]}`}
-      style={{
-        backgroundImage:
-          "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%23765a6a' stroke-width='3'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")",
-        backgroundRepeat: "no-repeat",
-        backgroundPosition: "right 0.6rem center",
-      }}
-    >
-      {OUTREACH_STATUSES.map((s) => (
-        <option key={s}>{s}</option>
-      ))}
-    </select>
-  );
-}
-
 function FollowChip({ o, today }: { o: Outreach; today: string }) {
   const due = dueState(o, today);
   const f = followUp(o.follow_up, today);
@@ -68,40 +49,6 @@ function FollowChip({ o, today }: { o: Outreach; today: string }) {
       <CalendarClock className="h-3 w-3" aria-hidden />
       {f.state === "overdue" ? `${Math.abs(f.days)}d late` : f.state === "today" ? "today" : short(o.follow_up)}
     </span>
-  );
-}
-
-function Setup({ onRetry }: { onRetry: () => void }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <div className="card mx-auto max-w-2xl">
-      <div className="kicker mb-2">One-time setup</div>
-      <h3>Add the outreach table</h3>
-      <p className="mt-2 text-sm text-slate-500">Your database needs one new table before outreach can be saved. It takes about a minute.</p>
-      <ol className="mt-4 list-decimal space-y-1 pl-5 text-sm text-slate-900">
-        <li>Open your project at supabase.com, then <b>SQL Editor</b> and <b>New query</b>.</li>
-        <li>Paste the code below and click <b>Run</b>.</li>
-        <li>Come back here and press <b>Check again</b>.</li>
-      </ol>
-      <div className="relative mt-4">
-        <pre className="max-h-56 overflow-auto rounded-xl border border-slate-200 bg-slate-50 p-4 font-mono text-xs leading-relaxed text-slate-700">{OUTREACH_SQL}</pre>
-        <button
-          type="button"
-          className="btn-secondary absolute right-2 top-2 px-3 py-1 text-xs"
-          onClick={() => {
-            navigator.clipboard?.writeText(OUTREACH_SQL).then(() => {
-              setCopied(true);
-              setTimeout(() => setCopied(false), 1800);
-            });
-          }}
-        >
-          {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />} {copied ? "Copied" : "Copy"}
-        </button>
-      </div>
-      <div className="mt-4 flex justify-end">
-        <button className="btn-primary" onClick={onRetry}>Check again</button>
-      </div>
-    </div>
   );
 }
 
@@ -353,7 +300,7 @@ export default function OutreachPage() {
       />
 
       {setup ? (
-        <Setup onRetry={reload} />
+        <SetupTable title="Add the outreach table" text="Your database needs one new table before outreach can be saved. It takes about a minute." sql={OUTREACH_SQL} onRetry={reload} />
       ) : list.length === 0 ? (
         <EmptyState
           icon={MessageSquare}
@@ -472,7 +419,7 @@ export default function OutreachPage() {
                             <div className="font-mono text-xs text-slate-500">{w.ago}</div>
                           </td>
                           <td className="px-4 py-4">
-                            <StatusSelect value={o.status} label={`Status for ${o.person}`} onChange={(s) => quick(o, setStatus(o, s, today))} />
+                            <StatusSelect value={o.status} options={OUTREACH_STATUSES} styles={STATUS_STYLE} label={`Status for ${o.person}`} onChange={(s) => quick(o, setStatus(o, s, today))} />
                           </td>
                           <td className="px-4 py-4"><FollowChip o={o} today={today} /></td>
                           <td className="px-2 py-4">
@@ -505,7 +452,7 @@ export default function OutreachPage() {
                         <span className="mt-0.5 block"><FollowChip o={o} today={today} /></span>
                       </span>
                     </button>
-                    <StatusSelect value={o.status} label={`Status for ${o.person}`} onChange={(s) => quick(o, setStatus(o, s, today))} />
+                    <StatusSelect value={o.status} options={OUTREACH_STATUSES} styles={STATUS_STYLE} label={`Status for ${o.person}`} onChange={(s) => quick(o, setStatus(o, s, today))} />
                   </li>
                 ))}
               </ul>

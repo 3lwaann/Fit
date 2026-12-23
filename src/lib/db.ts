@@ -4,6 +4,7 @@ import { supabase } from "./supabase";
 import type { AnalysisReport, SavedAnalysis } from "./types";
 import { jobKey, type Job, type JobInput } from "./tracker";
 import type { Outreach, OutreachInput } from "./outreach";
+import { fromRow, toRow, type Master, type MasterInput, type MasterRow } from "./masters";
 import { emptyBank, normalizeBank, type BankUsed, type MasterProfile } from "./bank";
 
 /** Throw on a database error, else return the data. */
@@ -224,6 +225,51 @@ export async function updateOutreach(id: string, o: OutreachInput): Promise<Outr
 
 export async function deleteOutreach(id: string) {
   outreachCheck(await supabase.from("outreach").delete().eq("id", id));
+}
+
+// ─── Masters applications ───────────────────────────────────────────────────
+// Needs the "masters" table from supabase/schema.sql. Until it exists, the page shows how to add it.
+
+export class MastersSetupError extends Error {
+  constructor() {
+    super("The masters table is not set up yet.");
+  }
+}
+
+/** The one-time SQL that creates the masters table. Same as in supabase/schema.sql. */
+export const MASTERS_SQL = `create table if not exists public.masters (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null default auth.uid() references auth.users on delete cascade,
+  university  text not null default '',
+  program     text not null default '',
+  status      text not null default 'Shortlisted',
+  deadline    date,
+  details     jsonb not null default '{}'::jsonb,
+  created_at  timestamptz not null default now()
+);
+alter table public.masters enable row level security;
+drop policy if exists "own masters" on public.masters;
+create policy "own masters" on public.masters for all using (auth.uid() = user_id) with check (auth.uid() = user_id);`;
+
+function mastersCheck<T>(res: { data: T | null; error: { message: string } | null }): T {
+  if (res.error && /masters/i.test(res.error.message) && /(schema cache|does not exist|not find)/i.test(res.error.message)) throw new MastersSetupError();
+  return check(res);
+}
+
+export async function listMasters(): Promise<Master[]> {
+  return mastersCheck<MasterRow[]>(await supabase.from("masters").select("*").order("created_at", { ascending: false })).map(fromRow);
+}
+
+export async function addMaster(m: MasterInput): Promise<Master> {
+  return fromRow(mastersCheck<MasterRow>(await supabase.from("masters").insert(toRow(m)).select("*").single()));
+}
+
+export async function updateMaster(id: string, m: MasterInput): Promise<Master> {
+  return fromRow(mastersCheck<MasterRow>(await supabase.from("masters").update(toRow(m)).eq("id", id).select("*").single()));
+}
+
+export async function deleteMaster(id: string) {
+  mastersCheck(await supabase.from("masters").delete().eq("id", id));
 }
 
 // ─── Original resume file (PDF) ─────────────────────────────────────────────
