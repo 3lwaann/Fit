@@ -160,7 +160,7 @@ export function Modal({
         onClick={onClose}
       />
       <div
-        className={`relative max-h-[88vh] w-full animate-sheet-up overflow-y-auto rounded-t-2xl bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-lift sm:animate-pop-in sm:rounded-2xl sm:p-6 ${
+        className={`relative flex max-h-[88vh] w-full animate-sheet-up flex-col overflow-hidden rounded-t-2xl bg-white shadow-lift sm:animate-pop-in sm:rounded-2xl ${
           wide ? "sm:max-w-2xl" : "sm:max-w-md"
         }`}
         style={{
@@ -169,7 +169,7 @@ export function Modal({
         }}
       >
         <div
-          className="-mx-4 -mt-4 mb-1 flex cursor-grab touch-none justify-center pb-2 pt-3 sm:hidden"
+          className="flex shrink-0 cursor-grab touch-none justify-center pb-2 pt-3 sm:hidden"
           onPointerDown={onDown}
           onPointerMove={onMove}
           onPointerUp={onUp}
@@ -178,13 +178,14 @@ export function Modal({
         >
           <div className="h-1 w-10 rounded-full bg-slate-300" />
         </div>
-        <div className="mb-3 flex items-center justify-between gap-3 sm:mb-5">
+        <div className="flex shrink-0 items-center justify-between gap-3 px-4 pb-3 pt-1 sm:px-6 sm:pb-4 sm:pt-5">
           <h2 className="truncate text-xl font-semibold tracking-[-0.02em] text-slate-900 sm:text-lg">{title}</h2>
           <button className="btn-ghost tap -mr-2" onClick={onClose} aria-label="Close">
             <X className="h-5 w-5" />
           </button>
         </div>
-        {children}
+        {/* Only this part scrolls, so the title and close button stay, and the scrollbar stays off the round corners. */}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-1 sm:mb-4 sm:px-6 sm:pb-2">{children}</div>
       </div>
     </div>,
     document.body,
