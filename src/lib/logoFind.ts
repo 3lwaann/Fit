@@ -31,13 +31,13 @@ export function pngWidth(buf: Uint8Array): number | null {
 }
 
 /** Download an image and return it as a data URL (small images only). */
-export async function imageAsDataUrl(url: string, minPngWidth = 0): Promise<string | null> {
+export async function imageAsDataUrl(url: string, minPngWidth = 0, maxBytes = 150_000): Promise<string | null> {
   const res = await get(url);
   if (!res) return null;
   const type = res.headers.get("content-type")?.split(";")[0] ?? "";
   if (!type.startsWith("image/")) return null;
   const buf = new Uint8Array(await res.arrayBuffer());
-  if (buf.length < 100 || buf.length > 150_000) return null;
+  if (buf.length < 100 || buf.length > maxBytes) return null;
   const w = pngWidth(buf);
   if (minPngWidth && w !== null && w < minPngWidth) return null;
   return `data:${type};base64,${Buffer.from(buf).toString("base64")}`;

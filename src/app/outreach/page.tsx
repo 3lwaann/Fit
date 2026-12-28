@@ -18,7 +18,7 @@ import {
   type OutreachInput,
   type OutreachStatus,
 } from "@/lib/outreach";
-import { findProfileUrl, readProfile } from "@/lib/profilePaste";
+import { findProfileUrl, fitsSlug, readProfile } from "@/lib/profilePaste";
 import type { PersonResult } from "@/lib/personFind";
 import { findPhotos, shrinkPhoto } from "@/lib/personPhoto";
 import { EmptyState, Modal, PageHeader, Spinner, useToast } from "@/components/ui";
@@ -152,11 +152,18 @@ function OutreachForm({
     setChoices([]);
   };
   /** Through our server first. If LinkedIn turns that away, straight from this browser. */
-  const fetchPhoto = (url: string) =>
-    takePhoto(async () => {
-      const r = await post<{ photo: string | null }>("/api/photo", { url }).catch(() => null);
-      return r?.photo ?? url;
-    });
+  const load = async (url: string) => (await post<{ photo: string | null }>("/api/photo", { url }).catch(() => null))?.photo ?? url;
+  /** Unsure whose is whose: shows the ones that really load, to pick from. */
+  const offerPhotos = async (urls: string[]) => {
+    const turn = ++photoTurn.current;
+    setPhotoState("getting");
+    const tooLong = new Promise<string>((done) => setTimeout(() => done(""), 8_000));
+    const all = await Promise.all(urls.map((u) => Promise.race([load(u).then((src) => shrinkPhoto(src)), tooLong]).catch(() => "")));
+    if (turn !== photoTurn.current || asked.current === null) return;
+    const good = all.filter(Boolean);
+    setChoices(good);
+    setPhotoState(good.length ? "" : "failed");
+  };
 
   /** Takes a link. What came from the link before it goes, so two people never mix. */
   const takeLink = (url: string) => {
@@ -180,7 +187,7 @@ function OutreachForm({
   };
   /** Fills in what a copied profile says. True when it was one. */
   const fill = (text: string, html = "") => {
-    const p = readProfile(text, html);
+    const p = readProfile(text, html, value.profile_url);
     if (!p) return false;
     asked.current = p.profile_url || value.profile_url;
     setLooking(false);
@@ -188,11 +195,13 @@ function OutreachForm({
     onChange({ ...value, person: p.person, headline: p.headline || value.headline, company: p.company || value.company, profile_url: p.profile_url || value.profile_url, ...(value.photo && p.person !== value.person ? { photo: "" } : {}) });
     dropPhoto();
     const pics = findPhotos(html, p.person);
-    if (pics.url) fetchPhoto(pics.url);
-    else if (pics.options.length) setChoices(pics.options);
+    if (pics.url) takePhoto(() => load(pics.url));
+    else if (pics.options.length) offerPhotos(pics.options);
     else if (!value.photo || p.person !== value.person) setPhotoState("missing");
     const got = [p.person && "name", p.headline && "role", p.company && "company", p.profile_url && "link"].filter(Boolean);
     setFound(`Filled in ${got.length > 1 ? `${got.slice(0, -1).join(", ")} and ${got[got.length - 1]}` : got[0]}. Have a quick look.`);
+    const slug = (p.profile_url || value.profile_url).match(/\/in\/([^/?#]+)/)?.[1] ?? "";
+    if (nameFromProfileUrl(`linkedin.com/in/${slug}`) && !fitsSlug(p.person, slug)) setFound(`This reads as ${p.person}, but the link is for ${nameFromProfileUrl(`linkedin.com/in/${slug}`)}. Check that it is the right person.`);
     return true;
   };
   const base = value.follow_up && value.follow_up >= todayFn() ? value.follow_up : todayFn();
@@ -261,9 +270,12 @@ function OutreachForm({
             Which one is their photo?
             <div className="mt-1.5 flex flex-wrap items-center gap-2">
               {choices.map((url, i) => (
-                <button key={url} type="button" aria-label={`Photo ${i + 1}`} className="rounded-full ring-brand-400 ring-offset-2 transition hover:ring-2 focus-visible:ring-2" onClick={() => fetchPhoto(url)}>
+                <button key={url} type="button" aria-label={`Photo ${i + 1}`} className="rounded-full ring-brand-400 ring-offset-2 transition hover:ring-2 focus-visible:ring-2" onClick={() => {
+                  set("photo", url);
+                  setChoices([]);
+                }}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={url} alt="" referrerPolicy="no-referrer" className="h-11 w-11 rounded-full bg-brand-50 object-cover" />
+                  <img src={url} alt="" className="h-11 w-11 rounded-full bg-brand-50 object-cover" />
                 </button>
               ))}
               <button type="button" className="btn-ghost px-2 py-1 text-xs" onClick={() => setChoices([])}>None of these</button>
