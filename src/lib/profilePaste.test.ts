@@ -1,5 +1,5 @@
 // Tests for reading a copied LinkedIn profile. All people are made up.
-import { findProfileUrl, readProfile, splitHeadline } from "./profilePaste";
+import { findProfileUrl, fitsSlug, readProfile, splitHeadline } from "./profilePaste";
 
 let failed = 0;
 let passed = 0;
@@ -77,6 +77,32 @@ eq("only someone else's link is ignored", readProfile(TOP, '<a href="https://www
 eq("not a profile", [brief("https://www.linkedin.com/in/dana-li/"), brief("Hello"), brief("")], [null, null, null]);
 eq("ordinary text is left alone", [brief("just some\nrandom words 12"), brief("Hi Dana\nThanks for connecting\nHope you are well")], [null, null]);
 eq("name and headline alone", brief("Sara Ali\nHR Specialist at Initech"), ["Sara Ali", "HR Specialist", "Initech"]);
+// A page without "2nd" by the name, your own name on top, and other people in the sidebar.
+const BUSY = `Test User
+Home
+My Network
+Ali Ezbayel
+Ali Ezbayel
+Product Manager at Globex
+Globex
+Riyadh, Saudi Arabia
+Contact info
+500+ connections
+Message
+Experience
+Senior Product Manager
+Globex · Full-time
+Jan 2024 - Present · 3 yrs
+More profiles for you
+Omar Khan
+· 3rd+
+Business Analyst at Initech
+Connect`;
+eq("sidebar people are not the profile", brief(BUSY), ["Ali Ezbayel", "Senior Product Manager", "Globex"]);
+eq("the link on the form points to the name", readProfile(BUSY.replace("Ali Ezbayel\n", ""), "", "https://www.linkedin.com/in/ali-ezbayel/")!.person, "Ali Ezbayel");
+const own = readProfile(BUSY, '<a href="https://www.linkedin.com/in/omar-khan/">x</a><a href="/in/ali-ezbayel/overlay/contact-info/">x</a>', "https://www.linkedin.com/in/omar-khan/")!;
+eq("the page's own link beats an old one on the form", [own.person, own.profile_url], ["Ali Ezbayel", "https://www.linkedin.com/in/ali-ezbayel/"]);
+eq("names and links", [fitsSlug("Ali M. Ezbayel", "ali-ezbayel-7a3"), fitsSlug("Ali Ezbayel", "aliezbayel"), fitsSlug("Ahmad Ali", "ali-ezbayel"), fitsSlug("Ali", "ali-ezbayel")], [true, true, false, false]);
 eq("link is cleaned", findProfileUrl("https://bh.linkedin.com/in/dana-li?utm_source=share"), "https://www.linkedin.com/in/dana-li/");
 eq("headlines", ["Recruiter @Acme", "Data Analyst | SQL", "Head of Talent, MENA at Acme, Inc.", "Creating great teams"].map((h) => Object.values(splitHeadline(h))), [["Recruiter", "Acme"], ["Data Analyst", ""], ["Head of Talent, MENA", "Acme, Inc"], ["Creating great teams", ""]]);
 

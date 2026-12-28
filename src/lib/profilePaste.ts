@@ -11,7 +11,7 @@ export interface PastedProfile {
 const DEGREE = /(?:^|\s*[·•]\s*|\s)(?:1st|2nd|3rd\+?)(?:\s+degree connection)?\s*$/i;
 const PRONOUNS = /^\(?\s*(?:she|he|they|ze)\s*\/\s*\p{L}+(?:\s*\/\s*\p{L}+)?\s*\)?$/iu;
 const NOISE =
-  /^(?:skip to .*|home|my network|jobs|messaging|notifications?|\d+ (?:new )?notifications?.*|me|for business|try premium.*|premium|search|message|follow(?:ing)?|connect|pending|more|contact info|open to|visit my .*|verified|add verification badge|background image|cover photo|.*profile (?:photo|picture).*|view .*|status is .*|.*mutual connections?.*|[\d,.+]+[km]? (?:connections?|followers?).*|(?:provides|highlights|resources|enhance profile).*|·|•)$/i;
+  /^(?:skip to .*|home|my network|jobs|messaging|notifications?|\d+ (?:new )?notifications?.*|me|for business|close jump menu|new feed updates.*|keyboard shortcuts|sales nav.*|learning|try premium.*|premium|search|message|follow(?:ing)?|connect|pending|more|contact info|open to|visit my .*|verified|add verification badge|background image|cover photo|.*profile (?:photo|picture).*|view .*|status is .*|.*mutual connections?.*|[\d,.+]+[km]? (?:connections?|followers?).*|(?:provides|highlights|resources|enhance profile).*|·|•)$/i;
 const JOB_TYPE = /\b(?:full-time|part-time|contract|internship|freelance|self-employed|temporary|apprenticeship|seasonal|trainee)\b/i;
 const LENGTH = /\b\d+\s*(?:yrs?|mos?|years?|months?)\b/i;
 const DATES = /\b(?:19|20)\d{2}\b\s*[-–—]\s*(?:present|now|\p{L}*\.?\s*(?:19|20)\d{2})/iu;
@@ -52,8 +52,60 @@ export function findProfileUrl(text: string): string {
   return m ? `https://www.linkedin.com/in/${m[1]}/` : "";
 }
 
-/** Reads pasted profile text. Returns null when it doesn't look like a profile. */
-export function readProfile(text: string, html = ""): PastedProfile | null {
+const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+const wordsOf = (s: string) => plain(s).split(/[^\p{L}]+/u).filter(Boolean);
+const slugOf = (url: string) => {
+  const raw = url.match(/\/in\/([^/?#\s"'<>]+)/i)?.[1] ?? "";
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+};
+
+/** Whose page it is: only the owner's link leads to parts like "contact info" and "details". */
+function pageSlug(html: string): string {
+  const count = new Map<string, number>();
+  for (const m of Array.from(html.matchAll(/\/in\/([^/?#\s"'<>]+)\/(?:overlay|details|recent-activity)\b/gi))) count.set(m[1], (count.get(m[1]) ?? 0) + 1);
+  const best = Array.from(count.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
+  return slugOf(`/in/${best}`);
+}
+
+/** Whether a name fits a link: "Ali M. Ezbayel" fits ali-ezbayel, ali-ezbayel-7a3 and aliezbayel. */
+export function fitsSlug(name: string, slug: string): boolean {
+  if (/^ACoA[\w-]{20,}$/.test(slug)) return false;
+  const n = wordsOf(name);
+  const s = plain(slug).split(/[-_.]+/).filter((w) => w && !/\d/.test(w));
+  if (!n.length || !s.length) return false;
+  if (n.join("") === s.join("")) return true;
+  return n.length > 1 && s.length > 1 && (s.every((w) => n.includes(w)) || n.every((w) => s.includes(w)));
+}
+
+/** Which line holds the name. A page also lists you and "people you may know", so the clues go from sure to less sure. */
+function nameLine(lines: string[], raw: string[], isBadge: (l: string | undefined) => boolean, slug: string): number {
+  const names = (l: string) => !isBadge(l) && isName(cleanName(l));
+  if (slug) {
+    const at = lines.findIndex((l) => !isBadge(l) && l.length < 80 && fitsSlug(cleanName(l), slug));
+    if (at >= 0) return at;
+  }
+  // The name is above "Contact info", or above the first section. Other people come after.
+  const contact = lines.findIndex((l) => /\bcontact info$/i.test(l));
+  const section = lines.findIndex((l) => /^(?:about|activity|experience|featured|education|highlights)$/i.test(l));
+  const end = contact >= 0 ? contact : section >= 0 ? section : lines.length;
+  const top = lines.slice(0, end);
+  // Next to "2nd" or "She/Her".
+  const badge = top.findIndex((l, i) => !isBadge(l) && cleanName(l) && ((DEGREE.test(l) && l.length < 80) || isBadge(top[i + 1])));
+  if (badge >= 0) return badge;
+  // Written twice: once for the photo, once as the title.
+  const twice = top.findIndex((l) => names(l) && raw.filter((o) => cleanName(o) === cleanName(l)).length > 1);
+  const at = twice >= 0 ? twice : top.findIndex(names);
+  // Ordinary text can start with something like a name, so it also has to look like a profile.
+  return at >= 0 && (contact >= 0 || currentJob(lines) || splitHeadline(lines[at + 1] ?? "").company) ? at : -1;
+}
+
+/** Reads pasted profile text. Returns null when it doesn't look like a profile.
+ *  hintUrl is the link already on the form, which tells whose page to expect. */
+export function readProfile(text: string, html = "", hintUrl = ""): PastedProfile | null {
   // A page title, as in search results: "Dana Li - Talent Partner - Acme | LinkedIn"
   const title = squash(text).match(/^(.+?)\s+[-–—]\s+(.+?)(?:\s+[-–—]\s+(.+?))?\s*\|\s*LinkedIn$/i);
   if (title && isName(cleanName(title[1]))) {
@@ -63,16 +115,9 @@ export function readProfile(text: string, html = ""): PastedProfile | null {
 
   const raw = text.split(/\r?\n/).map(squash).filter(Boolean);
   const isBadge = (l: string | undefined) => Boolean(l) && (PRONOUNS.test(l!) || squash(l!.replace(DEGREE, "")) === "");
-  const lines = raw.filter((l, i) => !NOISE.test(l) && l !== raw[i - 1]);
+  const lines = raw.filter((l, i) => (/^contact info$/i.test(l) || !NOISE.test(l)) && l !== raw[i - 1]);
   if (lines.length < 2) return null;
-  // The line next to "2nd" or "She/Her" is the name. Without those, the first line that reads like one.
-  let at = lines.findIndex((l, i) => !isBadge(l) && cleanName(l) && ((DEGREE.test(l) && l.length < 80) || isBadge(lines[i + 1])));
-  if (at < 0) {
-    at = lines.findIndex((l) => isName(cleanName(l)));
-    // Ordinary text can start with something like a name, so it also has to look like a profile.
-    const sure = raw.some((l) => /\bcontact info$/i.test(l)) || currentJob(lines) || splitHeadline(lines[at + 1] ?? "").company;
-    if (!sure) return null;
-  }
+  const at = nameLine(lines, raw, isBadge, pageSlug(html) || slugOf(hintUrl));
   if (at < 0) return null;
   const person = cleanName(lines[at]);
 
@@ -89,7 +134,7 @@ export function readProfile(text: string, html = ""): PastedProfile | null {
 
   // Copied text carries its links along. Only trust one that belongs to this person.
   const links = Array.from(`${text} ${html}`.matchAll(/linkedin\.com\/in\/[^/?#\s"'<>]+/gi), (m) => m[0]);
-  const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-  const own = links.find((l) => plain(l.split("/in/")[1]).includes(plain(person.split(" ")[0])));
+  const page = pageSlug(html);
+  const own = page ? `linkedin.com/in/${page}` : links.find((l) => plain(l.split("/in/")[1]).includes(plain(person.split(" ")[0])));
   return { person, headline: role, company, profile_url: own ? findProfileUrl(own) : "" };
 }
