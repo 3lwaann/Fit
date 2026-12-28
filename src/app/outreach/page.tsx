@@ -20,7 +20,7 @@ import {
 } from "@/lib/outreach";
 import { findProfileUrl, readProfile } from "@/lib/profilePaste";
 import type { PersonResult } from "@/lib/personFind";
-import { findPhotoUrl, shrinkPhoto } from "@/lib/personPhoto";
+import { findPhotos, shrinkPhoto } from "@/lib/personPhoto";
 import { EmptyState, Modal, PageHeader, Spinner, useToast } from "@/components/ui";
 import { SetupTable } from "@/components/SetupTable";
 import { DatePicker } from "@/components/DatePicker";
@@ -132,12 +132,14 @@ function OutreachForm({
     onChange({ ...now, headline: now.headline || r.role, company: now.company || r.company });
     setMatch(r);
   };
-  const [photoState, setPhotoState] = useState<"" | "getting" | "failed">("");
+  const [photoState, setPhotoState] = useState<"" | "getting" | "failed" | "missing">("");
+  const [choices, setChoices] = useState<string[]>([]);
   const photoTurn = useRef(0);
   /** Gets a picture ready and puts it on the form, unless another person was pasted meanwhile. */
   const takePhoto = async (get: () => Promise<string | null>) => {
     const turn = ++photoTurn.current;
     setPhotoState("getting");
+    setChoices([]);
     const tooLong = new Promise<null>((done) => setTimeout(() => done(null), 8_000));
     const photo = await Promise.race([get().then((src) => (src ? shrinkPhoto(src) : null)), tooLong]).catch(() => null);
     if (turn !== photoTurn.current || asked.current === null) return;
@@ -147,7 +149,14 @@ function OutreachForm({
   const dropPhoto = () => {
     photoTurn.current++;
     setPhotoState("");
+    setChoices([]);
   };
+  /** Through our server first. If LinkedIn turns that away, straight from this browser. */
+  const fetchPhoto = (url: string) =>
+    takePhoto(async () => {
+      const r = await post<{ photo: string | null }>("/api/photo", { url }).catch(() => null);
+      return r?.photo ?? url;
+    });
 
   /** Takes a link. What came from the link before it goes, so two people never mix. */
   const takeLink = (url: string) => {
@@ -178,8 +187,10 @@ function OutreachForm({
     setMatch(null);
     onChange({ ...value, person: p.person, headline: p.headline || value.headline, company: p.company || value.company, profile_url: p.profile_url || value.profile_url, ...(value.photo && p.person !== value.person ? { photo: "" } : {}) });
     dropPhoto();
-    const url = findPhotoUrl(html, p.person);
-    if (url) takePhoto(async () => (await post<{ photo: string | null }>("/api/photo", { url })).photo);
+    const pics = findPhotos(html, p.person);
+    if (pics.url) fetchPhoto(pics.url);
+    else if (pics.options.length) setChoices(pics.options);
+    else if (!value.photo || p.person !== value.person) setPhotoState("missing");
     const got = [p.person && "name", p.headline && "role", p.company && "company", p.profile_url && "link"].filter(Boolean);
     setFound(`Filled in ${got.length > 1 ? `${got.slice(0, -1).join(", ")} and ${got[got.length - 1]}` : got[0]}. Have a quick look.`);
     return true;
@@ -245,12 +256,26 @@ function OutreachForm({
             </a>
           )}
         </p>
-        {(value.photo || photoState) && (
+        {choices.length > 0 && (
+          <div className="mt-2 text-xs text-slate-500">
+            Which one is their photo?
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              {choices.map((url, i) => (
+                <button key={url} type="button" aria-label={`Photo ${i + 1}`} className="rounded-full ring-brand-400 ring-offset-2 transition hover:ring-2 focus-visible:ring-2" onClick={() => fetchPhoto(url)}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={url} alt="" referrerPolicy="no-referrer" className="h-11 w-11 rounded-full bg-brand-50 object-cover" />
+                </button>
+              ))}
+              <button type="button" className="btn-ghost px-2 py-1 text-xs" onClick={() => setChoices([])}>None of these</button>
+            </div>
+          </div>
+        )}
+        {!choices.length && (value.photo || photoState) && (
           <div className="mt-2 flex items-center gap-2 text-xs text-slate-500" aria-live="polite">
             {photoState === "getting" ? (
               <><Spinner /> Getting their photo</>
-            ) : photoState === "failed" ? (
-              "Couldn't get their photo. On their profile, right-click it, choose Copy image, and paste in the box above."
+            ) : photoState ? (
+              `${photoState === "failed" ? "LinkedIn didn't let the photo load" : "There was no photo in what you copied"}. On their profile, right-click the photo, choose Copy image, and paste it in the box above.`
             ) : (
               <>
                 <Face o={value} /> Photo added

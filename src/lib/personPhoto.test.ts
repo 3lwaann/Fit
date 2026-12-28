@@ -1,5 +1,7 @@
 // Tests for finding someone's photo in a copied page. All people are made up.
-import { findPhotoUrl, isProfilePhoto } from "./personPhoto";
+import { findPhotos, isProfilePhoto } from "./personPhoto";
+
+const findPhotoUrl = (html: string, person: string) => findPhotos(html, person).url;
 
 let failed = 0;
 let passed = 0;
@@ -21,6 +23,10 @@ eq("no names: the only big one", findPhotoUrl(img(pic("me")) + img(pic("dana", 4
 eq("no names: two big ones is unsure", findPhotoUrl(img(pic("a", 400)) + img(pic("b", 400)), "Dana Li"), "");
 eq("someone else's big photo is not used", findPhotoUrl(img(pic("omar", 400), "Omar Khan"), "Dana Li"), "");
 eq("part of a longer name is not a match", findPhotoUrl(img(pic("x", 400), "Dana Lincoln"), "Dana Li"), "");
+eq("same photo in two sizes is one photo", findPhotoUrl(img(pic("dana", 200)) + img(pic("dana", 400)), "Dana Li"), pic("dana", 400));
+eq("a label without a name counts as none", findPhotoUrl(img(pic("me")) + img(pic("dana", 400), "Profile photo"), "Dana Li"), pic("dana", 400));
+eq("middle name in the label", findPhotoUrl(img(pic("d", 100), "Dana M. Li"), "Dana Li"), pic("d"));
+eq("unsure offers a choice, biggest first", findPhotos(img(pic("a", 100), "Omar Khan") + img(pic("b", 400)) + img(pic("c", 400)), "Dana Li"), { url: "", options: [pic("b", 400), pic("c", 400), pic("a")] });
 eq("banners and other sites", findPhotoUrl(`<img src="https://media.licdn.com/dms/image/x/profile-displaybackgroundimage-shrink_400_400/0" alt="Dana Li"><img src="https://evil.com/profile-displayphoto_400_400" alt="Dana Li">`, "Dana Li"), "");
 eq("no page copied", findPhotoUrl("", "Dana Li"), "");
 eq("only LinkedIn's image server", ["http://media.licdn.com/profile-displayphoto", "https://media.licdn.com.evil.com/profile-displayphoto", "https://x@media.licdn.com/profile-displayphoto", "https://media.licdn.com:8080/profile-displayphoto", "https://media.licdn.com/dms/other", "nope", pic("ok")].map(isProfilePhoto), [false, false, false, false, false, false, true]);
