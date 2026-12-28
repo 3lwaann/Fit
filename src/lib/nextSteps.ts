@@ -72,13 +72,13 @@ export function nextSteps(jobs: Job[], outreach: Outreach[], today: string, hidd
     const d = dueState(o, today);
     if (d === "none") continue;
     const late = o.follow_up ? daysSince(o.follow_up, today) : 0;
-    add(d === "overdue" ? 0.5 : d === "today" ? 1.5 : 3, {
+    add(d === "overdue" ? 0.5 : 1.5, {
       id: `outreach:${o.id}:${o.follow_up ?? o.date_sent}`,
       kind: "outreach",
       person: o,
       title: o.person || "Someone",
       sub: [o.headline, o.company].filter(Boolean).join(", ") || "LinkedIn",
-      why: d === "overdue" ? `Follow-up ${days(late)} late` : d === "today" ? "Follow up today" : "No reply yet",
+      why: d === "overdue" ? `Follow-up ${days(late)} late` : "Follow up today",
     });
   }
   for (const m of masters) {
