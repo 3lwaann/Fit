@@ -107,6 +107,7 @@ export function nameFromProfileUrl(url: string): string {
   } catch {
     /* keep the raw text */
   }
+  if (/^ACoA[\w-]{20,}$/.test(slug)) return ""; // LinkedIn's internal kind: a code, not a name
   const parts = slug.split("-").filter(Boolean);
   while (parts.length > 1 && /\d/.test(parts[parts.length - 1])) parts.pop();
   if (!parts.length || parts.some((p) => /\d/.test(p))) return "";

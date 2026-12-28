@@ -64,5 +64,7 @@ eq("name from plain slug", nameFromProfileUrl("linkedin.com/in/sara-ali"), "Sara
 eq("name with digits only", nameFromProfileUrl("linkedin.com/in/user12345"), "");
 eq("not a profile link", nameFromProfileUrl("https://acme.com/team"), "");
 
+eq("internal links hold no name", [nameFromProfileUrl("https://www.linkedin.com/in/ACoAABcdEfgHijKlmNopQrsTuvWxyzAbCdEfGh"), nameFromProfileUrl("https://www.linkedin.com/in/ACoAAB1cdEfgHij2KlmNopQrs-TuvWxyzAbCd")], ["", ""]);
+
 console.log(`${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);
