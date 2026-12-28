@@ -70,8 +70,10 @@ create table if not exists public.outreach (
   follow_up   date,
   message     text not null default '',
   notes       text not null default '',
+  photo       text not null default '',
   created_at  timestamptz not null default now()
 );
+alter table public.outreach add column if not exists photo text not null default '';
 create index if not exists outreach_user_idx on public.outreach (user_id, date_sent desc);
 alter table public.outreach enable row level security;
 drop policy if exists "own outreach" on public.outreach;
