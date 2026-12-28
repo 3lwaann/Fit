@@ -29,6 +29,25 @@ import { TrackerSkeleton } from "@/components/tracker/Skeleton";
 import { FOLLOW_STYLE, short, when } from "@/components/tracker/shared";
 import { today as todayFn } from "@/components/JobForm";
 
+const COPY_HINT = "A link only gives the name. For their role and company, open their profile, press Ctrl+A, then Ctrl+C, and paste here.";
+
+// Google refused the web search. Leave it a day before trying again, so nobody waits for nothing.
+const SEARCH_OFF = "outreach-search-off";
+const searchIsOff = () => {
+  try {
+    return Date.now() < Number(localStorage.getItem(SEARCH_OFF));
+  } catch {
+    return false;
+  }
+};
+const markSearchOff = () => {
+  try {
+    localStorage.setItem(SEARCH_OFF, String(Date.now() + 86_400_000));
+  } catch {
+    /* private window: it just tries again next time */
+  }
+};
+
 const STATUS_STYLE: Record<OutreachStatus, string> = {
   "To send": "bg-white text-slate-500 ring-1 ring-slate-200",
   Sent: "bg-brand-50 text-brand-600",
@@ -85,20 +104,16 @@ function OutreachForm({
     if (!findProfileUrl(url) || !name || url === asked.current || (headline && company)) return;
     asked.current = url;
     setMatch(null);
+    if (searchIsOff()) return setFound(COPY_HINT);
     setFound(null);
     setLooking(true);
     const r = await post<PersonResult>("/api/person", { url, name }).catch(() => null);
     if (asked.current !== url) return; // closed, or another person by now
     setLooking(false);
     const now = latest.current;
+    if (r?.status === "off") markSearchOff();
     if (r?.status !== "found") {
-      return setFound(
-        r?.status === "off"
-          ? "Google didn't allow the web search. Your Gemini plan may not include it. Copy their profile and paste it here instead."
-          : r
-            ? "The web search found no clear match. Copy their profile and paste it here instead."
-            : "The web search didn't work this time. Copy their profile and paste it here instead.",
-      );
+      return setFound(r?.status === "off" ? COPY_HINT : `${r ? "The web search found no clear match" : "The web search didn't work this time"}. Copy their profile and paste it here instead.`);
     }
     onChange({ ...now, headline: now.headline || r.role, company: now.company || r.company });
     setMatch(r);
@@ -118,6 +133,7 @@ function OutreachForm({
     }
     next.person ||= nameFromProfileUrl(url);
     onChange(next);
+    if (findProfileUrl(url) && !next.person) return setFound("This kind of link has no name in it. Open their profile, press Ctrl+A, then Ctrl+C, and paste here. The link is kept.");
     look(next);
   };
   /** Fills in what a copied profile says. True when it was one. */
@@ -177,7 +193,12 @@ function OutreachForm({
               ))}
             </>
           ) : (
-            found ?? "Most reliable: on their profile press Ctrl+A, then Ctrl+C, and paste here. With a link alone, a web search suggests their role and company."
+            found ?? "On their profile press Ctrl+A, then Ctrl+C, and paste here. That fills in their name, role and company."
+          )}
+          {!looking && findProfileUrl(value.profile_url) && !(value.person && value.headline && value.company) && (
+            <a href={cleanProfileUrl(value.profile_url)} target="_blank" rel="noreferrer" className="ml-1.5 inline-flex items-center gap-1 font-semibold text-brand-600 hover:underline">
+              Open profile <ExternalLink className="h-3 w-3" aria-hidden />
+            </a>
           )}
         </p>
         {/* Google's own markup, kept in a frame that can't run scripts or touch this page. */}
