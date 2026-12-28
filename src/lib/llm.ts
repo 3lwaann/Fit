@@ -245,6 +245,34 @@ export async function callText(opts: {
   return { data: (resp.text ?? "").trim(), usage: usageFrom(resp) };
 }
 
+export interface SearchReply {
+  text: string;
+  /** Pages the answer came from. Empty when the model answered without searching. */
+  sources: { title: string; uri: string }[];
+  /** Google's own search links. Its terms ask for these to be shown next to the answer. */
+  suggestions: string;
+}
+
+/** Ask Gemini with Google Search switched on. Someone is waiting, so it never sits out a rate limit. */
+export async function callWithSearch(opts: { system: string; user: string }): Promise<SearchReply> {
+  const ai = getClient();
+  const resp = await runWithGeminiRetry(
+    () =>
+      ai.models.generateContent({
+        model: MODEL,
+        contents: opts.user,
+        config: { systemInstruction: opts.system, temperature: 0, maxOutputTokens: 4096, tools: [{ googleSearch: {} }], httpOptions: { timeout: 20_000 } },
+      }),
+    { maxFastRetries: 1, max429Retries: 0 },
+  );
+  const g = resp.candidates?.[0]?.groundingMetadata;
+  return {
+    text: (resp.text ?? "").trim(),
+    sources: (g?.groundingChunks ?? []).flatMap((c) => (c.web?.uri?.startsWith("https://") ? [{ title: c.web.title || "Source", uri: c.web.uri }] : [])),
+    suggestions: g?.searchEntryPoint?.renderedContent ?? "",
+  };
+}
+
 export function mergeUsage(parts: UsageInfo[]): UsageInfo {
   const inputTokens = parts.reduce((a, p) => a + p.inputTokens, 0);
   const outputTokens = parts.reduce((a, p) => a + p.outputTokens, 0);
