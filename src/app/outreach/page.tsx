@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CalendarClock, ExternalLink, MessageSquare, Pencil, Plus, Search, Trash2, X } from "lucide-react";
-import { OUTREACH_SQL, OutreachSetupError, addOutreach, deleteOutreach, listJobs, listOutreach, updateOutreach } from "@/lib/db";
+import { OUTREACH_SQL, OutreachSetupError, addOutreach, deleteOutreach, listJobs, listOutreach, post, updateOutreach } from "@/lib/db";
 import { followUp, addDays } from "@/lib/board";
 import {
   EMPTY_OUTREACH,
@@ -19,6 +19,7 @@ import {
   type OutreachStatus,
 } from "@/lib/outreach";
 import { findProfileUrl, readProfile } from "@/lib/profilePaste";
+import type { PersonResult } from "@/lib/personFind";
 import { EmptyState, Modal, PageHeader, Spinner, useToast } from "@/components/ui";
 import { SetupTable } from "@/components/SetupTable";
 import { DatePicker } from "@/components/DatePicker";
@@ -68,10 +69,64 @@ function OutreachForm({
 }) {
   const set = <K extends keyof OutreachInput>(k: K, v: OutreachInput[K]) => onChange({ ...value, [k]: v });
   const [found, setFound] = useState<string | null>(null);
+  const [looking, setLooking] = useState(false);
+  const [match, setMatch] = useState<Extract<PersonResult, { status: "found" }> | null>(null);
+  const latest = useRef(value);
+  latest.current = value;
+  // The link last searched, so leaving the box doesn't search again. Null once the form is closed.
+  const asked = useRef<string | null>(cleanProfileUrl(value.profile_url));
+  useEffect(() => {
+    asked.current ??= "";
+    return () => void (asked.current = null);
+  }, []);
+
+  /** Suggests a role and company from a web search, for a link on its own. Only fills empty boxes. */
+  const look = async ({ profile_url: url, person: name, headline, company }: OutreachInput) => {
+    if (!findProfileUrl(url) || !name || url === asked.current || (headline && company)) return;
+    asked.current = url;
+    setMatch(null);
+    setFound(null);
+    setLooking(true);
+    const r = await post<PersonResult>("/api/person", { url, name }).catch(() => null);
+    if (asked.current !== url) return; // closed, or another person by now
+    setLooking(false);
+    const now = latest.current;
+    if (r?.status !== "found") {
+      return setFound(
+        r?.status === "off"
+          ? "Google didn't allow the web search. Your Gemini plan may not include it. Copy their profile and paste it here instead."
+          : r
+            ? "The web search found no clear match. Copy their profile and paste it here instead."
+            : "The web search didn't work this time. Copy their profile and paste it here instead.",
+      );
+    }
+    onChange({ ...now, headline: now.headline || r.role, company: now.company || r.company });
+    setMatch(r);
+  };
+  /** Takes a link. What came from the link before it goes, so two people never mix. */
+  const takeLink = (url: string) => {
+    const before = asked.current;
+    const next = { ...value, profile_url: url };
+    if (before && url !== before) {
+      if (value.person === nameFromProfileUrl(before)) next.person = "";
+      if (match && value.headline === match.role) next.headline = "";
+      if (match && value.company === match.company) next.company = "";
+      asked.current = "";
+      setLooking(false);
+      setMatch(null);
+      setFound(null);
+    }
+    next.person ||= nameFromProfileUrl(url);
+    onChange(next);
+    look(next);
+  };
   /** Fills in what a copied profile says. True when it was one. */
   const fill = (text: string, html = "") => {
     const p = readProfile(text, html);
     if (!p) return false;
+    asked.current = p.profile_url || value.profile_url;
+    setLooking(false);
+    setMatch(null);
     onChange({ ...value, person: p.person, headline: p.headline || value.headline, company: p.company || value.company, profile_url: p.profile_url || value.profile_url });
     const got = [p.person && "name", p.headline && "role", p.company && "company", p.profile_url && "link"].filter(Boolean);
     setFound(`Filled in ${got.length > 1 ? `${got.slice(0, -1).join(", ")} and ${got[got.length - 1]}` : got[0]}. Have a quick look.`);
@@ -103,20 +158,32 @@ function OutreachForm({
             const url = findProfileUrl(text);
             if (url) {
               e.preventDefault();
-              onChange({ ...value, profile_url: url, person: value.person || nameFromProfileUrl(url) });
+              takeLink(url);
             } else if (/\n/.test(text.trim())) {
               e.preventDefault();
               setFound("That doesn't look like a profile. Copy from their name down to their company.");
             }
           }}
-          onBlur={() => {
-            const url = cleanProfileUrl(value.profile_url);
-            onChange({ ...value, profile_url: url, person: value.person || nameFromProfileUrl(url) });
-          }}
+          onBlur={() => takeLink(cleanProfileUrl(value.profile_url))}
         />
         <p id="o-url-hint" className="mt-1 text-xs text-slate-500" aria-live="polite">
-          {found ?? "Best way: on their profile press Ctrl+A, then Ctrl+C, and paste here. A link alone only gives the name."}
+          {looking ? (
+            <span className="inline-flex items-center gap-1.5"><Spinner /> Searching the web for their role and company</span>
+          ) : match ? (
+            <>
+              {match.exact ? "Suggested from a web search. It can be out of date, so check it." : "Suggested from a web search by name. It may be someone else, so check it."}{" "}
+              {match.sources.map((s) => (
+                <a key={s.uri} href={s.uri} target="_blank" rel="noreferrer" className="mr-2 font-semibold text-brand-600 hover:underline">{s.title}</a>
+              ))}
+            </>
+          ) : (
+            found ?? "Most reliable: on their profile press Ctrl+A, then Ctrl+C, and paste here. With a link alone, a web search suggests their role and company."
+          )}
         </p>
+        {/* Google's own markup, kept in a frame that can't run scripts or touch this page. */}
+        {match?.suggestions && (
+          <iframe title="Google searches used" sandbox="allow-popups allow-popups-to-escape-sandbox" srcDoc={`<base target="_blank">${match.suggestions}`} className="mt-2 h-14 w-full border-0" />
+        )}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
