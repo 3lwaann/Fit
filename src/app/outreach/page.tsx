@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CalendarClock, ExternalLink, MessageSquare, Pencil, Plus, Search, Trash2, X } from "lucide-react";
-import { OUTREACH_SQL, OutreachSetupError, addOutreach, deleteOutreach, listJobs, listOutreach, post, updateOutreach } from "@/lib/db";
+import { OUTREACH_SQL, OutreachSetupError, PHOTO_SQL, addOutreach, deleteOutreach, listJobs, listOutreach, photosAvailable, post, updateOutreach } from "@/lib/db";
 import { followUp, addDays } from "@/lib/board";
 import {
   EMPTY_OUTREACH,
@@ -20,6 +20,7 @@ import {
 } from "@/lib/outreach";
 import { findProfileUrl, readProfile } from "@/lib/profilePaste";
 import type { PersonResult } from "@/lib/personFind";
+import { findPhotoUrl, shrinkPhoto } from "@/lib/personPhoto";
 import { EmptyState, Modal, PageHeader, Spinner, useToast } from "@/components/ui";
 import { SetupTable } from "@/components/SetupTable";
 import { DatePicker } from "@/components/DatePicker";
@@ -28,6 +29,19 @@ import { StatStrip } from "@/components/tracker/InsightsBar";
 import { TrackerSkeleton } from "@/components/tracker/Skeleton";
 import { FOLLOW_STYLE, short, when } from "@/components/tracker/shared";
 import { today as todayFn } from "@/components/JobForm";
+
+/** Their photo, or their first letter when there is none. */
+function Face({ o }: { o: Pick<OutreachInput, "person" | "photo"> }) {
+  if (o.photo?.startsWith("data:image/")) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={o.photo} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />;
+  }
+  return (
+    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-semibold text-brand-600" aria-hidden>
+      {(o.person.trim()[0] ?? "?").toUpperCase()}
+    </span>
+  );
+}
 
 const COPY_HINT = "A link only gives the name. For their role and company, open their profile, press Ctrl+A, then Ctrl+C, and paste here.";
 
@@ -118,6 +132,23 @@ function OutreachForm({
     onChange({ ...now, headline: now.headline || r.role, company: now.company || r.company });
     setMatch(r);
   };
+  const [photoState, setPhotoState] = useState<"" | "getting" | "failed">("");
+  const photoTurn = useRef(0);
+  /** Gets a picture ready and puts it on the form, unless another person was pasted meanwhile. */
+  const takePhoto = async (get: () => Promise<string | null>) => {
+    const turn = ++photoTurn.current;
+    setPhotoState("getting");
+    const tooLong = new Promise<null>((done) => setTimeout(() => done(null), 8_000));
+    const photo = await Promise.race([get().then((src) => (src ? shrinkPhoto(src) : null)), tooLong]).catch(() => null);
+    if (turn !== photoTurn.current || asked.current === null) return;
+    setPhotoState(photo ? "" : "failed");
+    if (photo) onChange({ ...latest.current, photo });
+  };
+  const dropPhoto = () => {
+    photoTurn.current++;
+    setPhotoState("");
+  };
+
   /** Takes a link. What came from the link before it goes, so two people never mix. */
   const takeLink = (url: string) => {
     const before = asked.current;
@@ -126,6 +157,8 @@ function OutreachForm({
       if (value.person === nameFromProfileUrl(before)) next.person = "";
       if (match && value.headline === match.role) next.headline = "";
       if (match && value.company === match.company) next.company = "";
+      if (value.photo) next.photo = "";
+      dropPhoto();
       asked.current = "";
       setLooking(false);
       setMatch(null);
@@ -143,7 +176,10 @@ function OutreachForm({
     asked.current = p.profile_url || value.profile_url;
     setLooking(false);
     setMatch(null);
-    onChange({ ...value, person: p.person, headline: p.headline || value.headline, company: p.company || value.company, profile_url: p.profile_url || value.profile_url });
+    onChange({ ...value, person: p.person, headline: p.headline || value.headline, company: p.company || value.company, profile_url: p.profile_url || value.profile_url, ...(value.photo && p.person !== value.person ? { photo: "" } : {}) });
+    dropPhoto();
+    const url = findPhotoUrl(html, p.person);
+    if (url) takePhoto(async () => (await post<{ photo: string | null }>("/api/photo", { url })).photo);
     const got = [p.person && "name", p.headline && "role", p.company && "company", p.profile_url && "link"].filter(Boolean);
     setFound(`Filled in ${got.length > 1 ? `${got.slice(0, -1).join(", ")} and ${got[got.length - 1]}` : got[0]}. Have a quick look.`);
     return true;
@@ -169,6 +205,14 @@ function OutreachForm({
           onChange={(e) => set("profile_url", e.target.value)}
           onPaste={(e) => {
             const text = e.clipboardData.getData("text/plain");
+            // A picture on its own, from "Copy image".
+            const file = Array.from(e.clipboardData.files).find((f) => f.type.startsWith("image/"));
+            if (file && !text.trim()) {
+              e.preventDefault();
+              const src = URL.createObjectURL(file);
+              takePhoto(async () => src).finally(() => URL.revokeObjectURL(src));
+              return;
+            }
             if (fill(text, e.clipboardData.getData("text/html"))) return e.preventDefault();
             setFound(null);
             const url = findProfileUrl(text);
@@ -201,6 +245,20 @@ function OutreachForm({
             </a>
           )}
         </p>
+        {(value.photo || photoState) && (
+          <div className="mt-2 flex items-center gap-2 text-xs text-slate-500" aria-live="polite">
+            {photoState === "getting" ? (
+              <><Spinner /> Getting their photo</>
+            ) : photoState === "failed" ? (
+              "Couldn't get their photo. On their profile, right-click it, choose Copy image, and paste in the box above."
+            ) : (
+              <>
+                <Face o={value} /> Photo added
+                <button type="button" className="btn-ghost px-2 py-1 text-xs" onClick={() => set("photo", "")}>Remove</button>
+              </>
+            )}
+          </div>
+        )}
         {/* Google's own markup, kept in a frame that can't run scripts or touch this page. */}
         {match?.suggestions && (
           <iframe title="Google searches used" sandbox="allow-popups allow-popups-to-escape-sandbox" srcDoc={`<base target="_blank">${match.suggestions}`} className="mt-2 h-14 w-full border-0" />
@@ -256,7 +314,7 @@ function OutreachForm({
       </div>
       <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
         <button type="button" className="btn-secondary" onClick={onCancel}>Cancel</button>
-        <button className="btn-primary" disabled={busy || !value.person.trim()}>
+        <button className="btn-primary" disabled={busy || photoState === "getting" || !value.person.trim()}>
           {busy && <Spinner />} {busy ? "Saving" : editing ? "Save changes" : "Add"}
         </button>
       </div>
@@ -271,6 +329,7 @@ export default function OutreachPage() {
   const [companies, setCompanies] = useState<Set<string>>(new Set());
   const [form, setForm] = useState<{ id: string | null; value: OutreachInput } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [photoSetup, setPhotoSetup] = useState(false);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const searchRef = useRef<HTMLInputElement>(null);
@@ -496,9 +555,7 @@ export default function OutreachPage() {
                         >
                           <td className="px-4 py-4">
                             <div className="flex items-center gap-3">
-                              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-semibold text-brand-600" aria-hidden>
-                                {(o.person.trim()[0] ?? "?").toUpperCase()}
-                              </span>
+                              <Face o={o} />
                               <div className="min-w-0 flex-1">
                                 <div className="flex min-w-0 items-center gap-2 font-semibold text-slate-900">
                                   <span className="truncate">{o.person}</span>
@@ -545,9 +602,7 @@ export default function OutreachPage() {
                 {shown.map((o) => (
                   <li key={o.id} className="flex items-center gap-3 px-3 py-3">
                     <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => setForm({ id: o.id, value: o })}>
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-semibold text-brand-600" aria-hidden>
-                        {(o.person.trim()[0] ?? "?").toUpperCase()}
-                      </span>
+                      <Face o={o} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-semibold text-slate-900">{o.person}</span>
                         <span className="block truncate text-xs text-slate-500">{[o.headline, o.company].filter(Boolean).join(" at ") || "No details"}</span>
@@ -563,6 +618,26 @@ export default function OutreachPage() {
           )}
         </>
       )}
+
+      {list.length > 0 && !photosAvailable() && (
+        <p className="mt-3 text-center text-xs text-slate-500">
+          Want people&apos;s photos here?{" "}
+          <button type="button" className="font-semibold text-brand-600 hover:underline" onClick={() => setPhotoSetup(true)}>Set up photos</button>
+        </p>
+      )}
+      <Modal open={photoSetup} title="Set up photos" onClose={() => setPhotoSetup(false)} wide>
+        <SetupTable
+          title="Add a place for photos"
+          text="Your outreach table needs one new column. Nothing you saved is changed. It takes about a minute."
+          sql={PHOTO_SQL}
+          onRetry={async () => {
+            await reload();
+            if (!photosAvailable()) return toast("Not there yet. Run the code in Supabase, wait a few seconds, then check again.", true);
+            setPhotoSetup(false);
+            toast("Photos are ready");
+          }}
+        />
+      </Modal>
 
       <Modal open={Boolean(form)} title={form?.id ? "Edit message" : "Add a LinkedIn message"} onClose={() => setForm(null)} wide>
         {form && (

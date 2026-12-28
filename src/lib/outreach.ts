@@ -19,6 +19,7 @@ export interface OutreachInput {
   follow_up: string | null;
   message: string; // what you wrote
   notes: string;
+  photo?: string; // a small picture, as a data URL
 }
 
 export interface Outreach extends OutreachInput {

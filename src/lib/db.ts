@@ -193,11 +193,32 @@ export const OUTREACH_SQL = `create table if not exists public.outreach (
   follow_up   date,
   message     text not null default '',
   notes       text not null default '',
+  photo       text not null default '',
   created_at  timestamptz not null default now()
 );
 alter table public.outreach enable row level security;
 drop policy if exists "own outreach" on public.outreach;
 create policy "own outreach" on public.outreach for all using (auth.uid() = user_id) with check (auth.uid() = user_id);`;
+
+/** For a table made before photos were added. Safe to run again. */
+export const PHOTO_SQL = `alter table public.outreach add column if not exists photo text not null default '';
+notify pgrst, 'reload schema';`;
+
+// The photo column came later. null = not known yet, false = this database doesn't have it.
+let photoColumn: boolean | null = null;
+export const photosAvailable = () => photoColumn !== false;
+
+/** Save a person. If the database has no photo column yet, save everything else and remember that. */
+async function writeOutreach(run: (fields: object) => PromiseLike<{ data: Outreach | null; error: { message: string } | null }>, o: OutreachInput): Promise<Outreach> {
+  const { photo, ...rest } = o;
+  if (photo === undefined || photoColumn === false) return outreachCheck(await run(rest));
+  const res = await run(o);
+  if (res.error && /'photo'|\bphoto\b.*does not exist/i.test(res.error.message)) {
+    photoColumn = false;
+    return outreachCheck(await run(rest));
+  }
+  return outreachCheck(res);
+}
 
 function outreachCheck<T>(res: { data: T | null; error: { message: string } | null }): T {
   if (res.error && /outreach/i.test(res.error.message) && /(schema cache|does not exist|not find)/i.test(res.error.message)) throw new OutreachSetupError();
@@ -205,22 +226,24 @@ function outreachCheck<T>(res: { data: T | null; error: { message: string } | nu
 }
 
 export async function listOutreach(): Promise<Outreach[]> {
-  return outreachCheck<Outreach[]>(
+  const rows = outreachCheck<Outreach[]>(
     await supabase
       .from("outreach")
       .select("*")
       .order("date_sent", { ascending: false, nullsFirst: true })
       .order("created_at", { ascending: false }),
   );
+  if (rows.length) photoColumn = "photo" in rows[0];
+  return rows;
 }
 
 export async function addOutreach(o: OutreachInput): Promise<Outreach> {
-  return outreachCheck(await supabase.from("outreach").insert(o).select("*").single());
+  return writeOutreach((f) => supabase.from("outreach").insert(f).select("*").single(), o);
 }
 
 export async function updateOutreach(id: string, o: OutreachInput): Promise<Outreach> {
   const { id: _i, created_at: _c, user_id: _u, ...fields } = o as Outreach & { user_id?: string };
-  return outreachCheck(await supabase.from("outreach").update(fields).eq("id", id).select("*").single());
+  return writeOutreach((f) => supabase.from("outreach").update(f).eq("id", id).select("*").single(), fields);
 }
 
 export async function deleteOutreach(id: string) {
