@@ -18,6 +18,7 @@ import {
   type OutreachInput,
   type OutreachStatus,
 } from "@/lib/outreach";
+import { findProfileUrl, readProfile } from "@/lib/profilePaste";
 import { EmptyState, Modal, PageHeader, Spinner, useToast } from "@/components/ui";
 import { SetupTable } from "@/components/SetupTable";
 import { DatePicker } from "@/components/DatePicker";
@@ -40,10 +41,7 @@ const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "");
 type Filter = "all" | "due" | OutreachStatus;
 
 function FollowChip({ o, today }: { o: Outreach; today: string }) {
-  const due = dueState(o, today);
   const f = followUp(o.follow_up, today);
-  if (due === "nudge")
-    return <span className={`inline-flex items-center gap-1 rounded px-1.5 font-mono text-xs ${FOLLOW_STYLE.soon}`}>Nudge due</span>;
   if (f.state === "none" || !["Sent", "Replied", "Call set"].includes(o.status)) return <span className="text-slate-300">–</span>;
   return (
     <span className={`inline-flex items-center gap-1 rounded px-1.5 font-mono text-xs ${FOLLOW_STYLE[f.state]}`}>
@@ -69,6 +67,16 @@ function OutreachForm({
   onCancel: () => void;
 }) {
   const set = <K extends keyof OutreachInput>(k: K, v: OutreachInput[K]) => onChange({ ...value, [k]: v });
+  const [found, setFound] = useState<string | null>(null);
+  /** Fills in what a copied profile says. True when it was one. */
+  const fill = (text: string, html = "") => {
+    const p = readProfile(text, html);
+    if (!p) return false;
+    onChange({ ...value, person: p.person, headline: p.headline || value.headline, company: p.company || value.company, profile_url: p.profile_url || value.profile_url });
+    const got = [p.person && "name", p.headline && "role", p.company && "company", p.profile_url && "link"].filter(Boolean);
+    setFound(`Filled in ${got.length > 1 ? `${got.slice(0, -1).join(", ")} and ${got[got.length - 1]}` : got[0]}. Have a quick look.`);
+    return true;
+  };
   const base = value.follow_up && value.follow_up >= todayFn() ? value.follow_up : todayFn();
   return (
     <form
@@ -79,23 +87,41 @@ function OutreachForm({
       }}
     >
       <div>
-        <label className="label" htmlFor="o-url">LinkedIn profile link</label>
+        <label className="label" htmlFor="o-url">LinkedIn link or copied profile</label>
         <input
           id="o-url"
           className="input"
-          placeholder="linkedin.com/in/…"
+          placeholder="Paste here"
+          autoFocus={!editing}
+          aria-describedby="o-url-hint"
           value={value.profile_url}
           onChange={(e) => set("profile_url", e.target.value)}
+          onPaste={(e) => {
+            const text = e.clipboardData.getData("text/plain");
+            if (fill(text, e.clipboardData.getData("text/html"))) return e.preventDefault();
+            setFound(null);
+            const url = findProfileUrl(text);
+            if (url) {
+              e.preventDefault();
+              onChange({ ...value, profile_url: url, person: value.person || nameFromProfileUrl(url) });
+            } else if (/\n/.test(text.trim())) {
+              e.preventDefault();
+              setFound("That doesn't look like a profile. Copy from their name down to their company.");
+            }
+          }}
           onBlur={() => {
             const url = cleanProfileUrl(value.profile_url);
             onChange({ ...value, profile_url: url, person: value.person || nameFromProfileUrl(url) });
           }}
         />
+        <p id="o-url-hint" className="mt-1 text-xs text-slate-500" aria-live="polite">
+          {found ?? "Best way: on their profile press Ctrl+A, then Ctrl+C, and paste here. A link alone only gives the name."}
+        </p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <label className="label" htmlFor="o-person">Name</label>
-          <input id="o-person" className="input" required autoFocus value={value.person} onChange={(e) => set("person", e.target.value)} />
+          <input id="o-person" className="input" required value={value.person} onChange={(e) => set("person", e.target.value)} />
         </div>
         <div>
           <label className="label" htmlFor="o-head">Their role</label>
@@ -185,7 +211,7 @@ export default function OutreachPage() {
       .catch(() => {});
   }, [reload]);
 
-  const openNew = useCallback(() => setForm({ id: null, value: { ...EMPTY_OUTREACH, status: "Sent", date_sent: todayFn(), follow_up: addDays(todayFn(), 5) } }), []);
+  const openNew = useCallback(() => setForm({ id: null, value: { ...EMPTY_OUTREACH, status: "Sent", date_sent: todayFn() } }), []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -293,7 +319,7 @@ export default function OutreachPage() {
         <EmptyState
           icon={MessageSquare}
           title="No messages yet"
-          text="Add each person you DM on LinkedIn. Paste their profile link and the name fills in."
+          text="Add each person you DM on LinkedIn. Copy their profile, paste it, and the details fill in."
           action={
             <button className="btn-primary" onClick={openNew}>
               <Plus className="h-3.5 w-3.5" /> Add your first message

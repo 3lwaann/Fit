@@ -1,7 +1,7 @@
 // LinkedIn outreach: the people you message, and where each conversation stands.
 // Pure functions only, so they are easy to test.
 
-import { addDays, followUp } from "./board";
+import { followUp } from "./board";
 
 export const OUTREACH_STATUSES = ["To send", "Sent", "Replied", "Call set", "Referred", "No reply"] as const;
 export type OutreachStatus = (typeof OUTREACH_STATUSES)[number];
@@ -39,35 +39,23 @@ export const EMPTY_OUTREACH: OutreachInput = {
   notes: "",
 };
 
-/** How many days after sending, with no reply, a gentle nudge makes sense. */
-export const NUDGE_AFTER_DAYS = 5;
-
-const DAY = 86_400_000;
-const utc = (d: string) => Date.parse(`${d}T00:00:00Z`);
-const daysBetween = (from: string, to: string) => Math.round((utc(to) - utc(from)) / DAY);
-
 const REPLIED: OutreachStatus[] = ["Replied", "Call set", "Referred"];
 const OPEN: OutreachStatus[] = ["Sent", "Replied", "Call set"];
 
-/** Field changes when you pick a status. Sending sets today's date and a nudge date. */
+/** Field changes when you pick a status. Sending sets today's date. A follow-up is only ever set by hand. */
 export function setStatus(o: OutreachInput, status: OutreachStatus, today: string): Partial<OutreachInput> {
   const patch: Partial<OutreachInput> = { status };
-  if (status === "Sent" && !o.date_sent) {
-    patch.date_sent = today;
-    if (!o.follow_up) patch.follow_up = addDays(today, NUDGE_AFTER_DAYS);
-  }
+  if (status === "Sent" && !o.date_sent) patch.date_sent = today;
   if (status === "Referred" || status === "No reply") patch.follow_up = null;
   return patch;
 }
 
-/** Whether a conversation needs attention today: its follow-up is due, or a sent message
- *  has had no answer for a few days and has no follow-up date yet. */
-export function dueState(o: OutreachInput, today: string): "none" | "overdue" | "today" | "nudge" {
+/** Whether a conversation needs attention today: the follow-up date you set has come. */
+export function dueState(o: OutreachInput, today: string): "none" | "overdue" | "today" {
   if (!OPEN.includes(o.status)) return "none";
   const f = followUp(o.follow_up, today);
   if (f.state === "overdue") return "overdue";
   if (f.state === "today") return "today";
-  if (!o.follow_up && o.status === "Sent" && o.date_sent && daysBetween(o.date_sent, today) >= NUDGE_AFTER_DAYS) return "nudge";
   return "none";
 }
 
