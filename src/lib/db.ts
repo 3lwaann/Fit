@@ -3,7 +3,7 @@
 import { supabase } from "./supabase";
 import type { AnalysisReport, SavedAnalysis } from "./types";
 import { jobKey, type Job, type JobInput } from "./tracker";
-import type { Outreach, OutreachInput } from "./outreach";
+import { fromSaved, type Outreach, type OutreachInput } from "./outreach";
 import { fromRow, toRow, type Master, type MasterInput, type MasterRow } from "./masters";
 import { emptyBank, normalizeBank, type BankUsed, type MasterProfile } from "./bank";
 
@@ -234,7 +234,7 @@ export async function listOutreach(): Promise<Outreach[]> {
       .order("created_at", { ascending: false }),
   );
   if (rows.length) photoColumn = "photo" in rows[0];
-  return rows;
+  return rows.map(fromSaved);
 }
 
 export async function addOutreach(o: OutreachInput): Promise<Outreach> {
