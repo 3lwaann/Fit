@@ -3,10 +3,20 @@
 
 import { followUp } from "./board";
 
-export const OUTREACH_STATUSES = ["To send", "Sent", "Replied", "Call set", "Referred", "No reply"] as const;
-export type OutreachStatus = (typeof OUTREACH_STATUSES)[number];
+export const OUTREACH_STATUSES = ["Sent", "Replied", "Call set", "Referred"] as const;
+/** "To send" is no longer offered, but someone saved with it keeps it: the message was never sent. */
+export type OutreachStatus = (typeof OUTREACH_STATUSES)[number] | "To send";
+export const statusLabel = (s: OutreachStatus) => (s === "Sent" ? "Sent, no reply" : s);
 
-export const OUTREACH_GOALS = ["Referral", "Ask about a job", "Coffee chat", "Advice", "Other"] as const;
+export const OUTREACH_GOALS = ["Ask for a job", "Referral", "Advice"] as const;
+
+/** The choices to show, plus the saved one when it is from the older, longer list. */
+export const withSaved = <T extends string>(options: readonly T[], saved: T): T[] => (options.includes(saved) ? [...options] : [...options, saved]);
+
+/** Reads older entries into today's shorter lists, where the meaning is the same. */
+export function fromSaved<T extends { status: string; goal: string }>(o: T): T {
+  return { ...o, status: o.status === "No reply" ? "Sent" : o.status, goal: o.goal === "Ask about a job" ? "Ask for a job" : o.goal };
+}
 
 export interface OutreachInput {
   person: string;
@@ -32,7 +42,7 @@ export const EMPTY_OUTREACH: OutreachInput = {
   headline: "",
   company: "",
   profile_url: "",
-  goal: "Referral",
+  goal: "Ask for a job",
   status: "Sent",
   date_sent: null,
   follow_up: null,
@@ -47,7 +57,7 @@ const OPEN: OutreachStatus[] = ["Sent", "Replied", "Call set"];
 export function setStatus(o: OutreachInput, status: OutreachStatus, today: string): Partial<OutreachInput> {
   const patch: Partial<OutreachInput> = { status };
   if (status === "Sent" && !o.date_sent) patch.date_sent = today;
-  if (status === "Referred" || status === "No reply") patch.follow_up = null;
+  if (status === "Referred") patch.follow_up = null;
   return patch;
 }
 

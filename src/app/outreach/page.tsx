@@ -14,6 +14,8 @@ import {
   outreachFunnel,
   outreachKey,
   setStatus,
+  statusLabel,
+  withSaved,
   type Outreach,
   type OutreachInput,
   type OutreachStatus,
@@ -68,8 +70,8 @@ const STATUS_STYLE: Record<OutreachStatus, string> = {
   Replied: "bg-accent-50 text-accent-700",
   "Call set": "bg-amber-50 text-amber-700",
   Referred: "bg-emerald-50 text-emerald-700",
-  "No reply": "bg-slate-100 text-slate-500",
 };
+const statusOptions = (now: OutreachStatus) => withSaved<OutreachStatus>(OUTREACH_STATUSES, now).map((value) => ({ value, label: statusLabel(value) }));
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "");
 
 type Filter = "all" | "due" | OutreachStatus;
@@ -316,11 +318,11 @@ function OutreachForm({
         </div>
         <div>
           <label className="label" htmlFor="o-goal">Goal</label>
-          <Select id="o-goal" value={value.goal} options={OUTREACH_GOALS} onChange={(v) => set("goal", v)} />
+          <Select id="o-goal" value={value.goal} options={withSaved<string>(OUTREACH_GOALS, value.goal)} onChange={(v) => set("goal", v)} />
         </div>
         <div>
           <label className="label" htmlFor="o-status">Status</label>
-          <Select id="o-status" value={value.status} options={OUTREACH_STATUSES} styles={STATUS_STYLE} onChange={(v) => onChange({ ...value, ...setStatus(value, v, todayFn()) })} />
+          <Select id="o-status" value={value.status} options={statusOptions(value.status)} styles={STATUS_STYLE} onChange={(v) => onChange({ ...value, ...setStatus(value, v, todayFn()) })} />
         </div>
         <div>
           <label className="label" htmlFor="o-sent">Date sent</label>
@@ -417,7 +419,7 @@ export default function OutreachPage() {
   const f = useMemo(() => outreachFunnel(list, today), [list, today]);
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: list.length, due: list.filter((o) => dueState(o, today) !== "none").length };
-    for (const s of OUTREACH_STATUSES) c[s] = list.filter((o) => o.status === s).length;
+    for (const s of ["To send", ...OUTREACH_STATUSES]) c[s] = list.filter((o) => o.status === s).length;
     return c;
   }, [list, today]);
 
@@ -479,7 +481,7 @@ export default function OutreachPage() {
   const filters: { value: Filter; label: string }[] = [
     { value: "all", label: "All" },
     { value: "due", label: "Needs follow-up" },
-    ...OUTREACH_STATUSES.map((s) => ({ value: s as Filter, label: s })),
+    ...(["To send", ...OUTREACH_STATUSES] as OutreachStatus[]).map((s) => ({ value: s as Filter, label: statusLabel(s) })),
   ];
 
   return (
@@ -566,8 +568,8 @@ export default function OutreachPage() {
                   <colgroup>
                     <col />
                     <col className="hidden w-[9rem] lg:table-column" />
-                    <col className="w-[8.5rem]" />
-                    <col className="w-[9rem]" />
+                    <col className="w-[8rem]" />
+                    <col className="w-[10.5rem]" />
                     <col className="w-[8rem]" />
                     <col className="w-[4.75rem]" />
                   </colgroup>
@@ -615,7 +617,7 @@ export default function OutreachPage() {
                             <div className="font-mono text-xs text-slate-500">{w.ago}</div>
                           </td>
                           <td className="px-4 py-4">
-                            <Select pill value={o.status} options={OUTREACH_STATUSES} styles={STATUS_STYLE} aria-label={`Status for ${o.person}`} onChange={(s) => quick(o, setStatus(o, s, today))} />
+                            <Select pill value={o.status} options={statusOptions(o.status)} styles={STATUS_STYLE} aria-label={`Status for ${o.person}`} onChange={(s) => quick(o, setStatus(o, s, today))} />
                           </td>
                           <td className="px-4 py-4"><FollowChip o={o} today={today} /></td>
                           <td className="px-2 py-4">
@@ -646,7 +648,7 @@ export default function OutreachPage() {
                         <span className="mt-0.5 block"><FollowChip o={o} today={today} /></span>
                       </span>
                     </button>
-                    <Select pill value={o.status} options={OUTREACH_STATUSES} styles={STATUS_STYLE} aria-label={`Status for ${o.person}`} onChange={(s) => quick(o, setStatus(o, s, today))} />
+                    <Select pill value={o.status} options={statusOptions(o.status)} styles={STATUS_STYLE} aria-label={`Status for ${o.person}`} onChange={(s) => quick(o, setStatus(o, s, today))} />
                   </li>
                 ))}
               </ul>

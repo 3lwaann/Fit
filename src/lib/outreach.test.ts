@@ -1,5 +1,5 @@
 // Tests for outreach statuses, follow-ups and the funnel. Run with:  npx tsx src/lib/outreach.test.ts
-import { EMPTY_OUTREACH, OUTREACH_STATUSES, cleanProfileUrl, dueState, nameFromProfileUrl, outreachFunnel, outreachKey, setStatus, type OutreachInput } from "./outreach";
+import { EMPTY_OUTREACH, OUTREACH_STATUSES, cleanProfileUrl, dueState, fromSaved, nameFromProfileUrl, outreachFunnel, outreachKey, setStatus, withSaved, type OutreachInput } from "./outreach";
 
 let failed = 0;
 let passed = 0;
@@ -13,7 +13,10 @@ function eq(name: string, got: unknown, want: unknown) {
 const o = (p: Partial<OutreachInput> = {}): OutreachInput => ({ ...EMPTY_OUTREACH, person: "Dana", company: "Acme", date_sent: "2026-12-10", ...p });
 const TODAY = "2026-12-15";
 
-eq("statuses", OUTREACH_STATUSES, ["To send", "Sent", "Replied", "Call set", "Referred", "No reply"]);
+eq("statuses", OUTREACH_STATUSES, ["Sent", "Replied", "Call set", "Referred"]);
+eq("asking for a job is the default", EMPTY_OUTREACH.goal, "Ask for a job");
+eq("older entries move to the shorter lists", [{ status: "No reply", goal: "Ask about a job" }, { status: "To send", goal: "Coffee chat" }].map(fromSaved), [{ status: "Sent", goal: "Ask for a job" }, { status: "To send", goal: "Coffee chat" }]);
+eq("a saved choice stays in its list", [withSaved(["a", "b"], "b"), withSaved(["a", "b"], "old")], [["a", "b"], ["a", "b", "old"]]);
 
 // Picking Sent stamps today, but never overwrites what you set.
 eq("sent stamps date", setStatus(o({ status: "To send", date_sent: null }), "Sent", TODAY).date_sent, TODAY);
@@ -22,7 +25,6 @@ eq("sent keeps own follow-up", setStatus(o({ status: "To send", date_sent: null,
 eq("sent keeps own date", setStatus(o({ status: "To send" }), "Sent", TODAY).date_sent, undefined);
 eq("replied leaves dates", setStatus(o(), "Replied", TODAY), { status: "Replied" });
 eq("referred clears follow-up", setStatus(o({ follow_up: "2026-12-20" }), "Referred", TODAY).follow_up, null);
-eq("no reply clears follow-up", setStatus(o({ follow_up: "2026-12-20" }), "No reply", TODAY).follow_up, null);
 
 // What needs attention today.
 eq("fresh message is fine", dueState(o({ date_sent: "2026-12-14" }), TODAY), "none");
@@ -31,7 +33,6 @@ eq("follow-up today", dueState(o({ follow_up: TODAY, date_sent: "2026-12-14" }),
 eq("follow-up late", dueState(o({ follow_up: "2026-12-12" }), TODAY), "overdue");
 eq("follow-up later", dueState(o({ follow_up: "2026-12-20" }), TODAY), "none");
 eq("referred never due", dueState(o({ status: "Referred", follow_up: "2026-12-01" }), TODAY), "none");
-eq("no reply never due", dueState(o({ status: "No reply", follow_up: "2026-12-01" }), TODAY), "none");
 eq("to send never due", dueState(o({ status: "To send", date_sent: null }), TODAY), "none");
 eq("replied with late follow-up", dueState(o({ status: "Replied", follow_up: "2026-12-14" }), TODAY), "overdue");
 
@@ -43,7 +44,7 @@ const list = [
   o({ status: "Replied", follow_up: TODAY }),
   o({ status: "Call set" }),
   o({ status: "Referred" }),
-  o({ status: "No reply" }),
+  o({ status: "Sent" }),
   o({ status: "Sent", date_sent: "2026-12-14" }),
 ];
 const f = outreachFunnel(list, TODAY);
