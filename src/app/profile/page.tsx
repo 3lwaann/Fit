@@ -55,7 +55,8 @@ export default function ProfilePage() {
   const fillFrom = useCallback(async (text: string) => {
     setBusy("Sorting it into your profile…");
     const filled = normalizeBank(await post<MasterProfile>("/api/structure", { text }));
-    setBank(filled);
+    // A new file changes the facts, not how you like the AI to write.
+    setBank((b) => ({ ...filled, ai: b?.ai ?? filled.ai }));
     setOpen(new Set(ALL_SECTIONS));
     setReview(true);
     setStarted(true);
@@ -259,7 +260,7 @@ export default function ProfilePage() {
               const { summaries, ...rest } = bank;
               const text = profileToResume({ ...rest, summaries: [] }, name);
               if (text.split(/\s+/).length < 25) throw new Error("Add your experience, projects or skills first.");
-              return (await post<{ text: string }>("/api/summary", { profileText: text, target: bank.identity.headline })).text;
+              return (await post<{ text: string }>("/api/summary", { profileText: text, target: bank.identity.headline, prefs: bank.ai })).text;
             }}
           />
           <div className="flex flex-wrap gap-2 text-xs">

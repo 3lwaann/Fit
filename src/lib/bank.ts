@@ -3,6 +3,8 @@
 // skills, education. Uploading a resume fills it in; the user checks it.
 // The resume text every job check reads is made from it (profileToResume).
 
+import { defaultPrefs, normalizePrefs, type AiPrefs } from "./writing";
+
 export const SKILL_CATEGORIES = ["Languages", "Frameworks", "Tools", "Domain knowledge", "Soft skills", "Other"] as const;
 export type SkillCategory = (typeof SKILL_CATEGORIES)[number];
 export const SKILL_LEVELS = ["", "Beginner", "Intermediate", "Advanced", "Expert"] as const;
@@ -52,6 +54,8 @@ export interface MasterProfile {
   entries: BankEntry[];
   credentials: BankCredential[];
   extras: { languages: string; interests: string; volunteer: string };
+  /** How the AI should write for this person. */
+  ai: AiPrefs;
 }
 
 /** What a tailored resume took from the bank (shown as badges). */
@@ -67,6 +71,7 @@ export const emptyBank = (): MasterProfile => ({
   entries: [],
   credentials: [],
   extras: { languages: "", interests: "", volunteer: "" },
+  ai: defaultPrefs(),
 });
 
 export const newId = () => Math.random().toString(36).slice(2, 10);
@@ -148,6 +153,7 @@ export function normalizeBank(raw: unknown): MasterProfile {
       })
       .slice(0, 60),
     extras: { languages: s(ex.languages, 500), interests: s(ex.interests, 800), volunteer: s(ex.volunteer, 1500) },
+    ai: normalizePrefs(r.ai),
   };
 }
 

@@ -30,19 +30,23 @@ export interface LineCheck {
 }
 const no = (why: string): LineCheck => ({ ok: false, why });
 
-/** Is this rewrite still the same fact? `source` is the person's own bullet, `header` the role it belongs to. */
-export function checkLine(source: string, text: string, header = ""): LineCheck {
+/**
+ * Is this rewrite still the same fact? `source` is the person's own bullet, `header` the role it belongs to,
+ * `note` a true detail they just typed in about this line.
+ */
+export function checkLine(source: string, text: string, header = "", note = ""): LineCheck {
   const n = words(text);
   if (n < 3) return no("too short");
-  if (n > Math.max(24, words(source) * 1.5 + 5) || n > 38) return no("too long");
+  if (n > Math.max(24, (words(source) + words(note)) * 1.5 + 5) || n > 38) return no("too long");
   if (/[\n—*#|]/.test(text) || /\b(I|my|me|we|our)\b/.test(text.replace(/\bI{2,}\b/g, "")) !== /\b(I|my|me|we|our)\b/.test(source)) return no("format");
 
   const had = numbers(source);
   const has = numbers(text);
-  if (has.some((x) => !had.includes(x))) return no("new number");
+  const noted = numbers(note);
+  if (has.some((x) => !had.includes(x) && !noted.includes(x))) return no("new number");
   if (had.some((x) => !has.includes(x))) return no("lost a number");
 
-  const own = `${source} ${header}`;
+  const own = `${source} ${header} ${note}`;
   const proven = new Set(findSkills(own).flatMap((f) => provenBy(f.skill).map((s) => s.name)));
   const mine = stems(own);
   const added = findSkills(text).find((f) => !proven.has(f.skill.name) && !own.toLowerCase().includes(f.text.toLowerCase()) && !saidBefore(f.text, mine));
@@ -52,7 +56,7 @@ export function checkLine(source: string, text: string, header = ""): LineCheck 
   if (lost) return no(`lost ${lost.text}`);
 
   for (const w of text.match(CHARGE) ?? []) if (!mine.has(stem(w.toLowerCase())) && !sameVerb(w, own)) return no(`bigger role: ${w}`);
-  if (wasShared(source) && !HELPED.test(text)) return no("hides that it was shared work");
+  if (wasShared(source) && !(note.match(CHARGE) ?? []).length && !HELPED.test(text)) return no("hides that it was shared work");
   for (const w of text.match(EXTRAS) ?? []) if (!mine.has(stem(w.toLowerCase())) && !own.toLowerCase().includes(w.toLowerCase())) return no(`new claim: ${w}`);
 
   // Names: every capitalized word after the first has to be in the person's own line.

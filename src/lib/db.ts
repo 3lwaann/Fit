@@ -6,6 +6,7 @@ import { jobKey, type Job, type JobInput } from "./tracker";
 import { fromSaved, type Outreach, type OutreachInput } from "./outreach";
 import { fromRow, toRow, type Master, type MasterInput, type MasterRow } from "./masters";
 import { emptyBank, normalizeBank, type BankUsed, type MasterProfile } from "./bank";
+import type { AiPrefs } from "./writing";
 
 /** Throw on a database error, else return the data. */
 function check<T>(res: { data: T | null; error: { message: string } | null }): T {
@@ -103,6 +104,13 @@ export async function saveBank(bank: MasterProfile): Promise<void> {
         : error.message,
     );
   }
+}
+
+/** Saves only how the AI should write. Stops if the profile can't be read, so it is never replaced by an empty one. */
+export async function saveAiPrefs(ai: AiPrefs): Promise<void> {
+  const { data, error } = await supabase.from("master_profiles").select("data").maybeSingle();
+  if (error) throw new Error("Your rules couldn't be saved. They still count until you leave this page.");
+  await saveBank({ ...normalizeBank(data?.data), ai });
 }
 
 // ─── Jobs ───────────────────────────────────────────────────────────────────

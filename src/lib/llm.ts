@@ -1,4 +1,4 @@
-import { GoogleGenAI, type Schema, type GenerateContentResponse } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel, type Schema, type GenerateContentResponse } from "@google/genai";
 import type { UsageInfo } from "./types";
 
 // ─── Google Gemini client + structured-output helper ─────────────────────────
@@ -179,11 +179,25 @@ export async function runWithGeminiRetry<T>(fn: () => Promise<T>, opts: RetryOpt
   }
 }
 
-function generateWithRetry(
+/** Set once a model refuses the thinking setting, so it isn't asked again. */
+let noThinking = IS_GEMINI_2;
+
+async function generateWithRetry(
   request: Parameters<GoogleGenAI["models"]["generateContent"]>[0],
+  how: { think?: boolean; quick?: boolean } = {},
 ): Promise<GenerateContentResponse> {
   const ai = getClient();
-  return runWithGeminiRetry(() => ai.models.generateContent(request));
+  const retry: RetryOpts = how.quick ? { maxFastRetries: 1, max429Retries: 0 } : {};
+  const send = (r: typeof request) => runWithGeminiRetry(() => ai.models.generateContent(r), retry);
+  if (!how.think || noThinking) return send(request);
+  try {
+    // Thinking uses up output room, so it gets more.
+    return await send({ ...request, config: { ...request.config, thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM }, maxOutputTokens: (request.config?.maxOutputTokens ?? 8192) + 8192 } });
+  } catch (e) {
+    if (statusFromError(e) !== 400 || !/think/i.test(errMessage(e))) throw e;
+    noThinking = true;
+    return send(request);
+  }
 }
 
 /**
@@ -196,6 +210,10 @@ export async function callStructured<T>(opts: {
   user: string;
   responseSchema: Schema;
   maxTokens?: number;
+  /** Lets the model think before it writes. */
+  think?: boolean;
+  /** For an extra pass that is nice to have: gives up at once instead of waiting out a rate limit. */
+  quick?: boolean;
 }): Promise<CallResult<T>> {
   const resp = await generateWithRetry({
     model: MODEL,
@@ -209,7 +227,7 @@ export async function callStructured<T>(opts: {
       // On Gemini 2.x, disable thinking so extract/match output is stable.
       ...(IS_GEMINI_2 ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
     },
-  });
+  }, opts);
 
   const text = resp.text;
   if (!text || !text.trim()) {
@@ -231,6 +249,8 @@ export async function callText(opts: {
   maxTokens?: number;
   /** Writing tasks use a little variety; defaults to GEMINI_TEMPERATURE. */
   temperature?: number;
+  think?: boolean;
+  quick?: boolean;
 }): Promise<CallResult<string>> {
   const resp = await generateWithRetry({
     model: MODEL,
@@ -240,7 +260,7 @@ export async function callText(opts: {
       temperature: opts.temperature ?? TEMPERATURE,
       maxOutputTokens: (opts.maxTokens ?? 4096) * (IS_GEMINI_2 ? 1 : 2),
     },
-  });
+  }, opts);
 
   return { data: (resp.text ?? "").trim(), usage: usageFrom(resp) };
 }

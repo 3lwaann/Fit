@@ -360,7 +360,7 @@ export interface TailorState {
   /** Skills the person confirmed they have. */
   added: string[];
   order: string[] | null;
-  ai: { summaries: string[]; bullets: Record<string, string>; /** Lines already sent, so they aren't offered again. */ tried: string[] } | null;
+  ai: { summaries: string[]; bullets: Record<string, string>; /** Other true versions of a line, to pick from. */ alts?: Record<string, string[]>; /** The style and rules it was written with. */ style?: string; /** Lines already sent, so they aren't offered again. */ tried: string[] } | null;
   /** True after the text was edited by hand, so a rebuild doesn't wipe it without asking. */
   edited?: boolean;
 }

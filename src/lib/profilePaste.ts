@@ -71,7 +71,7 @@ function pageSlug(html: string): string {
   return slugOf(`/in/${best}`);
 }
 
-/** Whether a name fits a link: "Ali M. Ezbayel" fits ali-ezbayel, ali-ezbayel-7a3 and aliezbayel. */
+/** Whether a name fits a link: "Ali M. Testani" fits ali-testani, ali-testani-7a3 and alitestani. */
 export function fitsSlug(name: string, slug: string): boolean {
   if (/^ACoA[\w-]{20,}$/.test(slug)) return false;
   const n = wordsOf(name);

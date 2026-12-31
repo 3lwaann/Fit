@@ -1,4 +1,6 @@
 import { callText, mergeUsage } from "./llm";
+import { letterProblems } from "./letter";
+import { prefsNote, styleProblems, type AiPrefs } from "./writing";
 import { borrowedTerms, dropUnknownSkills, summaryText, unchangedShare, unknownSkills, validateRewrite, type RewriteViolation } from "./rewriteGuard";
 import type { AnalysisReport, UsageInfo } from "./types";
 import { claimableTitles, fixIdentity, identityProblems, unbackedRoleWords } from "./identity";
@@ -52,12 +54,11 @@ PROFILE SUMMARY (the personal brand statement):
 - Concrete and specific. No "fresh graduate", "entry-level", "aspiring", or empty filler stacked together.
 - Every skill and domain named must be in the profile.
 Good examples (style only, not facts to copy):
-- "Results-oriented analyst who solves complex problems with data-based thinking to deliver actionable insights.
-  Strong presenter and cross-functional team member with 3 years in financial services and expertise in data
-  visualization. Ready to bring analytics and reporting skills to support smarter lending decisions."
-- "Data analyst with a background in Business Informatics and hands-on SQL, Python, Tableau, Excel and Power BI
-  from purposeful projects. Proficient in data acquisition, cleaning and visualization. A problem solver and team
-  player ready to drive insights for solid business decisions."
+- "Data analyst who turns card transaction data into clear monthly reports. Background in Business Informatics, with
+  SQL, Power BI and Excel used across 4 projects and one bank internship. Looking to bring reporting and data
+  cleaning to a lending team."
+- "Marketing graduate who ran social media for 2 student events and wrote weekly newsletters. Works in Canva, Meta
+  Business Suite and Excel. Wants to grow into campaign planning at a retail brand."
 `.trim();
 
 const TAILOR_RULES = `
@@ -136,6 +137,7 @@ export async function generateRewrite(
   jdText: string,
   report: AnalysisReport,
   bank?: MasterProfile | null,
+  prefs?: AiPrefs | null,
 ): Promise<{
   text: string;
   usage: UsageInfo;
@@ -173,6 +175,7 @@ export async function generateRewrite(
     `Current resume (${bankText ? "the base to tailor" : "the only source of facts"}):\n"""\n${resumeText}\n"""`,
     bankText &&
       `Master Profile (optional extra facts; pick only the most relevant):\n"""\n${bankText}\n"""`,
+    prefsNote(prefs),
     `Return the full tailored resume as plain text, following the format. Write a new summary for this job.`,
   ]
     .filter(Boolean)
@@ -190,6 +193,7 @@ export async function generateRewrite(
     const borrowed = borrowedTerms(facts, t, jobOnly);
     const issues = tailorProblems(resumeText, t);
     const identity = identityProblems(facts, t, jobTitle, titles);
+    issues.push(...styleProblems(t, `${facts} ${jobTitle} ${company}`, prefs).map((p) => `Remove these (${p}).`));
     if (words(t) > maxWords) issues.push(`It is ${words(t)} words. Keep it to one page: under ${maxWords} words.`);
     const violations = [
       ...check.violations,
@@ -253,6 +257,24 @@ export function summaryProblem(original: string, proposed: string): string | nul
   return null;
 }
 
+const LETTER_RULES = `
+COVER LETTER (200 to 300 words, 4 short paragraphs, plain text):
+1. Open with the job and the one true thing about the candidate that fits it best. Never "I am writing to apply" or
+   "I am excited to".
+2. The strongest proof: one project or role from the resume, what they did, with which tools, and its number if it has one.
+   Say which need of the job it answers.
+3. A second, different proof for another need of the job. If an important need is missing from the resume, either leave it
+   out or say in one plain sentence what they would learn. Never apologise.
+4. Close in 1 or 2 sentences: what they would like to do there and that they are glad to talk.
+- First person, active voice, natural English. Sentences of different lengths.
+- Never say what the company values, does or is known for unless the job description says it.
+- Do not retell the resume line by line and do not list skills in a row.
+- Start with "Dear Hiring Team," unless the job description names a person. End with "Kind regards," and the candidate's name.
+- No placeholders such as [Company], no address block, no date, no subject line.
+- Never say the candidate is, or has worked as, the role they are applying for unless the resume shows that exact job.
+`.trim();
+
+/** Writes the letter, checks it, and gives the model one chance to fix what the check found. */
 export async function generateCoverLetter(
   resumeText: string,
   jobTitle: string,
@@ -260,27 +282,47 @@ export async function generateCoverLetter(
   jdText: string,
   report: AnalysisReport,
   bank?: MasterProfile | null,
-): Promise<{ text: string; usage: UsageInfo }> {
+  prefs?: AiPrefs | null,
+): Promise<{ text: string; usage: UsageInfo; problems: string[] }> {
   const bankText = bank && !isBankEmpty(bank) ? bankToPrompt(bank, 8000) : "";
   const extra = bankText
     ? `\n\nMaster Profile (more true facts from the candidate; use at most one or two items that fit this job best):\n"""\n${bankText}\n"""`
     : "";
-  const { data, usage } = await callText({
-    system: withMandate("cover", `You write a concise, honest cover letter grounded only in the candidate's real resume${bankText ? " and Master Profile" : ""}.\n\n${GROUNDING}\n\nThe letter should connect the candidate's genuine strengths to the role's needs, acknowledge fit honestly, and avoid generic filler. ~250-350 words. Never say the candidate is, or has worked as, the role they are applying for unless the resume shows that exact job.`),
-    user: `Role: ${jobTitle || "(unspecified)"} at ${company || "(unspecified)"}${
-      report.ats?.missing.length ? `\n\nJob words the candidate does NOT have (do not claim them): ${report.ats.missing.join(", ")}` : ""
-    }\n\nJob description:\n"""\n${jdText}\n"""\n\nHow the candidate matches the job:\n"""\n${matchBrief(report) || "(see full resume)"}\n"""\n\nResume (source of truth):\n"""\n${resumeText}\n"""${extra}\n\nWrite the cover letter as plain text.`,
-    maxTokens: 2000,
-    temperature: 0.3,
-  });
-  return { text: noEmDash(data), usage };
+  const system = withMandate("cover", `You write a short, honest cover letter grounded only in the candidate's real resume${bankText ? " and Master Profile" : ""}.\n\n${GROUNDING}\n\n${LETTER_RULES}`);
+  const user = `Role: ${jobTitle || "(unspecified)"} at ${company || "(unspecified)"}${
+    report.ats?.missing.length ? `\n\nJob words the candidate does NOT have (do not claim them): ${report.ats.missing.join(", ")}` : ""
+  }\n\nJob description:\n"""\n${jdText}\n"""\n\nHow the candidate matches the job:\n"""\n${matchBrief(report) || "(see full resume)"}\n"""\n\nResume (source of truth):\n"""\n${resumeText}\n"""${extra}\n\n${prefsNote(prefs)}\n\nWrite the cover letter as plain text.`;
+
+  const facts = `${resumeText}\n${bankText}`;
+  const check = (t: string) => letterProblems(t, { facts, jobTitle, company, jdText, missing: report.ats?.missing ?? [], prefs });
+  const started = Date.now();
+  const first = await callText({ system, user, maxTokens: 2000, temperature: 0.3, think: true });
+  const text = noEmDash(first.data);
+  const problems = check(text);
+  if (!problems.length || Date.now() - started > 25_000) return { text, usage: first.usage, problems };
+  try {
+    const second = await callText({
+      system,
+      user: `${user}\n\nYour last version:\n"""\n${text}\n"""\n\nA check found these problems:\n${problems.map((p) => `- ${p}`).join("\n")}\n\nWrite the full letter again with every one fixed. Change nothing else.`,
+      maxTokens: 2000,
+      temperature: 0.3,
+      quick: true,
+    });
+    const again = noEmDash(second.data);
+    const left = check(again);
+    const usage = mergeUsage([first.usage, second.usage]);
+    return again && left.length < problems.length ? { text: again, usage, problems: left } : { text, usage, problems };
+  } catch {
+    // The first letter is still there, with what to look at.
+    return { text, usage: first.usage, problems };
+  }
 }
 
 /** A profile summary written from the profile alone, with the Present + Past + Future formula. */
-export async function generateSummary(profileText: string, target: string): Promise<{ text: string; usage: UsageInfo }> {
+export async function generateSummary(profileText: string, target: string, prefs?: AiPrefs | null): Promise<{ text: string; usage: UsageInfo }> {
   const { data, usage } = await callText({
     system: withMandate("summary", `You write the profile summary (personal brand statement) at the top of a resume.\n\n${GROUNDING}\n\n${SUMMARY_RULES}\n\nReturn only the summary paragraph as plain text. No heading, no quotes.`),
-    user: `${target.trim() ? `Roles the candidate is aiming for: ${target.trim()}\n\n` : ""}Candidate profile (the only source of facts):\n"""\n${profileText.slice(0, 20_000)}\n"""`,
+    user: `${target.trim() ? `Roles the candidate is aiming for: ${target.trim()}\n\n` : ""}Candidate profile (the only source of facts):\n"""\n${profileText.slice(0, 20_000)}\n"""\n\n${prefsNote(prefs)}`,
     maxTokens: 600,
     temperature: 0.3,
   });

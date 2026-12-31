@@ -1,5 +1,6 @@
 import { jsonRoute, requireResume } from "@/lib/api";
 import { polish } from "@/lib/polish";
+import { normalizePrefs } from "@/lib/writing";
 
 export const maxDuration = 60;
 
@@ -16,6 +17,7 @@ export const POST = jsonRoute((b) =>
     have: texts(b.have, 20),
     missing: texts(b.missing, 20),
     summary: str(b.summary, 1200),
+    prefs: normalizePrefs(b.prefs),
     lines: (Array.isArray(b.lines) ? b.lines : [])
       .slice(0, 26)
       .map((l: any) => ({ id: str(l?.id, 40), text: str(l?.text, 600), where: str(l?.where, 200), answers: str(l?.answers, 200) || null }))
