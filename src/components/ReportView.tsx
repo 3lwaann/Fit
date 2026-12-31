@@ -310,7 +310,10 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
           <div className="px-5 sm:px-6">
             <Tabs
               value={fixTab}
-              onChange={setFixTab}
+              onChange={(v) => {
+                setFocus(null);
+                setFixTab(v);
+              }}
               tabs={[
                 ...(building ? [{ value: "build" as FixTab, label: "Customize" }] : []),
                 { value: "wins", label: "Quick wins", count: actionable.length },
