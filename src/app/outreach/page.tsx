@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CalendarClock, ExternalLink, MessageSquare, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { CalendarClock, Check, ClipboardPaste, ExternalLink, MessageSquare, Plus, Search, Trash2, X } from "lucide-react";
 import { OUTREACH_SQL, OutreachSetupError, PHOTO_SQL, addOutreach, deleteOutreach, listJobs, listOutreach, photosAvailable, post, updateOutreach } from "@/lib/db";
 import { followUp, addDays } from "@/lib/board";
 import {
@@ -76,32 +76,89 @@ const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "");
 
 type Filter = "all" | "due" | OutreachStatus;
 
+/** What usually happens next, so moving on takes one click. */
+const NEXT: Partial<Record<OutreachStatus, { to: OutreachStatus; label: string }>> = {
+  "To send": { to: "Sent", label: "I sent it" },
+  Sent: { to: "Replied", label: "They replied" },
+  Replied: { to: "Call set", label: "Call set" },
+  "Call set": { to: "Referred", label: "Referred me" },
+};
+
+function NextButton({ o, onPick }: { o: Outreach; onPick: (s: OutreachStatus) => void }) {
+  const next = NEXT[o.status];
+  if (!next) return null;
+  return (
+    <button type="button" className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-600" aria-label={`${o.person}: ${next.label}`} onClick={() => onPick(next.to)}>
+      <Check className="h-3 w-3" aria-hidden /> {next.label}
+    </button>
+  );
+}
+
+const canFollow = (o: Outreach) => ["Sent", "Replied", "Call set"].includes(o.status);
+
+/** The follow-up date with a cross to clear it, or two buttons that set one. */
+function FollowCell({ o, today, onSet }: { o: Outreach; today: string; onSet: (d: string | null) => void }) {
+  const f = followUp(o.follow_up, today);
+  if (!canFollow(o)) return <span className="text-slate-300">–</span>;
+  if (f.state === "none")
+    return (
+      <span className="inline-flex gap-1">
+        {[3, 7].map((n) => (
+          <button key={n} type="button" className="rounded-full px-2 py-1 font-mono text-xs text-slate-500 ring-1 ring-inset ring-slate-200 transition hover:bg-brand-50 hover:text-brand-600" aria-label={`Follow up with ${o.person} in ${n} days`} onClick={() => onSet(addDays(today, n))}>
+            +{n}d
+          </button>
+        ))}
+      </span>
+    );
+  return (
+    <span className="inline-flex items-center gap-0.5">
+      <FollowChip o={o} today={today} />
+      <button type="button" className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900" aria-label={`Clear follow-up for ${o.person}`} onClick={() => onSet(null)}>
+        <X className="h-3 w-3" />
+      </button>
+    </span>
+  );
+}
+
 function FollowChip({ o, today }: { o: Outreach; today: string }) {
   const f = followUp(o.follow_up, today);
-  if (f.state === "none" || !["Sent", "Replied", "Call set"].includes(o.status)) return <span className="text-slate-300">–</span>;
+  if (f.state === "none" || !canFollow(o)) return null;
   return (
-    <span className={`inline-flex items-center gap-1 rounded px-1.5 font-mono text-xs ${FOLLOW_STYLE[f.state]}`}>
+    <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded px-1.5 font-mono text-xs ${FOLLOW_STYLE[f.state]}`}>
       <CalendarClock className="h-3 w-3" aria-hidden />
       {f.state === "overdue" ? `${Math.abs(f.days)}d late` : f.state === "today" ? "today" : short(o.follow_up)}
     </span>
   );
 }
 
+interface Pasted {
+  text: string;
+  html: string;
+}
+
 function OutreachForm({
   value,
   editing,
+  pasted,
   busy,
   onChange,
   onSave,
   onCancel,
+  onDelete,
 }: {
   value: OutreachInput;
   editing: boolean;
+  /** What was pasted on the page to open this. */
+  pasted?: Pasted;
   busy: boolean;
   onChange: (v: OutreachInput) => void;
   onSave: () => void;
   onCancel: () => void;
+  onDelete?: () => void;
 }) {
+  const [more, setMore] = useState(editing);
+  // Saving was pressed while the photo was still on its way.
+  const [waiting, setWaiting] = useState(false);
   const set = <K extends keyof OutreachInput>(k: K, v: OutreachInput[K]) => onChange({ ...value, [k]: v });
   const [found, setFound] = useState<string | null>(null);
   const [looking, setLooking] = useState(false);
@@ -206,13 +263,36 @@ function OutreachForm({
     if (nameFromProfileUrl(`linkedin.com/in/${slug}`) && !fitsSlug(p.person, slug)) setFound(`This reads as ${p.person}, but the link is for ${nameFromProfileUrl(`linkedin.com/in/${slug}`)}. Check that it is the right person.`);
     return true;
   };
+  /** Takes a pasted profile or link. True when it was used. */
+  const takePaste = ({ text, html }: Pasted) => {
+    if (fill(text, html)) return true;
+    setFound(null);
+    const url = findProfileUrl(text);
+    if (url) takeLink(url);
+    else if (/\n/.test(text.trim())) setFound("That doesn't look like a profile. Copy from their name down to their company.");
+    else return false;
+    return true;
+  };
+  const started = useRef(false);
+  useEffect(() => {
+    if (!pasted || started.current) return;
+    started.current = true;
+    takePaste(pasted);
+  });
+  useEffect(() => {
+    if (!waiting || photoState === "getting") return;
+    setWaiting(false);
+    if (!choices.length) onSave();
+  }, [waiting, photoState, choices, onSave]);
+
   const base = value.follow_up && value.follow_up >= todayFn() ? value.follow_up : todayFn();
   return (
     <form
       className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
-        onSave();
+        if (photoState === "getting") setWaiting(true);
+        else onSave();
       }}
     >
       <div>
@@ -221,7 +301,7 @@ function OutreachForm({
           id="o-url"
           className="input"
           placeholder="Paste here"
-          autoFocus={!editing}
+          autoFocus={!editing || Boolean(pasted)}
           aria-describedby="o-url-hint"
           value={value.profile_url}
           onChange={(e) => set("profile_url", e.target.value)}
@@ -235,16 +315,7 @@ function OutreachForm({
               takePhoto(async () => src).finally(() => URL.revokeObjectURL(src));
               return;
             }
-            if (fill(text, e.clipboardData.getData("text/html"))) return e.preventDefault();
-            setFound(null);
-            const url = findProfileUrl(text);
-            if (url) {
-              e.preventDefault();
-              takeLink(url);
-            } else if (/\n/.test(text.trim())) {
-              e.preventDefault();
-              setFound("That doesn't look like a profile. Copy from their name down to their company.");
-            }
+            if (takePaste({ text, html: e.clipboardData.getData("text/html") })) e.preventDefault();
           }}
           onBlur={() => takeLink(cleanProfileUrl(value.profile_url))}
         />
@@ -320,6 +391,10 @@ function OutreachForm({
           <label className="label" htmlFor="o-goal">Goal</label>
           <Select id="o-goal" value={value.goal} options={withSaved<string>(OUTREACH_GOALS, value.goal)} onChange={(v) => set("goal", v)} />
         </div>
+      </div>
+      {more ? (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <label className="label" htmlFor="o-status">Status</label>
           <Select id="o-status" value={value.status} options={statusOptions(value.status)} styles={STATUS_STYLE} onChange={(v) => onChange({ ...value, ...setStatus(value, v, todayFn()) })} />
@@ -351,10 +426,24 @@ function OutreachForm({
         <label className="label" htmlFor="o-notes">Notes</label>
         <textarea id="o-notes" className="input h-20" placeholder="Replies, next steps, who they know…" value={value.notes} onChange={(e) => set("notes", e.target.value)} />
       </div>
-      <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
+        </>
+      ) : (
+        <button type="button" className="btn-ghost -ml-2 px-2 text-sm" onClick={() => setMore(true)}>
+          <Plus className="h-3.5 w-3.5" /> Status, dates and notes
+        </button>
+      )}
+      {/* Always in view, however long the form is. */}
+      <div className="sticky -bottom-4 z-10 flex items-center gap-2 border-t border-slate-100 bg-white py-4 sm:-bottom-2">
+        {onDelete && (
+          <button type="button" className="btn-ghost px-3 hover:text-red-600" onClick={onDelete}>
+            <Trash2 className="h-3.5 w-3.5" /> Delete
+          </button>
+        )}
+        <span className="ml-auto" />
         <button type="button" className="btn-secondary" onClick={onCancel}>Cancel</button>
-        <button className="btn-primary" disabled={busy || photoState === "getting" || !value.person.trim()}>
-          {busy && <Spinner />} {busy ? "Saving" : editing ? "Save changes" : "Add"}
+        <button className="btn-primary" disabled={busy || waiting || !value.person.trim()}>
+          {(busy || waiting) && <Spinner />} {busy || waiting ? "Saving" : "Save"}
+          {!busy && !waiting && <kbd className="hidden font-mono text-xs opacity-70 md:inline">Enter</kbd>}
         </button>
       </div>
     </form>
@@ -366,7 +455,7 @@ export default function OutreachPage() {
   const [rows, setRows] = useState<Outreach[] | null>(null);
   const [setup, setSetup] = useState(false);
   const [companies, setCompanies] = useState<Set<string>>(new Set());
-  const [form, setForm] = useState<{ id: string | null; value: OutreachInput } | null>(null);
+  const [form, setForm] = useState<{ id: string | null; value: OutreachInput; pasted?: Pasted } | null>(null);
   const [busy, setBusy] = useState(false);
   const [photoSetup, setPhotoSetup] = useState(false);
   const [query, setQuery] = useState("");
@@ -397,7 +486,36 @@ export default function OutreachPage() {
       .catch(() => {});
   }, [reload]);
 
-  const openNew = useCallback(() => setForm({ id: null, value: { ...EMPTY_OUTREACH, status: "Sent", date_sent: todayFn() } }), []);
+  const [typed, setTyped] = useState("");
+  const openNew = useCallback((person = "", pasted?: Pasted) => {
+    setTyped("");
+    setForm({ id: null, value: { ...EMPTY_OUTREACH, person, status: "Sent", date_sent: todayFn() }, pasted });
+  }, []);
+
+  // Paste a profile or link anywhere on the page. Someone already on the list opens instead of being added twice.
+  useEffect(() => {
+    if (form || setup || photoSetup) return;
+    const onPaste = (e: ClipboardEvent) => {
+      const el = e.target as HTMLElement;
+      const inBar = el.id === "o-paste";
+      if (!inBar && el.closest?.("input, textarea, [contenteditable]")) return;
+      const pasted = { text: e.clipboardData?.getData("text/plain") ?? "", html: e.clipboardData?.getData("text/html") ?? "" };
+      const p = readProfile(pasted.text, pasted.html);
+      const url = p ? p.profile_url : findProfileUrl(pasted.text);
+      if (!p && !url) {
+        if (!/\n/.test(pasted.text.trim())) return; // one line in the bar is just a name
+        e.preventDefault();
+        return toast("That doesn't look like a LinkedIn profile. Copy the whole page and try again.", true);
+      }
+      e.preventDefault();
+      // Same link, same person and company, or the same name when the copy had no link.
+      const known = (rows ?? []).find((o) => (url && findProfileUrl(o.profile_url).toLowerCase() === url.toLowerCase()) || (p && (outreachKey(o) === outreachKey(p) || (!url && norm(o.person) === norm(p.person) && norm(p.person)))));
+      if (known) setForm({ id: known.id, value: known, pasted });
+      else openNew("", pasted);
+    };
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+  }, [form, setup, photoSetup, rows, openNew, toast]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -466,6 +584,7 @@ export default function OutreachPage() {
 
   async function remove(o: Outreach) {
     if (!confirm(`Delete ${o.person}?`)) return;
+    setForm(null);
     setRows((r) => r?.filter((x) => x.id !== o.id) ?? null);
     try {
       await deleteOutreach(o.id);
@@ -490,14 +609,30 @@ export default function OutreachPage() {
         eyebrow="LinkedIn"
         title="Outreach"
         subtitle="The people you message, and where each chat stands."
-        actions={
-          !setup && (
-            <button className="btn-primary" onClick={openNew} aria-keyshortcuts="n">
-              <Plus className="h-3.5 w-3.5" /> Add message
-            </button>
-          )
-        }
       />
+
+      {!setup && (
+        <form
+          className="mb-4 flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            openNew(typed.trim());
+          }}
+        >
+          <div className="relative min-w-0 flex-1">
+            <ClipboardPaste className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-600" aria-hidden />
+            <input id="o-paste" className="input h-12 pl-11" placeholder="Paste a LinkedIn profile or link" aria-label="Paste a LinkedIn profile or link, or type a name" aria-describedby="o-paste-hint" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} />
+          </div>
+          <button className="btn-primary h-12 shrink-0" aria-keyshortcuts="n">
+            <Plus className="h-3.5 w-3.5" /> Add
+          </button>
+        </form>
+      )}
+      {!setup && (
+        <p id="o-paste-hint" className="-mt-2 mb-5 hidden text-xs text-slate-500 md:block">
+          On their profile press Ctrl+A, then Ctrl+C. Come back here, press Ctrl+V anywhere, then Enter to save.
+        </p>
+      )}
 
       {setup ? (
         <SetupTable title="Add the outreach table" text="Your database needs one new table before outreach can be saved. It takes about a minute." sql={OUTREACH_SQL} onRetry={reload} />
@@ -505,12 +640,7 @@ export default function OutreachPage() {
         <EmptyState
           icon={MessageSquare}
           title="No messages yet"
-          text="Add each person you DM on LinkedIn. Copy their profile, paste it, and the details fill in."
-          action={
-            <button className="btn-primary" onClick={openNew}>
-              <Plus className="h-3.5 w-3.5" /> Add your first message
-            </button>
-          }
+          text="Add each person you DM on LinkedIn. Paste their profile above and the details fill in."
         />
       ) : (
         <>
@@ -564,14 +694,14 @@ export default function OutreachPage() {
           ) : (
             <>
               <div className="card hidden overflow-x-auto p-0 md:block">
-                <table className="w-full min-w-[720px] table-fixed text-sm [&_td:first-child]:pl-6 [&_th:first-child]:pl-6">
+                <table className="w-full min-w-[760px] table-fixed text-sm [&_td:first-child]:pl-6 [&_th:first-child]:pl-6">
                   <colgroup>
                     <col />
                     <col className="hidden w-[9rem] lg:table-column" />
                     <col className="w-[8rem]" />
                     <col className="w-[10.5rem]" />
-                    <col className="w-[8rem]" />
-                    <col className="w-[4.75rem]" />
+                    <col className="w-[8.5rem]" />
+                    <col className="w-[9.5rem]" />
                   </colgroup>
                   <thead className="bg-slate-50/80">
                     <tr className="text-left text-xs font-semibold text-slate-500">
@@ -580,7 +710,7 @@ export default function OutreachPage() {
                       <th className="px-4 py-3">Sent</th>
                       <th className="px-4 py-3">Status</th>
                       <th className="px-4 py-3">Follow up</th>
-                      <th className="px-3 py-3"><span className="sr-only">Actions</span></th>
+                      <th className="px-4 py-3">Next step</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -597,7 +727,7 @@ export default function OutreachPage() {
                               <Face o={o} />
                               <div className="min-w-0 flex-1">
                                 <div className="flex min-w-0 items-center gap-2 font-semibold text-slate-900">
-                                  <span className="truncate">{o.person}</span>
+                                  <button type="button" className="truncate text-left hover:text-brand-600" aria-label={`Edit ${o.person}`} onClick={() => setForm({ id: o.id, value: o })}>{o.person}</button>
                                   {o.profile_url && (
                                     <a href={o.profile_url} target="_blank" rel="noopener noreferrer" className="shrink-0 text-slate-500 hover:text-brand-600" aria-label={`Open ${o.person} on LinkedIn`}>
                                       <ExternalLink className="h-3.5 w-3.5" />
@@ -619,17 +749,8 @@ export default function OutreachPage() {
                           <td className="px-4 py-4">
                             <Select pill value={o.status} options={statusOptions(o.status)} styles={STATUS_STYLE} aria-label={`Status for ${o.person}`} onChange={(s) => quick(o, setStatus(o, s, today))} />
                           </td>
-                          <td className="px-4 py-4"><FollowChip o={o} today={today} /></td>
-                          <td className="px-2 py-4">
-                            <div className="flex justify-end gap-0.5 opacity-60 transition group-hover:opacity-100 focus-within:opacity-100">
-                              <button className="btn-ghost px-2" aria-label={`Edit ${o.person}`} onClick={() => setForm({ id: o.id, value: o })}>
-                                <Pencil className="h-3.5 w-3.5" />
-                              </button>
-                              <button className="btn-ghost px-2 hover:text-red-600" aria-label={`Delete ${o.person}`} onClick={() => remove(o)}>
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
-                            </div>
-                          </td>
+                          <td className="px-4 py-4"><FollowCell o={o} today={today} onSet={(follow_up) => quick(o, { follow_up })} /></td>
+                          <td className="px-4 py-4"><NextButton o={o} onPick={(to) => quick(o, setStatus(o, to, today))} /></td>
                         </tr>
                       );
                     })}
@@ -648,7 +769,10 @@ export default function OutreachPage() {
                         <span className="mt-0.5 block"><FollowChip o={o} today={today} /></span>
                       </span>
                     </button>
-                    <Select pill value={o.status} options={statusOptions(o.status)} styles={STATUS_STYLE} aria-label={`Status for ${o.person}`} onChange={(s) => quick(o, setStatus(o, s, today))} />
+                    <span className="flex shrink-0 flex-col items-end gap-2">
+                      <Select pill value={o.status} options={statusOptions(o.status)} styles={STATUS_STYLE} aria-label={`Status for ${o.person}`} onChange={(s) => quick(o, setStatus(o, s, today))} />
+                      <NextButton o={o} onPick={(to) => quick(o, setStatus(o, to, today))} />
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -678,15 +802,17 @@ export default function OutreachPage() {
         />
       </Modal>
 
-      <Modal open={Boolean(form)} title={form?.id ? "Edit message" : "Add a LinkedIn message"} onClose={() => setForm(null)} wide>
+      <Modal open={Boolean(form)} title={form?.id ? form.value.person || "Edit person" : "Add a person"} onClose={() => setForm(null)} wide>
         {form && (
           <OutreachForm
             value={form.value}
             editing={Boolean(form.id)}
+            pasted={form.pasted}
             busy={busy}
             onChange={(value) => setForm({ ...form, value })}
             onSave={save}
             onCancel={() => setForm(null)}
+            onDelete={form.id ? () => remove(form.value as Outreach) : undefined}
           />
         )}
       </Modal>
