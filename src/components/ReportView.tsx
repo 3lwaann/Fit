@@ -22,6 +22,7 @@ import { Customize } from "./Customize";
 import { PagePreview } from "./PagePreview";
 import { cvFileName, downloadBlob, letterToPdf, nameFromResume, resumeToPdf } from "@/lib/resumePdf";
 import { useTailor } from "@/lib/useTailor";
+import { defaultPrefs, type AiPrefs } from "@/lib/writing";
 import { useProfileName } from "@/lib/profile";
 import { ScoreGauge } from "./ScoreGauge";
 import { getBank, getResume, post, saveBankUsed, updateAnalysis } from "@/lib/db";
@@ -115,6 +116,9 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
   const [err, setErr] = useState<string | null>(null);
   const [fixTab, setFixTab] = useState<FixTab>(report.tailor ? "build" : "wins");
   const [summaries, setSummaries] = useState<{ label: string; text: string }[]>([]);
+  const [prefs, setPrefs] = useState<AiPrefs>(defaultPrefs);
+  /** What the check found in the letter that was just written. */
+  const [letterNotes, setLetterNotes] = useState<string[]>([]);
   const [focus, setFocus] = useState<{ id: string; n: number } | null>(null);
   const [docTab, setDocTab] = useState<DocTab>("resume");
   const [view, setView] = useState<DocView>("pdf");
@@ -128,11 +132,14 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
       .catch(() => {});
     // Other summaries saved in the profile can be picked too.
     getBank()
-      .then((b) => setSummaries(b.summaries.slice(1).filter((x) => x.text.trim()).map((x) => ({ label: x.label, text: x.text }))))
+      .then((b) => {
+        setSummaries(b.summaries.slice(1).filter((x) => x.text.trim()).map((x) => ({ label: x.label, text: x.text })));
+        setPrefs(b.ai);
+      })
       .catch(() => {});
   }, []);
 
-  const tailor = useTailor(analysis, resume, summaries, setRewrite);
+  const tailor = useTailor(analysis, resume, summaries, setRewrite, prefs);
   const building = Boolean(tailor.plan);
   const showDocs = useCallback(() => docs.current?.scrollIntoView({ behavior: "smooth", block: "start" }), []);
   // The keyword check again, this time on the tailored version.
@@ -193,7 +200,7 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
         if (window.innerWidth < 1024) setTimeout(showDocs, 80);
         return;
       }
-      const d = await post(`/api/${kind}`, { resumeText: resume, jobTitle, company, jdText, report });
+      const d = await post(`/api/${kind}`, { resumeText: resume, jobTitle, company, jdText, report, prefs });
       if (kind === "rewrite") {
         setRewrite(d.text);
         setRewriteViolations(d.valid ? [] : d.violations ?? []);
@@ -205,6 +212,7 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
         }
       } else {
         setCoverLetter(d.text);
+        setLetterNotes(d.problems ?? []);
         await updateAnalysis(id, { cover_letter: d.text });
       }
     } catch (e) {
@@ -313,7 +321,7 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
             />
           </div>
           <div className="max-h-none p-5 sm:p-6 lg:max-h-[calc(100vh-9rem)] lg:overflow-y-auto">
-            {fixTab === "build" && (building ? <Customize t={tailor} focus={focus} onSee={showDocs} /> : <QuickWins items={actionable} />)}
+            {fixTab === "build" && (building ? <Customize t={tailor} focus={focus} onSee={showDocs} prefs={prefs} onPrefs={setPrefs} /> : <QuickWins items={actionable} />)}
             {fixTab === "wins" && <QuickWins items={actionable} />}
             {fixTab === "gaps" && <Gaps gaps={realGaps} subjective={subjective} />}
             {fixTab === "keywords" && ats && <AtsSection ats={ats} />}
@@ -349,6 +357,16 @@ export function ReportView({ analysis, usage }: { analysis: SavedAnalysis; usage
             ) : (
               <>
                 {docTab === "resume" && bankUsed && <BankUsedStrip used={bankUsed} />}
+                {docTab === "letter" && letterNotes.length > 0 && (
+                  <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                    <div className="font-semibold">Check these before you send it</div>
+                    <ul className="mt-1 list-disc pl-5 text-xs">
+                      {letterNotes.slice(0, 5).map((n) => (
+                        <li key={n}>{n}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
                 {docTab === "resume" && rewriteViolations.length > 0 && (
                   <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
                     <div className="font-semibold">Please check this version before you use it</div>

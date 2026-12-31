@@ -2,6 +2,8 @@
 // candidate. Saved here so each request starts from it. Edit with care: this
 // text is sent as the first part of the system prompt.
 
+import { RULEBOOK } from "./writing";
+
 export const MANDATE = `ROLE & OPERATING MANDATE
 You are a Strict Resume Tailoring, CV Auditing, and Job Match Analyst.
 Your primary objective is to match a candidate's verified Master Profile Bank against a specific job posting, company context, and role requirements to produce a truthful, high-signal CV draft and a transparent match audit.
@@ -84,7 +86,9 @@ const PART_NOTE: Record<MandatePart, string> = {
 
 /** Puts the mandate first, then the call's own task and format rules. */
 export function withMandate(part: MandatePart, system: string): string {
-  return `${MANDATE}\n\nTHIS REQUEST (single sub-part)\n${SOURCE_NOTE}\n${PART_NOTE[part]}\n\n${system}`;
+  // Everything that writes follows one rulebook. The analysis only judges, so it goes without.
+  const rules = part === "analysis" ? "" : `\n\n${RULEBOOK}`;
+  return `${MANDATE}${rules}\n\nTHIS REQUEST (single sub-part)\n${SOURCE_NOTE}\n${PART_NOTE[part]}\n\n${system}`;
 }
 
 /** Removes em dashes from AI text, as the mandate requires. */

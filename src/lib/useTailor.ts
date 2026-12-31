@@ -2,16 +2,17 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { post, updateAnalysis } from "./db";
-import { buildPlan, canTailor, fingerprint, newState, parseCv, polishBody, type Plan, type PlanInput, type TailorState } from "./tailor";
+import { buildPlan, canTailor, fingerprint, newState, parseCv, polishBody, type Plan, type PlanBullet, type PlanInput, type TailorState } from "./tailor";
 import { loadMeaning } from "./library/meaning";
 import { resumePages } from "./resumePdf";
-import type { PolishResult } from "./polish";
+import type { LineHow, PolishResult } from "./polish";
 import type { SavedAnalysis } from "./types";
+import { defaultPrefs, prefsKey, type AiPrefs } from "./writing";
 
 export type AiStatus = { step: "idle" | "busy" | "done" | "failed"; error?: string; dropped?: number };
 
 /** Runs the tailoring for one checked job: the plan, the person's choices, the AI wording and saving. */
-export function useTailor(analysis: SavedAnalysis, resume: string, summaries: { label: string; text: string }[], onText: (text: string) => void) {
+export function useTailor(analysis: SavedAnalysis, resume: string, summaries: { label: string; text: string }[], onText: (text: string) => void, prefs: AiPrefs) {
   const { id, report, job_title: jobTitle, company, jd_text: jdText } = analysis;
   const [state, setState] = useState<TailorState | null>(null);
   const [plan, setPlan] = useState<Plan | null>(null);
@@ -19,6 +20,8 @@ export function useTailor(analysis: SavedAnalysis, resume: string, summaries: { 
   /** The CV changed since these choices were made. */
   const [stale, setStale] = useState(false);
   const now = useRef<{ state: TailorState | null; text: string | null }>({ state: null, text: analysis.rewrite });
+  const style = useRef(prefs);
+  style.current = prefs;
   const meaning = useRef<PlanInput["meaning"]>(null);
 
   // ── Saving: a moment after the last change, and at once when leaving ──
@@ -87,16 +90,21 @@ export function useTailor(analysis: SavedAnalysis, resume: string, summaries: { 
   );
   const change = useCallback((patch: Partial<TailorState>) => now.current.state && commit({ ...now.current.state, ...patch, edited: false }), [commit]);
 
-  /** Better wording from the AI for the lines on the page. The CV is already complete without it. */
+  /** Better wording from the AI for the lines on the page. The CV is already complete without it. `again` writes every line anew. */
   const polish = useCallback(
-    async (p: Plan) => {
+    async (p: Plan, again = false) => {
       setAi({ step: "busy" });
       try {
-        const body = polishBody(p, input(), new Set(now.current.state?.ai?.tried));
-        const r = await post<PolishResult>("/api/polish", body);
+        const style_ = style.current;
+        const body = polishBody(p, input(), again ? new Set() : new Set(now.current.state?.ai?.tried));
+        const r = await post<PolishResult>("/api/polish", { ...body, prefs: style_ });
         const s = now.current.state;
         if (!s) return;
-        const ai = { summaries: r.summaries.length ? r.summaries : (s.ai?.summaries ?? []), bullets: { ...s.ai?.bullets, ...r.bullets }, tried: [...(s.ai?.tried ?? []), ...body.lines.map((l) => l.id)] };
+        // Written anew: old wording for these lines goes, because it followed the old rules.
+        const old = { ...s.ai?.bullets };
+        const alts = { ...s.ai?.alts };
+        if (again) for (const l of body.lines) (delete old[l.id], delete alts[l.id]);
+        const ai = { summaries: r.summaries.length ? r.summaries : (s.ai?.summaries ?? []), bullets: { ...old, ...r.bullets }, alts: { ...alts, ...r.alts }, style: again || !s.ai ? prefsKey(style_) : s.ai.style, tried: Array.from(new Set([...(s.ai?.tried ?? []), ...body.lines.map((l) => l.id)])) };
         commit({ ...s, ai }, s.edited);
         setAi({ step: "done", dropped: r.dropped });
       } catch (e) {
@@ -112,6 +120,16 @@ export function useTailor(analysis: SavedAnalysis, resume: string, summaries: { 
     setStale(false);
     polish(commit(newState(resume)));
   }, [commit, polish, resume]);
+
+  /** A few checked versions of one line. The line on the CV doesn't change until one is picked. */
+  const rewriteLine = useCallback(
+    (b: PlanBullet, where: string, how: LineHow, note: string) => {
+      const asks = [...(plan?.asks ?? [])].sort((x, y) => y.weight - x.weight).map((a) => a.text);
+      // What they typed themselves is their own fact, so it is the source from then on.
+      return post<{ options: string[]; why: string | null }>("/api/line", { text: b.pick === "custom" ? b.text : b.own, now: b.text, where, jobTitle, answers: b.answers, asks: asks.slice(0, 10), how, note, prefs: style.current });
+    },
+    [plan, jobTitle],
+  );
 
   /** The text was edited by hand: keep it, and remember that so a rebuild asks first. */
   const typed = useCallback(
@@ -138,6 +156,11 @@ export function useTailor(analysis: SavedAnalysis, resume: string, summaries: { 
     change,
     typed,
     polish: () => plan && polish(plan),
+    rewriteLine,
+    /** The rules changed since the AI wrote. */
+    outdated: Boolean(state?.ai) && (state?.ai?.style ?? prefsKey(defaultPrefs())) !== prefsKey(prefs),
+    /** Every line again, with the rules as they are now. */
+    redo: () => state && polish(commit({ ...state, wording: "ai", edited: false }), true),
     /** Clears every choice but keeps the AI wording that was already made. */
     reset: () => state && commit({ ...newState(resume), ai: state.ai }),
   };

@@ -81,8 +81,8 @@ eq("name and headline alone", brief("Sara Ali\nHR Specialist at Initech"), ["Sar
 const BUSY = `Test User
 Home
 My Network
-Ali Ezbayel
-Ali Ezbayel
+Ali Testani
+Ali Testani
 Product Manager at Globex
 Globex
 Riyadh, Saudi Arabia
@@ -98,11 +98,11 @@ Omar Khan
 · 3rd+
 Business Analyst at Initech
 Connect`;
-eq("sidebar people are not the profile", brief(BUSY), ["Ali Ezbayel", "Senior Product Manager", "Globex"]);
-eq("the link on the form points to the name", readProfile(BUSY.replace("Ali Ezbayel\n", ""), "", "https://www.linkedin.com/in/ali-ezbayel/")!.person, "Ali Ezbayel");
-const own = readProfile(BUSY, '<a href="https://www.linkedin.com/in/omar-khan/">x</a><a href="/in/ali-ezbayel/overlay/contact-info/">x</a>', "https://www.linkedin.com/in/omar-khan/")!;
-eq("the page's own link beats an old one on the form", [own.person, own.profile_url], ["Ali Ezbayel", "https://www.linkedin.com/in/ali-ezbayel/"]);
-eq("names and links", [fitsSlug("Ali M. Ezbayel", "ali-ezbayel-7a3"), fitsSlug("Ali Ezbayel", "aliezbayel"), fitsSlug("Ahmad Ali", "ali-ezbayel"), fitsSlug("Ali", "ali-ezbayel")], [true, true, false, false]);
+eq("sidebar people are not the profile", brief(BUSY), ["Ali Testani", "Senior Product Manager", "Globex"]);
+eq("the link on the form points to the name", readProfile(BUSY.replace("Ali Testani\n", ""), "", "https://www.linkedin.com/in/ali-testani/")!.person, "Ali Testani");
+const own = readProfile(BUSY, '<a href="https://www.linkedin.com/in/omar-khan/">x</a><a href="/in/ali-testani/overlay/contact-info/">x</a>', "https://www.linkedin.com/in/omar-khan/")!;
+eq("the page's own link beats an old one on the form", [own.person, own.profile_url], ["Ali Testani", "https://www.linkedin.com/in/ali-testani/"]);
+eq("names and links", [fitsSlug("Ali M. Testani", "ali-testani-7a3"), fitsSlug("Ali Testani", "alitestani"), fitsSlug("Ahmad Ali", "ali-testani"), fitsSlug("Ali", "ali-testani")], [true, true, false, false]);
 eq("link is cleaned", findProfileUrl("https://bh.linkedin.com/in/dana-li?utm_source=share"), "https://www.linkedin.com/in/dana-li/");
 eq("headlines", ["Recruiter @Acme", "Data Analyst | SQL", "Head of Talent, MENA at Acme, Inc.", "Creating great teams"].map((h) => Object.values(splitHeadline(h))), [["Recruiter", "Acme"], ["Data Analyst", ""], ["Head of Talent, MENA", "Acme, Inc"], ["Creating great teams", ""]]);
 

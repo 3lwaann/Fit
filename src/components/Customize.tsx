@@ -6,9 +6,13 @@ import { Select } from "@/components/Select";
 import { Segmented, Spinner } from "./ui";
 import { FAMILIES } from "@/lib/library/roles";
 import type { Tailor } from "@/lib/useTailor";
+import { saveAiPrefs } from "@/lib/db";
+import type { LineHow } from "@/lib/polish";
+import type { AiPrefs, Tone } from "@/lib/writing";
 import type { Plan, PlanAsk, PlanBullet, PlanEntry, PlanSection, TailorState, Wording } from "@/lib/tailor";
 
 type Change = Tailor["change"];
+type Rewrite = Tailor["rewriteLine"];
 
 /** Scrolls inside the panel when it has its own scrollbar, so the page next to it stays put. */
 function bring(el: HTMLElement | null) {
@@ -19,7 +23,7 @@ function bring(el: HTMLElement | null) {
 }
 
 /** Every part of the tailored CV, open to change. The page next to it follows at once. */
-export function Customize({ t, focus, onSee }: { t: Tailor; focus: { id: string; n: number } | null; onSee: () => void }) {
+export function Customize({ t, focus, onSee, prefs, onPrefs }: { t: Tailor; focus: { id: string; n: number } | null; onSee: () => void; prefs: AiPrefs; onPrefs: (p: AiPrefs) => void }) {
   const { plan, state, ai, change } = t;
   if (!plan || !state) return null;
   const turn = (id: string, on: boolean) => change({ on: { ...state.on, [id]: on } });
@@ -74,6 +78,7 @@ export function Customize({ t, focus, onSee }: { t: Tailor; focus: { id: string;
           />
         </div>
       </div>
+      {state.wording === "ai" && <AiRules t={t} prefs={prefs} onPrefs={onPrefs} />}
 
       <div className="divide-y divide-slate-100 border-y border-slate-100">
         <Summary plan={plan} state={state} change={change} force={focus?.id === "summary" ? focus.n : 0} />
@@ -85,6 +90,7 @@ export function Customize({ t, focus, onSee }: { t: Tailor; focus: { id: string;
             state={state}
             change={change}
             turn={turn}
+            rewrite={t.rewriteLine}
             focus={focus}
             open={i < 2}
             onMove={(by) => {
@@ -122,6 +128,70 @@ export function Customize({ t, focus, onSee }: { t: Tailor; focus: { id: string;
         </p>
       ) : null}
     </div>
+  );
+}
+
+const TONES: { value: Tone; label: string; hint: string }[] = [
+  { value: "plain", label: "Plain", hint: "Short lines in everyday words." },
+  { value: "confident", label: "Confident", hint: "Strong verbs, result first. Never more than is true." },
+  { value: "detailed", label: "Detailed", hint: "Longer lines that keep the method and tools." },
+];
+
+/** How the AI writes, for this job and every next one. */
+function AiRules({ t, prefs, onPrefs }: { t: Tailor; prefs: AiPrefs; onPrefs: (p: AiPrefs) => void }) {
+  const [open, setOpen] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const own = [prefs.avoid, prefs.rules].filter((x) => x.trim()).length;
+  const save = (p: AiPrefs) => {
+    setErr(null);
+    saveAiPrefs(p).catch((e) => setErr((e as Error).message));
+  };
+  return (
+    <section className="rounded-2xl bg-slate-50 p-4" aria-label="How the AI writes">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        <span className="text-sm font-semibold text-slate-900">AI style</span>
+        <Segmented<Tone>
+          value={prefs.tone}
+          options={TONES}
+          onChange={(tone) => {
+            const p = { ...prefs, tone };
+            onPrefs(p);
+            save(p);
+          }}
+        />
+        <button className="tap inline-flex items-center gap-1.5 text-sm font-semibold text-brand-600 hover:text-brand-800" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <ChevronDown className={`h-4 w-4 transition-transform ${open ? "" : "-rotate-90"}`} aria-hidden /> My rules{own ? " (on)" : ""}
+        </button>
+      </div>
+      <p className="mt-2 text-xs text-slate-500">{TONES.find((x) => x.value === prefs.tone)!.hint} Saved for every job.</p>
+      {open && (
+        <div className="mt-4 space-y-4">
+          <div>
+            <label htmlFor="ai-avoid" className="label">
+              Words to never use
+            </label>
+            <input id="ai-avoid" className="input" maxLength={300} value={prefs.avoid} onChange={(e) => onPrefs({ ...prefs, avoid: e.target.value })} onBlur={() => save(prefs)} placeholder="keen, stakeholders, solutions" />
+          </div>
+          <div>
+            <label htmlFor="ai-rules" className="label">
+              Anything else the AI should follow
+            </label>
+            <textarea id="ai-rules" className="textarea min-h-[84px] text-sm" maxLength={600} value={prefs.rules} onChange={(e) => onPrefs({ ...prefs, rules: e.target.value })} onBlur={() => save(prefs)} placeholder="Use British spelling. Put my finance work first. Call it a capstone, not a class project." />
+          </div>
+          <p className="text-xs text-slate-500">These also count for your cover letters. They never add facts to your CV.</p>
+        </div>
+      )}
+      {err && (
+        <p className="mt-3 text-xs text-red-700" role="alert">
+          {err}
+        </p>
+      )}
+      {t.outdated && t.ai.step !== "busy" && (
+        <button className="btn-primary mt-4" onClick={t.redo}>
+          <Sparkles className="h-3.5 w-3.5" /> Rewrite my CV this way
+        </button>
+      )}
+    </section>
   );
 }
 
@@ -376,6 +446,7 @@ function SectionPart({
   state,
   change,
   turn,
+  rewrite,
   focus,
   open,
   onMove,
@@ -386,6 +457,7 @@ function SectionPart({
   state: TailorState;
   change: Change;
   turn: (id: string, on: boolean) => void;
+  rewrite: Rewrite;
   focus: { id: string; n: number } | null;
   open: boolean;
   onMove: (by: number) => void;
@@ -423,7 +495,7 @@ function SectionPart({
         ))}
         <div className="space-y-5">
           {s.entries.map((e) => (
-            <Entry key={e.id} e={e} state={state} change={change} turn={turn} focus={focus} />
+            <Entry key={e.id} e={e} state={state} change={change} turn={turn} rewrite={rewrite} focus={focus} />
           ))}
         </div>
       </div>
@@ -431,7 +503,7 @@ function SectionPart({
   );
 }
 
-function Entry({ e, state, change, turn, focus }: { e: PlanEntry; state: TailorState; change: Change; turn: (id: string, on: boolean) => void; focus: { id: string; n: number } | null }) {
+function Entry({ e, state, change, turn, rewrite, focus }: { rewrite: Rewrite; e: PlanEntry; state: TailorState; change: Change; turn: (id: string, on: boolean) => void; focus: { id: string; n: number } | null }) {
   const [title, ...rest] = e.header.split("|").map((x) => x.trim());
   return (
     <div>
@@ -447,7 +519,7 @@ function Entry({ e, state, change, turn, focus }: { e: PlanEntry; state: TailorS
       {e.on && (
         <ul className="mt-1 divide-y divide-slate-100 pl-8">
           {e.bullets.map((b) => (
-            <Bullet key={b.id} b={b} state={state} change={change} turn={turn} focus={focus?.id === b.id ? focus.n : 0} />
+            <Bullet key={b.id} b={b} state={state} change={change} turn={turn} rewrite={(how, note) => rewrite(b, e.header, how, note)} focus={focus?.id === b.id ? focus.n : 0} />
           ))}
         </ul>
       )}
@@ -457,7 +529,7 @@ function Entry({ e, state, change, turn, focus }: { e: PlanEntry; state: TailorS
 
 const WORDING: Record<Wording, string> = { own: "Mine", lib: "Tidied", ai: "AI" };
 
-function Bullet({ b, state, change, turn, focus }: { b: PlanBullet; state: TailorState; change: Change; turn: (id: string, on: boolean) => void; focus: number }) {
+function Bullet({ b, state, change, turn, rewrite, focus }: { rewrite: (how: LineHow, note: string) => ReturnType<Rewrite>; b: PlanBullet; state: TailorState; change: Change; turn: (id: string, on: boolean) => void; focus: number }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(b.text);
   const row = useRef<HTMLLIElement>(null);
@@ -475,10 +547,11 @@ function Bullet({ b, state, change, turn, focus }: { b: PlanBullet; state: Tailo
     return text && a.findIndex((x) => b[x] === text) === i;
   });
   const now = (["own", "lib", "ai"] as Wording[]).find((v) => b[v] === b.text);
+  const use = (text: string) => change({ pick: { ...state.pick, [b.id]: "custom" }, custom: { ...state.custom, [b.id]: text } });
   const saveDraft = () => {
     const text = draft.trim().replace(/\s+/g, " ");
     if (!text || text === b.text) return setDraft(b.text);
-    change({ pick: { ...state.pick, [b.id]: "custom" }, custom: { ...state.custom, [b.id]: text } });
+    use(text);
   };
   return (
     <li ref={row} className="scroll-mt-24 py-2.5">
@@ -520,11 +593,85 @@ function Bullet({ b, state, change, turn, focus }: { b: PlanBullet; state: Tailo
             }}
             aria-label="Edit this line"
           />
-          {b.ask && <p className="text-xs text-slate-500">Make it stronger: {b.ask} Add it only if you know it.</p>}
+          <LineAi b={b} others={state.ai?.alts?.[b.id] ?? []} rewrite={rewrite} use={use} />
           {b.answers && <p className="text-xs text-emerald-700">Answers: {b.answers}</p>}
         </div>
       )}
     </li>
+  );
+}
+
+const HOWS: { how: LineHow; label: string }[] = [
+  { how: "shorter", label: "Shorter" },
+  { how: "stronger", label: "Stronger" },
+  { how: "job", label: "Closer to the job" },
+];
+
+/** New AI versions of one line. Nothing changes on the CV until one is picked. */
+function LineAi({ b, others, rewrite, use }: { b: PlanBullet; others: string[]; rewrite: (how: LineHow, note: string) => ReturnType<Rewrite>; use: (text: string) => void }) {
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState<LineHow | null>(null);
+  const [found, setFound] = useState<string[] | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const run = async (how: LineHow) => {
+    if (busy) return;
+    setBusy(how);
+    setMsg(null);
+    try {
+      const r = await rewrite(how, how === "note" ? note.trim() : "");
+      setFound(r.options);
+      if (!r.options.length) setMsg(r.why ? `The AI's versions didn't pass the check (${r.why}), so none are shown. Add a true detail below and try again.` : "The AI had nothing better for this line.");
+    } catch (e) {
+      setMsg((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+  const list = (found?.length ? found : others).filter((x) => x !== b.text);
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <Sparkles className="h-3.5 w-3.5 text-brand-600" aria-hidden />
+        {HOWS.map((h) => (
+          <button
+            key={h.how}
+            disabled={busy !== null}
+            onClick={() => run(h.how)}
+            className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-slate-200 px-3 text-xs font-semibold text-slate-900 transition hover:border-slate-900 disabled:opacity-60"
+          >
+            {busy === h.how && <Spinner className="h-3 w-3" />}
+            {h.label}
+          </button>
+        ))}
+      </div>
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (note.trim()) run("note");
+        }}
+      >
+        <input className="input text-sm" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder={b.ask ?? "Add a true detail, or say what to change"} aria-label="Tell the AI what to change in this line" />
+        <button className="btn-secondary" disabled={!note.trim() || busy !== null}>
+          {busy === "note" && <Spinner className="h-3.5 w-3.5" />} Rewrite
+        </button>
+      </form>
+      {msg && (
+        <p className="text-xs text-slate-500" role="status">
+          {msg}
+        </p>
+      )}
+      {list.length > 0 && (
+        <div className="space-y-1.5" role="group" aria-label="Other versions">
+          <p className="text-xs font-semibold text-slate-500">Tap one to use it</p>
+          {list.map((x) => (
+            <button key={x} onClick={() => use(x)} className="block w-full rounded-lg border border-slate-200 px-3 py-2 text-left text-sm text-slate-900 transition hover:border-brand-600 hover:bg-brand-50">
+              {x}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
